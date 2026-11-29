@@ -84,6 +84,19 @@ jobs:
           npx vite preview --port 4174 &
           for i in $(seq 1 20); do curl -fs localhost:4174/ > /dev/null && break; sleep 1; done
           curl -fs localhost:4174/ | grep -q '<div id="root">'
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests against vite preview
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ekatra-playwright-report
+          path: |
+            ekatra-streaming-hub/playwright-report
+            ekatra-streaming-hub/test-results
+          retention-days: 7
 
   shodh:
     runs-on: ubuntu-latest

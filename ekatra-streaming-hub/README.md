@@ -37,7 +37,7 @@ With no signals yet, the feed falls back to popularity on your services.
 
 ## Stack
 
-React 19, TypeScript, Vite, Vitest with React Testing Library, and oxlint. There's no UI library: the styles are hand-written CSS built on design tokens, with Space Grotesk and Inter self-hosted through Fontsource. Thumbnails for the demo catalog are generated typographic artwork, so the app ships no third-party images.
+React 19, TypeScript, Vite, Vitest with React Testing Library, Playwright, and oxlint. There's no UI library: the styles are hand-written CSS built on design tokens, with Space Grotesk and Inter self-hosted through Fontsource. Thumbnails for the demo catalog are generated typographic artwork, so the app ships no third-party images.
 
 ```
 src/
@@ -50,7 +50,12 @@ src/
   lib/signals.ts           like/dislike/watchlist/watched rules (+ tests)
   components/              cards, loading skeleton, thumbnails, modal, title sheet, onboarding, settings (+ modal tests)
   App.tsx                  (+ tests for the loading states, with TMDB mocked)
+e2e/
+  netflix-import.spec.ts   Playwright: import a Netflix CSV, check the feed and that nothing is uploaded
+  data/                    NetflixViewingHistory.csv fixture
 ```
+
+**End to end (Playwright, Chromium):** `e2e/` onboards a fresh visitor, uploads `e2e/data/NetflixViewingHistory.csv` (episodes of four catalog shows plus one that isn't in it) from settings, and checks that the feed switches from popularity to taste, drops the shows already watched, and explains its picks ("Because you watched Dark"). It then likes an imported show and checks for "Because you liked …". A third test records every request during the import and fails on anything but the page's own static files. Requests that leave localhost are blocked, and any uncaught page error fails the test.
 
 ## Run
 
@@ -60,11 +65,12 @@ npm run dev      # http://localhost:5173
 npm test
 npm run lint
 npm run build    # static output in dist/
+npm run test:e2e # Playwright against vite preview; build first (npx playwright install chromium once)
 ```
 
 ## Deploy
 
-Render deploys it from the repo-root `render.yaml`, alongside Ank, as a free static site that redeploys on every push to `main`. CI runs lint, tests, the build and a smoke test.
+Render deploys it from the repo-root `render.yaml`, alongside Ank, as a free static site that redeploys on every push to `main`. CI runs lint, tests, the build, a smoke test and the Playwright suite; on failure the HTML report is uploaded as `ekatra-playwright-report`.
 
 ## Notes
 
