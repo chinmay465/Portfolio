@@ -57,6 +57,12 @@ const strings = {
     en: "Every link opens the publisher's official epaper. Some papers ask for a free sign-up or a subscription to read the full issue — that's what keeps the journalism going.",
   },
   shortcut: { mr: 'शोधण्यासाठी / दाबा', en: 'Press / to search' },
+  offlineTitle: { mr: 'तुम्ही ऑफलाइन आहात', en: "You're offline" },
+  offlineBody: {
+    mr: 'ई-पेपर प्रत्येक प्रकाशकाच्या साइटवर उघडतात, त्यामुळे ते वाचण्यासाठी इंटरनेट लागते. तुमची वाचनयादी, आवडती आणि आज वाचलेले अंक खाली आहेत — कनेक्शन परत आले की अंक उघडा.',
+    en: "Epapers open on each publisher's site, so reading one needs an internet connection. Your reading list, favourites and today's read marks are below — open a paper once you're back online.",
+  },
+  needsConnection: { mr: 'उघडण्यासाठी इंटरनेट लागेल', en: 'Needs a connection to open' },
 }
 
 type Strings = typeof strings
