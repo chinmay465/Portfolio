@@ -1,9 +1,27 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+import { precacheUrls, renderServiceWorker } from './src/lib/precache.ts'
+
+/** Writes dist/sw.js from src/sw.js, with this build's hashed files as the precache list. */
+function serviceWorker(): Plugin {
+  return {
+    name: 'ank-service-worker',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const template = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8')
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: renderServiceWorker(template, precacheUrls(Object.keys(bundle))),
+      })
+    },
+  }
+}
 
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), serviceWorker()],
   test: { environment: 'node' },
 })
