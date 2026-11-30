@@ -37,14 +37,16 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(() =>
-        caches.open(CACHE).then((cache) => cache.match('./', { ignoreSearch: true })),
+        caches.open(CACHE).then((cache) => cache.match('./', { ignoreSearch: true, ignoreVary: true })),
       ),
     )
     return
   }
 
+  // ignoreVary: servers may send `Vary: Origin`, and module scripts carry an Origin header
+  // the install-time request didn't. The URLs are content-hashed, so the copy is always right.
   event.respondWith(
-    caches.match(request).then(
+    caches.match(request, { ignoreVary: true }).then(
       (hit) =>
         hit ??
         fetch(request).then((res) => {

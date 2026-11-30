@@ -9,6 +9,8 @@ function serviceWorker(): Plugin {
   return {
     name: 'ank-service-worker',
     apply: 'build',
+    // After Vite's own build plugins, so index.html is already in the bundle.
+    enforce: 'post',
     generateBundle(_, bundle) {
       const template = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8')
       this.emitFile({
