@@ -594,6 +594,51 @@ select {
   }
 }
 
+/* ── Offline ────────────────────────────────────────────── */
+.offline {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  margin-bottom: 1.5rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--haldi);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.offline__icon {
+  flex: none;
+  margin-top: 0.2rem;
+  color: var(--haldi);
+}
+
+.offline__title {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--step-1);
+}
+
+.offline__body {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--muted);
+}
+
+/* Cards stay readable as a list; only opening them waits for a connection. */
+.paper.is-offline .paper__link {
+  cursor: not-allowed;
+}
+
+.paper.is-offline .paper__cta {
+  color: var(--muted);
+}
+
+.paper.is-offline .paper__cta::after {
+  display: none;
+}
+
 /* ── Empty state ────────────────────────────────────────── */
 .empty {
   padding: 4rem 0;

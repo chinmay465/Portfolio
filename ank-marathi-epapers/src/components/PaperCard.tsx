@@ -11,6 +11,8 @@ interface Props {
   date: IssueDate
   /** The paper has no edition for the selected city: shown greyed out, links to its home page. */
   unavailable: boolean
+  /** No connection: the card stays in the list, but opening it waits until the browser is back online. */
+  offline: boolean
   isFav: boolean
   isRead: boolean
   onToggleFav: () => void
@@ -18,7 +20,7 @@ interface Props {
   onUnread: () => void
 }
 
-export function PaperCard({ paper, lang, city, date, unavailable, isFav, isRead, onToggleFav, onOpen, onUnread }: Props) {
+export function PaperCard({ paper, lang, city, date, unavailable, offline, isFav, isRead, onToggleFav, onOpen, onUnread }: Props) {
   const style = { '--hue': paper.hue } as CSSProperties
   const other: Lang = lang === 'mr' ? 'en' : 'mr'
   const link = resolveLink(paper, city, date)
@@ -27,7 +29,8 @@ export function PaperCard({ paper, lang, city, date, unavailable, isFav, isRead,
   const tooltipId = `${paper.id}-unavailable`
 
   let linkNote: string
-  if (unavailable) linkNote = t('opensHome', lang)
+  if (offline) linkNote = t('needsConnection', lang)
+  else if (unavailable) linkNote = t('opensHome', lang)
   else if (link.kind === 'dated') linkNote = t('opensDated', lang)(cityName, formatShortDate(date, lang))
   else if (link.kind === 'latest') linkNote = t('opensLatest', lang)(cityName)
   else if (city) linkNote = t('pickOnSite', lang)(cityName)
@@ -35,7 +38,7 @@ export function PaperCard({ paper, lang, city, date, unavailable, isFav, isRead,
 
   return (
     <article
-      className={`paper${isRead ? ' is-read' : ''}${unavailable ? ' is-unavailable' : ''}`}
+      className={`paper${isRead ? ' is-read' : ''}${unavailable ? ' is-unavailable' : ''}${offline ? ' is-offline' : ''}`}
       style={style}
     >
       {unavailable && (
@@ -55,7 +58,12 @@ export function PaperCard({ paper, lang, city, date, unavailable, isFav, isRead,
             target="_blank"
             rel="noopener noreferrer"
             aria-describedby={unavailable ? tooltipId : undefined}
-            onClick={onOpen}
+            aria-disabled={offline || undefined}
+            onClick={(e) => {
+              // The publisher's site can't load offline; don't open a dead tab or mark it read.
+              if (offline) e.preventDefault()
+              else onOpen()
+            }}
           >
             {paper.name[lang]}
           </a>
@@ -72,7 +80,7 @@ export function PaperCard({ paper, lang, city, date, unavailable, isFav, isRead,
             <dd>{CITIES[paper.hq][lang]}</dd>
           </div>
         </dl>
-        <p className={`paper__editions${city && link.kind === 'home' && !unavailable ? ' paper__editions--fallback' : ''}`}>
+        <p className={`paper__editions${city && link.kind === 'home' && !unavailable && !offline ? ' paper__editions--fallback' : ''}`}>
           {linkNote}
         </p>
 

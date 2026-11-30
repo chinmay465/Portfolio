@@ -4,6 +4,7 @@ import { CITIES, PAPERS, type CityId, type Lang, type Paper } from './data/paper
 import { t } from './i18n'
 import { dayKey, formatDate, matchesQuery, num } from './lib/format'
 import { isAvailableIn, parseIssueDate, toIssueDate } from './lib/links'
+import { useOnline } from './lib/online'
 import { useStoredState } from './lib/storage'
 
 type Theme = 'light' | 'dark'
@@ -39,6 +40,7 @@ export default function App() {
   const [issueValue, setIssueValue] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
 
+  const online = useOnline()
   const now = useToday()
   const today = dayKey(now)
   const readIds = log.day === today ? log.ids : []
@@ -105,6 +107,7 @@ export default function App() {
           city={city}
           date={issueDate}
           unavailable={!isAvailableIn(p, city)}
+          offline={!online}
           isFav={favs.includes(p.id)}
           isRead={readIds.includes(p.id)}
           onToggleFav={() => toggleFav(p.id)}
@@ -178,6 +181,24 @@ export default function App() {
             </span>
           </div>
         </section>
+
+        {!online && (
+          <section className="offline" role="status" aria-labelledby="offline-title">
+            <svg className="offline__icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+              <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M2 8.8a15 15 0 015.2-3.2M11.5 4.5A15 15 0 0122 8.8M5 12.5a10 10 0 014.4-2.6M15 10.2a10 10 0 014 2.3M8.5 16a5 5 0 017 0" />
+                <path d="M3 3l18 18" />
+              </g>
+              <circle cx="12" cy="19.5" r="1.3" fill="currentColor" />
+            </svg>
+            <div>
+              <h2 id="offline-title" className="offline__title">
+                {t('offlineTitle', lang)}
+              </h2>
+              <p className="offline__body">{t('offlineBody', lang)}</p>
+            </div>
+          </section>
+        )}
 
         <section className="filters" aria-label={t('search', lang)}>
           <label className="field field--search">

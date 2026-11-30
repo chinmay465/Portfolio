@@ -15,6 +15,7 @@ A bilingual (Marathi / English) hub for today's Marathi epapers. Pick a paper an
 - **City filter:** Pune by default. Papers with no edition in your city are greyed out, with a "Not available for Pune" tooltip, and open their main epaper if clicked
 - Search in either script (`लोक` or `lok` both work); press `/` to focus search
 - Light and dark themes, a Marathi/English UI toggle, and an installable PWA manifest
+- **Works offline:** a service worker caches the app shell, so Ank still opens without a connection. It shows an offline screen explaining that epapers need a connection, and keeps your reading list (favourites and today's read marks) visible. Papers can be opened again once you're back online
 - Responsive layout, visible keyboard focus and reduced-motion support
 
 ## Stack
@@ -27,6 +28,9 @@ src/
   i18n.ts               typed Marathi/English strings
   lib/format.ts         Devanagari numerals, Marathi dates, search matching (+ tests)
   lib/storage.ts        localStorage-backed state with in-memory fallback
+  lib/online.ts         online/offline status hook
+  lib/precache.ts       service worker precache list (+ tests)
+  sw.js                 service worker template; the build writes dist/sw.js
   components/PaperCard.tsx
   App.tsx
 ```
@@ -48,7 +52,9 @@ npm run build    # static output in dist/
 
 Static sites on Render don't sleep, so there's no cold start.
 
-On every push and PR, CI (`.github/workflows/ci.yml`) runs the tests, builds the app and smoke-tests the built page.
+On every push and PR, CI (`.github/workflows/ci.yml`) runs the tests, builds the app and smoke-tests the built page and its service worker.
+
+The service worker is only registered in production builds. To try offline mode, run `npm run build && npm run preview`, load the page once, then switch the browser to offline in its dev tools and reload.
 
 ## Adding a paper
 
