@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Controls from './components/Controls.tsx'
 import Feed from './components/Feed.tsx'
+import MatchAnnouncer from './components/MatchAnnouncer.tsx'
 import { openStream, startMonitor, stopMonitor } from './lib/api.ts'
 import { formatElapsed } from './lib/format.ts'
 import type { MatchRecord, StartBody, Stats } from './lib/types.ts'
@@ -90,6 +91,7 @@ export default function App() {
             </div>
           </div>
           <Feed matches={matches} keywords={keywords} running={running} />
+          <MatchAnnouncer matches={matches} />
         </section>
       </main>
     </div>
