@@ -20,6 +20,9 @@ threat-intel monitoring (spotting mentions of your company, product or domain).
   **generic HTML-archive** provider you point at any site with a public recent/
   archive page
 - Running counters for pastes scanned, matches found and source errors
+- **Screen-reader friendly feed.** A hidden polite live region sums up new
+  matches as they stream in ("3 new matches from mock for acme. 12 total."),
+  at most once every five seconds so a busy feed isn't noisy
 
 > It finds *public mentions* of your keywords. There is deliberately no
 > "extract username/password" step — this is a monitor, not a credential
@@ -43,7 +46,8 @@ server/
 src/
   lib/api.ts          start/stop + EventSource client
   lib/format.ts       elapsed timer + snippet highlighting (+ tests)
-  components/          Controls, Feed, FeedRow
+  lib/announce.ts     throttled screen-reader summary of new matches (+ tests)
+  components/          Controls, Feed, FeedRow, MatchAnnouncer
   App.tsx
 ```
 
