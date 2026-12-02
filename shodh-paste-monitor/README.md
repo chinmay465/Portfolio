@@ -20,6 +20,10 @@ threat-intel monitoring (spotting mentions of your company, product or domain).
   **generic HTML-archive** provider you point at any site with a public recent/
   archive page
 - Running counters for pastes scanned, matches found and source errors
+- **Export matches as CSV.** The **Export CSV** button in the feed header
+  downloads every match in the feed with its source, the time it was found
+  (ISO 8601, UTC), the keywords it hit, the paste URL and its title. Cells a
+  spreadsheet would run as formulas are written as plain text
 - **Screen-reader friendly feed.** A hidden polite live region sums up new
   matches as they stream in ("3 new matches from mock for acme. 12 total."),
   at most once every five seconds so a busy feed isn't noisy
@@ -47,6 +51,7 @@ src/
   lib/api.ts          start/stop + EventSource client
   lib/format.ts       elapsed timer + snippet highlighting (+ tests)
   lib/announce.ts     throttled screen-reader summary of new matches (+ tests)
+  lib/csv.ts          CSV export of the feed's matches (+ tests)
   components/          Controls, Feed, FeedRow, MatchAnnouncer
   App.tsx
 ```

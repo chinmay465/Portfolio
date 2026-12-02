@@ -3,6 +3,7 @@ import Controls from './components/Controls.tsx'
 import Feed from './components/Feed.tsx'
 import MatchAnnouncer from './components/MatchAnnouncer.tsx'
 import { openStream, startMonitor, stopMonitor } from './lib/api.ts'
+import { downloadMatchesCsv } from './lib/csv.ts'
 import { formatElapsed } from './lib/format.ts'
 import type { MatchRecord, StartBody, Stats } from './lib/types.ts'
 
@@ -88,6 +89,15 @@ export default function App() {
               <span><strong>{stats.scanned}</strong> scanned</span>
               <span><strong>{stats.matched}</strong> matches</span>
               <span><strong>{stats.errors}</strong> errors</span>
+              <button
+                type="button"
+                className="btn export"
+                disabled={!matches.length}
+                onClick={() => downloadMatchesCsv(matches)}
+                title="Download the matches as a CSV file"
+              >
+                Export CSV
+              </button>
             </div>
           </div>
           <Feed matches={matches} keywords={keywords} running={running} />
