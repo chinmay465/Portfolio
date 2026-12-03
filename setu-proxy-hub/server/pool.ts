@@ -65,6 +65,15 @@ export interface PoolSnapshot {
   proxies: Array<Omit<PoolEntry, 'host' | 'port'> & { address: string }>
 }
 
+export interface PoolHealth {
+  /** Proxies currently in the pool. */
+  poolSize: number
+  /** Of those, how many have no network failure since their last success. */
+  healthy: number
+  refreshing: boolean
+  lastRefreshAt: number | null
+}
+
 const idOf = (a: ProxyAddress) => `${a.host}:${a.port}`
 
 function shuffle<T>(arr: T[]): T[] {
@@ -323,6 +332,18 @@ export class ProxyPool extends EventEmitter {
 
   private maybeRefill(): void {
     if (!this.refreshing && this.entries.size < this.opts.minAlive && this.opts.sources.length) void this.refresh()
+  }
+
+  /** Cheap summary for health checks: no proxy list, nothing sorted. */
+  health(): PoolHealth {
+    let healthy = 0
+    for (const e of this.entries.values()) if (e.consecutiveFails === 0) healthy++
+    return {
+      poolSize: this.entries.size,
+      healthy,
+      refreshing: this.refreshing,
+      lastRefreshAt: this.lastRefreshAt,
+    }
   }
 
   snapshot(limit = 100): PoolSnapshot {

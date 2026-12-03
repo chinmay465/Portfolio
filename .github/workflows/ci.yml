@@ -151,6 +151,7 @@ jobs:
           curl -fs localhost:4176/ | grep -q '<div id="root">'
           curl -fs localhost:4176/api/config | grep -q '"tunnel":{"address"'
           curl -fs localhost:4176/api/pool | grep -q '"alive":0'
+          curl -fs localhost:4176/health | grep -q '"poolSize":0,"healthy":0'
           curl -s localhost:4176/api/fetch?url=http://example.com | grep -q 'Plain http'
 
   darshak:
