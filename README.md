@@ -13,6 +13,7 @@ Side projects by Chinmay Upare, one folder per project. Each web project is a st
 | **Darshak** | Unique-visitor counter for the portfolio site: one entry per visitor however many pages they open, with an open dashboard of daily visitors, landing pages, sources and devices. No cookies and no IPs stored. Express + Postgres, React dashboard. | [darshak-visitor-counter.onrender.com](https://darshak-visitor-counter.onrender.com) | [`darshak-visitor-counter/`](./darshak-visitor-counter) |
 | **Kavach** | Android ad blocker for every app: a local VPN catches DNS lookups and blocks about 76k ad and tracker domains, with no root and no remote server. Kotlin, not a web app. | APK from the CI run (`kavach-debug-apk`) | [`kavach-adblock/`](./kavach-adblock) |
 | **Swar** | A YouTube Music player of its own for Android: native Home, Search, Library and player screens, its own playback engine (Media3 ExoPlayer), background play and no ads. Kotlin + Jetpack Compose, not a web app. | [Interactive demo](https://chinmay-upare.onrender.com/projects/swar#demo) on the portfolio site | Private repository |
+| **Ekatra for Android** | Every streaming app in one: a native Home, Search and My List across Netflix, Prime Video, JioHotstar, SonyLIV and ZEE5, with each title opening in its own app or on the service's site in an in-app tab. Kotlin + Jetpack Compose, not a web app. | [Interactive demo](https://chinmay-upare.onrender.com/projects/ekatra-app#demo) on the portfolio site | Private repository |
 
 ## Deploy
 
