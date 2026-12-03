@@ -105,6 +105,13 @@ through the local tunnel (VPN-like mode).
 
 **Pool**: `GET /api/pool`, `POST /api/pool/refresh`, `GET /api/tunnel`.
 
+**Health**: `GET /health` needs no token and returns
+`{ status: "ok", poolSize, healthy, refreshing, lastRefreshAt, uptimeSec }`.
+`healthy` counts proxies with no network failure since their last success, and
+`lastRefreshAt` is an ISO time (`null` before the first refresh). It answers 200
+whenever the server is up, even with an empty pool, so a cold start doesn't fail
+the deploy. Render uses it as the service's health check.
+
 ## Configuration
 
 | Env | Default | What it does |
