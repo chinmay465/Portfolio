@@ -61,6 +61,25 @@ export function createApp(deps: AppDeps): express.Express {
   app.set('trust proxy', 1)
   app.use(express.json({ limit: '256kb' }))
 
+  /**
+   * GET /health: liveness + pool summary for Render's health check. Public (no
+   * token) and always 200 while the process is up: an empty pool right after a
+   * cold start is normal, and failing here would make Render restart the service
+   * before the first refresh finishes. Watch `healthy` for the pool's state.
+   */
+  app.get('/health', (_req, res) => {
+    const h = pool.health()
+    res.set('Cache-Control', 'no-store')
+    res.json({
+      status: 'ok',
+      poolSize: h.poolSize,
+      healthy: h.healthy,
+      refreshing: h.refreshing,
+      lastRefreshAt: h.lastRefreshAt === null ? null : new Date(h.lastRefreshAt).toISOString(),
+      uptimeSec: Math.round(process.uptime()),
+    })
+  })
+
   app.get('/api/config', (_req, res) => {
     res.json({
       authRequired: Boolean(token),
