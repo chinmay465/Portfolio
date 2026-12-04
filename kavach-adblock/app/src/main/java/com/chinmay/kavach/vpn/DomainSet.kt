@@ -8,6 +8,8 @@ package com.chinmay.kavach.vpn
  * letters, digits or hyphens inside one label:
  * "rr*---sn-ccoa-*.googlevideo.com" matches "rr2---sn-ccoa-cagz.googlevideo.com".
  * A pattern matches the whole host name only, not its subdomains.
+ *
+ * Matching ignores case and a trailing root dot in the host being checked.
  */
 class DomainSet(entries: Set<String>) {
 
@@ -16,7 +18,8 @@ class DomainSet(entries: Set<String>) {
 
     val size: Int get() = domains.size + patterns.size
 
-    fun matches(host: String): Boolean {
+    fun matches(rawHost: String): Boolean {
+        val host = canonical(rawHost)
         if (host.isEmpty()) return false
         if (patterns.isNotEmpty() && patterns.any { it.matches(host) }) return true
         if (domains.isEmpty()) return false
@@ -46,10 +49,22 @@ class DomainSet(entries: Set<String>) {
         fun isSafePattern(p: String): Boolean =
             p.length in 4..253 && SAFE_PATTERN.matches(p) && p.replace("*", "").length >= 4
 
-        /** Whether a single rule (domain or pattern) covers [host]. */
-        fun ruleMatches(rule: String, host: String): Boolean =
-            if ('*' in rule) patternToRegex(rule).matches(host)
+        /** Whether a single rule (domain or pattern) covers [rawHost]. */
+        fun ruleMatches(rule: String, rawHost: String): Boolean {
+            val host = canonical(rawHost)
+            return if ('*' in rule) patternToRegex(rule).matches(host)
             else host == rule || host.endsWith(".$rule")
+        }
+
+        /**
+         * DNS names compare case-insensitively and may end in the root dot
+         * ("Ads.Example.com."), while entries are stored lower-case without it.
+         * Only allocates when the name actually needs changing.
+         */
+        fun canonical(host: String): String {
+            val h = if (host.endsWith('.')) host.trimEnd('.') else host
+            return if (h.any { it in 'A'..'Z' }) h.lowercase() else h
+        }
 
         private val WHITESPACE = Regex("\\s+")
         private val IGNORED = setOf(
