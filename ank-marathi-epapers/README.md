@@ -25,6 +25,7 @@ React 19, TypeScript, Vite and Vitest. Fonts are self-hosted with Fontsource: Ti
 ```
 src/
   data/papers.ts        paper + city catalogue (add a paper here)
+  data/papers.test.ts   every paper's deep links, pinned to the publisher URLs
   i18n.ts               typed Marathi/English strings
   lib/format.ts         Devanagari numerals, Marathi dates, search matching (+ tests)
   lib/storage.ts        localStorage-backed state with in-memory fallback
@@ -58,7 +59,9 @@ The service worker is only registered in production builds. To try offline mode,
 
 ## Adding a paper
 
-Add an entry to `PAPERS` in `src/data/papers.ts` with the official epaper URL, founding year, headquarters, edition cities and a hue for the masthead tint. To link straight to editions, add `editions` (the publisher's code for each city) and `editionUrl` (how their URL is built). `src/lib/links.test.ts` checks each format.
+Add an entry to `PAPERS` in `src/data/papers.ts` with the official epaper URL, founding year, headquarters, edition cities and a hue for the masthead tint. To link straight to editions, add `editions` (the publisher's code for each city) and `editionUrl` (how their URL is built).
+
+Then add the paper to `EXPECTED` in `src/data/papers.test.ts`, with the exact URL each city should open, copied from the publisher's site. The tests fail until every paper and every edition has its URLs pinned there, and they fail again if a builder, a city code or the date format changes, so a broken link is caught in CI before it ships. If a publisher changes its URL format, update the builder and the pinned URLs together.
 
 ## Note
 
