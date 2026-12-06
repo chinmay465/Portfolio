@@ -42,7 +42,10 @@ backend; the front end is a thin client over its REST + SSE API.
 
 ```
 server/
-  index.ts            Express: /api/start, /api/stop, /api/stream (SSE), serves dist/
+  index.ts            starts the server on $PORT
+  app.ts              Express app: /api/start, /api/stop, /api/stream (SSE), serves dist/
+  sse.test.ts         integration test: fake source -> poller -> SSE
+  testing/            fakeSource.ts, a scripted paste source for tests
   monitor.ts          polling engine — dedup, stats, emits matches
   matcher.ts          keyword matching (all keywords; any/all mode) + tests
   providers/          mock.ts, pastebin.ts, htmlArchive.ts, index.ts (registry)
@@ -61,7 +64,7 @@ src/
 ```bash
 npm install
 npm run dev      # web on http://localhost:5173, API on :3000 (proxied)
-npm test
+npm test         # unit tests + the SSE integration test
 npm run build    # front end -> dist/
 npm start        # production: Express serves dist/ + the API on :3000 (or $PORT)
 ```
@@ -98,6 +101,13 @@ is never proxied, because its API only answers your whitelisted IP.
 Unlike the static sites in this repo, this is a Node service — on Render's free
 tier it sleeps after inactivity, so the first request after idle has a cold
 start.
+
+`server/sse.test.ts` runs the real Express app on a random port with a fake
+paste source in place of the providers. It reads `/api/stream` like the browser
+does and checks that matches arrive with the right keywords in any and all
+mode, with whole-word and case-sensitive matching, across later polls without
+repeats, to every connected client, and that a failing source shows up as a
+`provider_error`.
 
 On every push and PR, CI (`.github/workflows/ci.yml`) lints, tests, builds and
 smoke-tests the running server.
