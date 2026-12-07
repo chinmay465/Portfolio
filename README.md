@@ -19,3 +19,5 @@ Side projects by Chinmay Upare, one folder per project. Each web project is a st
 On [dashboard.render.com](https://dashboard.render.com), go to **New → Blueprint** and pick this repo. Render reads `render.yaml` and creates one service per project — static sites for the landing page, Ekatra and Ank, Node web services for Shodh, Setu and Darshak, and a Docker web service for Rail Planner. After that, every push to `main` redeploys.
 
 CI (`.github/workflows/ci.yml`) runs one job per project on every push and PR: install, test, build and a smoke test. For Kavach, the job runs the unit tests and uploads the debug APK as the `kavach-debug-apk` artifact. Pull requests that touch `portfolio-home/` also run Lighthouse CI (`.github/workflows/home-lighthouse.yml`), which fails below the landing page's score budget.
+
+Dependabot (`.github/dependabot.yml`) checks each project's dependencies every Monday morning (IST): npm for every web app, including Rail Planner's front end, and Gradle for Kavach. Minor and patch bumps arrive as one grouped PR per project, majors as their own PRs, and each PR runs the same CI as any other change.
