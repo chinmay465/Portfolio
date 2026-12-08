@@ -141,7 +141,10 @@ React 19 + TypeScript + Vite on the front end. The backend is Express, run with 
 with no proxy libraries: CONNECT tunnelling, TLS, decompression and the forward proxy
 are written on `node:net`, `node:tls` and `node:http`. Tests (Vitest) run real
 sockets: a local CONNECT proxy stands in for a free proxy, and they cover validation,
-rotation and eviction, redirects, the tunnel, auth and the guard.
+rotation and eviction, redirects, the tunnel, auth and the guard. `server/eviction.test.ts`
+switches one proxy to drop every connection and checks that it leaves the pool after
+three failures in a row (a success in between resets the count), while requests keep
+rotating over the proxies that are left.
 
 ```
 server/
