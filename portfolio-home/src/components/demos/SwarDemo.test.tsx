@@ -8,6 +8,8 @@ stubBrowser()
 
 const demo = () => screen.getByRole('region', { name: /Swar, interactive demo/ })
 const mini = () => screen.queryByRole('button', { name: /^Open the player/ })
+/** A song row's play button, in a list ("Play X, artist • album") or an album ("Play track N, X, 3:45"). */
+const song = (title: string) => new RegExp(`^Play (track \\d+, )?${title}, `)
 
 describe('Swar demo', () => {
   afterEach(() => vi.useRealTimers())
@@ -15,7 +17,8 @@ describe('Swar demo', () => {
   it('plays a quick pick and shows it in the mini player', () => {
     render(<SwarDemo reduced />)
     expect(mini()).toBeNull()
-    fireEvent.click(within(demo()).getByRole('button', { name: 'Play Monsoon Drive by Indie Pune' }))
+    // The label holds all of the row's visible text.
+    fireEvent.click(within(demo()).getByRole('button', { name: 'Play Monsoon Drive, Indie Pune • Western Ghats' }))
     expect(mini()?.getAttribute('aria-label')).toBe('Open the player: Monsoon Drive')
     expect(screen.getAllByRole('button', { name: 'Pause' }).length).toBeGreaterThan(0)
   })
@@ -24,7 +27,7 @@ describe('Swar demo', () => {
     render(<SwarDemo reduced />)
     fireEvent.click(screen.getByRole('button', { name: /^Platform 7/ }))
     expect(screen.getByRole('heading', { name: 'Platform 7' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Play Chai at Dawn by Lo-fi Mumbai' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Play track \d+, Chai at Dawn, \d+:\d\d$/ }))
     expect(mini()?.getAttribute('aria-label')).toBe('Open the player: Chai at Dawn')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(screen.getByText('Quick picks')).toBeTruthy()
@@ -32,29 +35,29 @@ describe('Swar demo', () => {
 
   it('opens the player from the mini player, likes the song, and it shows up in Library', () => {
     render(<SwarDemo reduced />)
-    fireEvent.click(screen.getByRole('button', { name: 'Play Monsoon Drive by Indie Pune' }))
+    fireEvent.click(screen.getByRole('button', { name: song('Monsoon Drive') }))
     fireEvent.click(mini()!)
     fireEvent.click(screen.getByRole('button', { name: 'Like' }))
     expect(screen.getByRole('button', { name: 'Unlike' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Close the player' }))
     fireEvent.click(screen.getByRole('button', { name: 'Library' }))
     fireEvent.click(screen.getByRole('button', { name: /^Liked songs/ }))
-    expect(screen.getByRole('button', { name: 'Play Monsoon Drive by Indie Pune' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: song('Monsoon Drive') })).toBeTruthy()
   })
 
   it('searches the catalogue with filters', () => {
     render(<SwarDemo reduced />)
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Search the demo catalogue' }), { target: { value: 'mumbai' } })
-    expect(screen.getByRole('button', { name: 'Play Late Train Home by Lo-fi Mumbai' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: song('Late Train Home') })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Albums' }))
-    expect(screen.queryByRole('button', { name: 'Play Late Train Home by Lo-fi Mumbai' })).toBeNull()
+    expect(screen.queryByRole('button', { name: song('Late Train Home') })).toBeNull()
     expect(screen.getByRole('button', { name: /^Platform 7/ })).toBeTruthy()
   })
 
   it('queues a song next from its menu', () => {
     render(<SwarDemo reduced />)
-    fireEvent.click(screen.getByRole('button', { name: 'Play Monsoon Drive by Indie Pune' }))
+    fireEvent.click(screen.getByRole('button', { name: song('Monsoon Drive') }))
     fireEvent.click(screen.getAllByRole('button', { name: 'More for Konkan Coast' })[0])
     fireEvent.click(screen.getByRole('button', { name: 'Play next' }))
     expect(screen.getByRole('status').textContent).toBe('Playing next: Konkan Coast')
@@ -70,7 +73,7 @@ describe('Swar demo', () => {
     render(<SwarDemo reduced={false} />)
     // The demo only ticks while on screen.
     act(() => scrollIntoView())
-    fireEvent.click(screen.getByRole('button', { name: 'Play Monsoon Drive by Indie Pune' }))
+    fireEvent.click(screen.getByRole('button', { name: song('Monsoon Drive') }))
     fireEvent.click(mini()!)
     fireEvent.change(screen.getByRole('slider', { name: 'Seek' }), { target: { value: '213' } })
     act(() => vi.advanceTimersByTime(2100))
@@ -80,7 +83,7 @@ describe('Swar demo', () => {
   it('builds For you from what was played and drops songs skipped early', () => {
     render(<SwarDemo reduced />)
     // For you may list it too once it has been played: either starts its radio.
-    const playMonsoon = () => fireEvent.click(screen.getAllByRole('button', { name: 'Play Monsoon Drive by Indie Pune' })[0])
+    const playMonsoon = () => fireEvent.click(screen.getAllByRole('button', { name: song('Monsoon Drive') })[0])
     expect(screen.getByText('Your mix')).toBeTruthy()
     // Played earlier in the demo: Morning Raga, Late Train Home.
     expect(screen.getAllByText('Because you played').length).toBeGreaterThan(0)
@@ -120,7 +123,7 @@ describe('Swar demo', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Downloads/ }))
     expect(screen.getByRole('heading', { name: 'Downloads' })).toBeTruthy()
     // Kept as the album, not as loose songs.
-    expect(screen.queryByRole('button', { name: 'Play Konkan Coast by Coastal Folk' })).toBeNull()
+    expect(screen.queryByRole('button', { name: song('Konkan Coast') })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Salt & Sand/ }))
     expect(screen.getByRole('heading', { name: 'Salt & Sand' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
@@ -130,7 +133,7 @@ describe('Swar demo', () => {
     // The album in order, then the other downloads (Chai at Dawn).
     expect(titles).toEqual(['Konkan Coast', 'Tide Tables', 'Fishing Nets', 'Chai at Dawn'])
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Play Konkan Coast by Coastal Folk' }))
+    fireEvent.click(screen.getByRole('button', { name: song('Konkan Coast') }))
     fireEvent.click(mini()!)
     expect(screen.getByText('Downloaded · plays offline')).toBeTruthy()
   })
@@ -151,7 +154,7 @@ describe('Swar demo', () => {
 
   it('goes back a song from the mini player', () => {
     render(<SwarDemo reduced />)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Play Monsoon Drive by Indie Pune' })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: song('Monsoon Drive') })[0])
     fireEvent.click(within(demo()).getAllByRole('button', { name: 'Next' })[0])
     expect(mini()?.getAttribute('aria-label')).not.toBe('Open the player: Monsoon Drive')
     fireEvent.click(within(demo()).getAllByRole('button', { name: 'Previous' })[0])
@@ -171,7 +174,7 @@ describe('Swar demo', () => {
     expect(screen.getByRole('status').textContent).toBe('Deleted 3 songs')
     expect(screen.queryByRole('button', { name: /^Salt & Sand/ })).toBeNull()
     // The song downloaded on its own is still there.
-    expect(screen.getByRole('button', { name: 'Play Chai at Dawn by Lo-fi Mumbai' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: song('Chai at Dawn') })).toBeTruthy()
   })
 
   it('shows the listening pulse, On repeat and a fresh start after clearing history', () => {
@@ -223,7 +226,7 @@ describe('Swar demo', () => {
     expect(screen.getByRole('status').textContent).toBe('Made Beach with this song')
     fireEvent.click(screen.getByRole('button', { name: 'Library' }))
     fireEvent.click(screen.getByRole('button', { name: /^Beach/ }))
-    expect(screen.getByRole('button', { name: 'Play Konkan Coast by Coastal Folk' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: song('Konkan Coast') })).toBeTruthy()
   })
 
   it('hides songs that are unavailable on YouTube Music', () => {
@@ -231,7 +234,7 @@ describe('Swar demo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Library' }))
     fireEvent.click(screen.getByRole('button', { name: /^Playlists/ }))
     fireEvent.click(screen.getByRole('button', { name: /^My Supermix/ }))
-    expect(screen.getByRole('button', { name: 'Play Monsoon Drive by Indie Pune' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: song('Monsoon Drive') })).toBeTruthy()
     expect(screen.queryByText('Old Demo Tape')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Download all' }))
     expect(screen.getByRole('status').textContent).toBe('Downloading 6 songs')
@@ -241,7 +244,7 @@ describe('Swar demo', () => {
     render(<SwarDemo reduced />)
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Search the demo catalogue' }), { target: { value: 'paper' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Play Paper Boats by Indie Pune' }))
+    fireEvent.click(screen.getByRole('button', { name: song('Paper Boats') }))
     fireEvent.click(mini()!)
     // Better quality: the video's audio is clearly better for this one.
     expect(screen.getByRole('button', { name: 'Video' }).getAttribute('aria-pressed')).toBe('true')
