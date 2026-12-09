@@ -118,8 +118,8 @@ input:disabled { opacity: 0.6; }
 }
 .btn:hover:not(:disabled) { border-color: var(--muted); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn.primary { background: var(--accent-dim); border-color: var(--accent-dim); }
-.btn.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); }
+.btn.primary { background: var(--accent-dim); border-color: var(--accent-dim); color: #fff; } /* 4.6:1 */
+.btn.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 
 .notice { color: var(--hit); font-size: 12px; margin: 0; min-height: 16px; }
 

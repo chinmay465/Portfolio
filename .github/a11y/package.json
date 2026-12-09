@@ -1,0 +1,13 @@
+{
+  "name": "a11y-check",
+  "private": true,
+  "description": "axe accessibility check CI runs against the built web apps",
+  "type": "module",
+  "scripts": {
+    "check": "node axe-check.mjs"
+  },
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.63.0"
+  }
+}
