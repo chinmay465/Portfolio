@@ -46,9 +46,7 @@ export function PaperCard({ paper, lang, city, date, unavailable, offline, isFav
           {t('notInCity', lang)(cityName)}
         </span>
       )}
-      <div className="paper__masthead" aria-hidden="true">
-        {paper.name.mr}
-      </div>
+      <div className="paper__masthead" aria-hidden="true" data-name={paper.name.mr} />
 
       <div className="paper__body">
         <h3 className="paper__name">

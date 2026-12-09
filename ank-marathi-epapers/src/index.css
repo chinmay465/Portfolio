@@ -10,6 +10,7 @@
   --muted: #586179;
   --line: #cfd5cc;
   --haldi: #d99508;      /* marigold accent */
+  --haldi-text: #946200; /* marigold dark enough for text on paper (4.6:1) */
   --paithani: #0e6b5a;   /* focus + success */
   --tint-l: 42%;
   --tint-a: 0.16;
@@ -32,6 +33,7 @@
   --muted: #9ba4b8;
   --line: #29344d;
   --haldi: #f2b53a;
+  --haldi-text: #f2b53a;
   --paithani: #46b99f;
   --tint-l: 68%;
   --tint-a: 0.2;
@@ -176,7 +178,7 @@ select {
   font-family: var(--font-ui);
   font-weight: 600;
   font-size: var(--step-2);
-  color: var(--haldi);
+  color: var(--haldi-text);
   line-height: 1.2;
 }
 
@@ -365,6 +367,8 @@ select {
 
 /* The memorable bit: the Devanagari name, set huge and cropped by the card. */
 .paper__masthead {
+  /* Decorative watermark: the name is drawn from data-name so it stays out of the
+     page text; the card's heading carries the name for readers. */
   font-family: var(--font-display);
   font-size: 7.25rem;
   line-height: 1;
@@ -375,6 +379,10 @@ select {
   pointer-events: none;
   user-select: none;
   transition: color 0.3s, transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.paper__masthead::before {
+  content: attr(data-name);
 }
 
 .paper:hover .paper__masthead {
@@ -459,7 +467,8 @@ select {
   align-items: center;
   gap: 0.4rem;
   font-weight: 650;
-  color: hsl(var(--hue) 60% calc(var(--tint-l) - 6%));
+  /* 30% lightness keeps every paper's hue at 4.5:1 or more on the card (hue 160 needs it). */
+  color: hsl(var(--hue) 60% calc(var(--tint-l) - 12%));
 }
 
 :root[data-theme='dark'] .paper__cta {
@@ -546,14 +555,21 @@ select {
   border-style: dashed;
 }
 
-.paper.is-unavailable > :not(.paper__tooltip, .paper__actions) {
+/* Only the decorative masthead fades. The body is greyed in muted ink at full opacity,
+   since the card is still a link and its text has to stay readable (4.5:1). */
+.paper.is-unavailable .paper__masthead {
   opacity: 0.45;
   filter: grayscale(1);
   transition: opacity 0.2s;
 }
 
-.paper.is-unavailable:hover > :not(.paper__tooltip, .paper__actions),
-.paper.is-unavailable:focus-within > :not(.paper__tooltip, .paper__actions) {
+.paper.is-unavailable .paper__body {
+  color: var(--muted);
+  filter: grayscale(1);
+}
+
+.paper.is-unavailable:hover .paper__masthead,
+.paper.is-unavailable:focus-within .paper__masthead {
   opacity: 0.7;
 }
 

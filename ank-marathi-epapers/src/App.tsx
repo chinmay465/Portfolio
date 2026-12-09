@@ -124,7 +124,7 @@ export default function App() {
   return (
     <div className="shell">
       <header className="topbar">
-        <a className="brand" href="./" aria-label={t('appName', lang)}>
+        <a className="brand" href="./">
           <span className="brand__mark" aria-hidden="true">अं</span>
           <span className="brand__name">{t('appName', 'en')}</span>
         </a>
