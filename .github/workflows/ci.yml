@@ -243,6 +243,37 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:4180/api/stats)" = 401
           curl -fs localhost:4180/api/stats -H 'Authorization: Bearer ci-token' | grep -q '"total":1'
 
+  ank-mirror:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ank-mirror
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ank-mirror/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      # No network fetches in CI: the tests use a fake site. This checks the server
+      # starts and that nothing is readable without the password.
+      - name: Smoke test
+        env:
+          PORT: "4181"
+          ANK_PASSWORD: ci-password
+          SESSION_SECRET: ci-secret
+        run: |
+          npm start &
+          for i in $(seq 1 30); do curl -fs localhost:4181/api/health > /dev/null && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:4181/api/library)" = 401
+          curl -fs localhost:4181/robots.txt | grep -q 'Disallow: /'
+          curl -s -c jar -o /dev/null -d password=ci-password localhost:4181/login
+          curl -fs -b jar localhost:4181/ | grep -q '<div id="root">'
+
   kavach:
     runs-on: ubuntu-latest
     defaults:
