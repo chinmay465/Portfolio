@@ -1,59 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { loadLibrary, openEdition, pageUrl, sakalReaderUrl } from './api'
-import type { City, Edition, Library, Paper } from './api'
-
-const DIGITS = '०१२३४५६७८९'
-const mrNum = (n: number | string) => String(n).replace(/\d/g, (d) => DIGITS[Number(d)])
-
-function Reader({ edition, paper, city, label, freePages, onClose }: {
-  edition: Edition; paper: Paper; city: City; label: string; freePages: number; onClose: () => void
-}) {
-  const [n, setN] = useState(1)
-  const go = useCallback((to: number) => {
-    setN(Math.min(edition.pages, Math.max(1, to)))
-    window.scrollTo({ top: 0 })
-  }, [edition.pages])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight') go(n + 1)
-      if (e.key === 'ArrowLeft') go(n - 1)
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [n, go, onClose])
-  // The free pages are on the server already; pull them into the browser now.
-  useEffect(() => {
-    for (let p = 2; p <= edition.pages; p++) new Image().src = pageUrl(edition, p)
-  }, [edition])
-
-  return (
-    <section className="reader" aria-label={`${paper.name.en} ${edition.date}`}>
-      <div className="reader__bar">
-        <button className="ghost" onClick={onClose}>← सर्व अंक</button>
-        <strong>{paper.name.mr} · {label} · {edition.date}</strong>
-        <span className="actions">
-          <button className="ghost" onClick={() => go(n - 1)} disabled={n === 1}>मागे</button>
-          <span>पान {mrNum(n)} / {mrNum(edition.pages)}</span>
-          <button className="ghost" onClick={() => go(n + 1)} disabled={n === edition.pages}>पुढे</button>
-        </span>
-      </div>
-      <nav className="thumbs" aria-label="Pages">
-        {Array.from({ length: edition.pages }, (_, i) => i + 1).map((p) => (
-          <button key={p} className="ghost" aria-current={p === n ? 'page' : undefined} onClick={() => go(p)}>{mrNum(p)}</button>
-        ))}
-      </nav>
-      <img className="reader__page" src={pageUrl(edition, n)} alt={`${paper.name.en}, page ${n}`} />
-      {n === edition.pages && edition.pages >= freePages && (
-        <p className="note">
-          Sakal shows the first {freePages} pages free. The rest of this edition needs a Sakal+ subscription:{' '}
-          <a href={sakalReaderUrl(city.location, edition.edition, edition.date, freePages + 1)} rel="noreferrer noopener" target="_blank">continue on Sakal ↗</a>
-        </p>
-      )}
-      <p className="note">Fetched for your own reading and not kept. Original: <a href={sakalReaderUrl(city.location, edition.edition, edition.date)} rel="noreferrer noopener" target="_blank">{paper.name.en} epaper</a>.</p>
-    </section>
-  )
-}
+import { loadLibrary, openEdition } from './api'
+import type { City, Edition, Library } from './api'
+import { Reader } from './Reader'
 
 export default function App() {
   const [lib, setLib] = useState<Library | null>(null)
