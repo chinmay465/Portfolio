@@ -46,5 +46,3 @@ npm test
 ## Deploy
 
 `render.yaml` at the repo root defines one free web service, `ank-mirror`. When Render asks, choose `ANK_PASSWORD`. A free Render service sleeps after 15 minutes without visits, so the first open after a quiet spell takes about a minute longer.
-
-The Sakal free-page limit is `FREE_PAGES` in `server/sources/sakal.ts`.

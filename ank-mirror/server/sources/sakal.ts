@@ -11,6 +11,7 @@ export const IMAGE_HOST = 'epaper-sakal-application.s3.ap-south-1.amazonaws.com'
  * its reader asks for a Sakal+ subscription, so this reader never asks for those
  * pages by any route (checked December 2026).
  */
+// How many pages of each edition the reader fetches.
 export const FREE_PAGES = 3
 
 export interface FetchedPage {
