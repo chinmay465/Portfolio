@@ -137,3 +137,60 @@ services:
         sync: false
       - key: TIMETABLE_SOURCE # snapshot (stored timetable, no API calls for routes) or live
         value: snapshot
+  # Ank Mirror: Chinmay's private, password-protected copy of the free Marathi epapers
+  # (Sakal for now), for his own reading. Every route but /login and /api/health needs
+  # ANK_PASSWORD; robots.txt and X-Robots-Tag keep it out of search. Pages live in
+  # Postgres (Neon's free tier works) so the cron job below and this service share them.
+  - type: web
+    name: ank-mirror
+    runtime: node
+    rootDir: ank-mirror
+    branch: main
+    autoDeploy: true
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ANK_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: MIRROR_CITIES # Ank city ids, comma-separated (up to 6)
+        value: pune,mumbai
+      - key: KEEP_DAYS
+        value: "7"
+  # Daily fetch for Ank Mirror at 7:00 IST (01:30 UTC; Render schedules are in UTC).
+  # Cron jobs aren't free on Render: they bill per second with a $1/month minimum.
+  - type: cron
+    name: ank-mirror-daily
+    runtime: node
+    rootDir: ank-mirror
+    branch: main
+    autoDeploy: true
+    plan: starter
+    schedule: "30 1 * * *"
+    buildCommand: npm ci
+    startCommand: npm run fetch
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromService:
+          type: web
+          name: ank-mirror
+          envVarKey: DATABASE_URL
+      - key: MIRROR_CITIES
+        fromService:
+          type: web
+          name: ank-mirror
+          envVarKey: MIRROR_CITIES
+      - key: KEEP_DAYS
+        fromService:
+          type: web
+          name: ank-mirror
+          envVarKey: KEEP_DAYS
