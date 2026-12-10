@@ -40,14 +40,18 @@ export function findPageImage(html: string): string | null {
 
 /**
  * Gets the free pages of one city's edition (Main, Saptarang, a district edition…)
- * for one date, all at once when it's opened. Each page's own reader view names
+ * for one date, in order, handing each page over as soon as it's downloaded. Each page's own reader view names
  * its image, because Sakal's image names don't follow one pattern (page 3 of Main
  * is …_DA_001_FL.jpg after …_GN_0102_FL.jpg). The reader shows page 1 again for a
  * page past the end, and another date or edition when that one isn't published,
  * so a repeated image or one from another folder ends the edition. Nothing is
  * written anywhere; the caller decides how long to hold the pages.
  */
-export async function fetchSakal(client: PoliteClient, city: CityId, edition: string, isoDate: string): Promise<FetchedPage[]> {
+export async function fetchSakal(
+  client: PoliteClient, city: CityId, edition: string, isoDate: string,
+  /** Called with each page as soon as it's downloaded, so the reader can show it before the rest arrive. */
+  onPage?: (page: FetchedPage) => void,
+): Promise<FetchedPage[]> {
   const location = SAKAL_LOCATIONS[city]
   if (!location) return []
   const [y, m, d] = isoDate.split('-')
@@ -61,7 +65,9 @@ export async function fetchSakal(client: PoliteClient, city: CityId, edition: st
     const res = await client.get(image, READER_HOST, { missingOk: true })
     const mime = res.headers.get('content-type') ?? 'image/jpeg'
     if (!res.ok || !mime.startsWith('image/')) break
-    pages.push({ n, mime, bytes: Buffer.from(await res.arrayBuffer()) })
+    const page = { n, mime, bytes: Buffer.from(await res.arrayBuffer()) }
+    pages.push(page)
+    onPage?.(page)
   }
   return pages
 }

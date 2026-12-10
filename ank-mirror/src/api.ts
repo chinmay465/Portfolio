@@ -9,8 +9,9 @@ export interface Paper {
 export interface SakalEdition { id: string; label: string; sunday?: boolean }
 export interface City { id: string; mr: string; en: string; location: string; editions: SakalEdition[] }
 export interface Library { today: string; dates: string[]; cities: City[]; papers: Paper[]; freePages: number }
-export interface Edition { paper: string; city: string; edition: string; date: string; pages: number }
-export type OpenResult = { status: 'ok'; pages: number } | { status: 'empty' | 'refused' | 'error'; note: string }
+export interface Edition { paper: string; city: string; edition: string; date: string; pages: number; done: boolean }
+export interface EditionStatus { pages: number; done: boolean }
+export type OpenResult = { status: 'ok'; pages: number; done: boolean } | { status: 'empty' | 'refused' | 'error'; note: string }
 
 function signedOut(res: Response) {
   if (res.status !== 401) return false
@@ -25,7 +26,14 @@ export async function loadLibrary(): Promise<Library> {
   return res.json()
 }
 
-/** Asks the server to get the edition's free pages now. */
+/** How far the server's background download of an open edition has got. */
+export async function editionStatus(e: Pick<Edition, 'paper' | 'city' | 'edition' | 'date'>): Promise<EditionStatus | null> {
+  const res = await fetch(`/api/editions/${e.paper}/${e.city}/${e.edition}/${e.date}`, { credentials: 'same-origin' })
+  if (signedOut(res)) throw new Error('signed out')
+  return res.ok ? ((await res.json()) as EditionStatus) : null
+}
+
+/** Asks the server to start getting the edition; it answers once page 1 is in. */
 export async function openEdition(paper: string, city: string, edition: string, date: string): Promise<OpenResult> {
   const res = await fetch(`/api/editions/${paper}/${city}/${edition}/${date}`, { method: 'POST', credentials: 'same-origin' })
   if (signedOut(res)) throw new Error('signed out')

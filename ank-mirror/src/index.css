@@ -115,7 +115,8 @@ select {
 .reader__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reader__count { font-variant-numeric: tabular-nums; color: var(--muted); }
 .reader__progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line); border-radius: 3px; overflow: hidden; }
-.reader__progress span { display: block; height: 100%; background: var(--haldi); border-radius: 3px; transition: width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.reader__progress span { position: absolute; left: 0; top: 0; display: block; height: 100%; background: var(--haldi); border-radius: 3px; transition: width 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.reader__progress .reader__progress-loaded { background: color-mix(in srgb, var(--haldi) 30%, var(--line)); }
 
 /* The page stage: current page underneath, the turned page folding away on top. */
 .stage { position: relative; perspective: 2200px; perspective-origin: 50% 30%; touch-action: pan-y pinch-zoom; }
@@ -161,6 +162,13 @@ select {
 .strip__page:hover { transform: translateY(-2px); }
 .strip__page:hover img, .strip__page[aria-current='page'] img { opacity: 1; }
 .strip__page[aria-current='page'] { border-color: var(--haldi); }
+.strip__page--coming { display: grid; place-items: center; aspect-ratio: 3 / 5; height: auto; border: 2px dashed var(--line); background: transparent; }
+.strip__page--coming span:last-child { left: 0.3rem; }
+.spinner { display: inline-block; width: 1.2rem; height: 1.2rem; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--haldi); animation: spin 0.8s linear infinite; }
+.strip__page--coming .spinner { position: static; padding: 0; background: none; }
+.stage--waiting { min-height: 70vh; }
+.stage__arriving { position: absolute; top: min(30vh, 12rem); left: 50%; translate: -50% 0; z-index: 4; display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.6rem 1rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 6px 18px -6px rgb(22 33 61 / 0.45); font-size: var(--step--1); }
+@keyframes spin { to { rotate: 360deg; } }
 .hint { margin: -0.4rem 0 0; color: var(--muted); font-size: var(--step--1); }
 
 .endcard { display: grid; gap: 0.4rem; justify-items: start; padding: 1rem 1.2rem; border: 1px dashed var(--haldi); border-radius: 14px; background: color-mix(in srgb, var(--haldi) 8%, var(--surface)); animation: page-in 0.6s ease both; }
@@ -179,5 +187,6 @@ select {
   .stage__page--in-fwd, .stage__page--in-back, .endcard { animation: none; }
   .stage__side--next .turn:not(:disabled) { animation: none; }
   .reader__progress span, .turn, .strip__page, .strip__page img { transition: none; }
+  .spinner { animation-duration: 2.4s; }
 }
 @keyframes fade-out { to { opacity: 0; } }

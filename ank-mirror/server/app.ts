@@ -101,7 +101,7 @@ export function createApp(opts: AppOptions) {
     return { paper, city, edition, date }
   }
 
-  // Opening an edition fetches its free pages from the publisher, then the reader turns pages from memory.
+  // Opening an edition starts fetching its free pages and answers once page 1 is in.
   app.post('/api/editions/:paper/:city/:edition/:date', async (req, res) => {
     const e = edition(req)
     if (!e) return res.status(404).json({ status: 'error', note: 'Not an edition this reader fetches.' })
@@ -109,12 +109,21 @@ export function createApp(opts: AppOptions) {
     res.status(result.status === 'ok' ? 200 : result.status === 'empty' ? 404 : 502).json(result)
   })
 
-  app.get('/api/pages/:paper/:city/:edition/:date/:n', (req, res) => {
+  // How far the background download has got.
+  app.get('/api/editions/:paper/:city/:edition/:date', (req, res) => {
+    const e = edition(req)
+    const status = e && opts.editions.status(e.paper, e.city, e.edition, e.date)
+    if (!status) return res.status(404).json({ error: 'open the edition first' })
+    res.json(status)
+  })
+
+  // A page that's still downloading is sent the moment it arrives.
+  app.get('/api/pages/:paper/:city/:edition/:date/:n', async (req, res) => {
     const e = edition(req)
     const n = Number(req.params.n)
     if (!e || !Number.isInteger(n) || n < 1) return res.status(404).json({ error: 'not found' })
-    const page = opts.editions.page(e.paper, e.city, e.edition, e.date, n)
-    if (!page) return res.status(404).json({ error: 'open the edition first' })
+    const page = await opts.editions.page(e.paper, e.city, e.edition, e.date, n)
+    if (!page) return res.status(404).json({ error: 'no such page' })
     // The browser may keep it while you read; nothing is kept on the server.
     res.set('Cache-Control', 'private, max-age=3600')
     res.type(page.mime).send(page.bytes)

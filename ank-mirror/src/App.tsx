@@ -31,7 +31,7 @@ export default function App() {
     setNote((n) => ({ ...n, [key]: '' }))
     try {
       const result = await openEdition(paper, city, edition, date)
-      if (result.status === 'ok') setOpen({ paper, city, edition, date, pages: result.pages })
+      if (result.status === 'ok') setOpen({ paper, city, edition, date, pages: result.pages, done: result.done })
       else setNote((n) => ({ ...n, [key]: result.note }))
     } catch (e) {
       setNote((n) => ({ ...n, [key]: (e as Error).message }))
@@ -107,7 +107,7 @@ export default function App() {
               <div className="card__body">
                 <span className="card__alt">{p.name.en}</span>
                 <span className="status" role="status">
-                  {loading ? `Getting ${editionLabel(current, edition)}…` : msg || `First ${lib.freePages} pages, fetched when you open it. The rest need Sakal+.`}
+                  {loading ? `Getting page 1 of ${editionLabel(current, edition)}…` : msg || `First ${lib.freePages} pages, fetched when you open it. The rest need Sakal+.`}
                 </span>
                 <button className="card__btn" disabled={Boolean(busy)} onClick={() => void read(p.id)}>
                   {loading ? 'उघडत आहे…' : 'वाचा · Read'}

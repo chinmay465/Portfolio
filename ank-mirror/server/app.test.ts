@@ -10,9 +10,9 @@ const loads: string[] = []
 
 beforeAll(() => {
   const editions = new Editions({
-    load: async (paper, city, edition, date) => {
+    load: async (paper, city, edition, date, onPage) => {
       loads.push(`${paper}/${city}/${edition}/${date}`)
-      return date === '2026-12-10' ? [{ n: 1, mime: 'image/jpeg', bytes: Buffer.from([1, 2, 3]) }] : []
+      if (date === '2026-12-10') onPage({ n: 1, mime: 'image/jpeg', bytes: Buffer.from([1, 2, 3]) })
     },
   })
   server = createApp({ editions, password: 'pw', secret: 'sec', loginLimit: 3 }).listen(0)
@@ -60,7 +60,10 @@ describe('private by default', () => {
 
     expect((await fetch(`${base}/api/pages/sakal/pune/Main/2026-12-10/1`, { headers: { cookie } })).status).toBe(404)
     const open = await fetch(`${base}/api/editions/sakal/pune/Main/2026-12-10`, { method: 'POST', headers: { cookie } })
-    expect(await open.json()).toEqual({ status: 'ok', pages: 1 })
+    expect(await open.json()).toMatchObject({ status: 'ok', pages: 1 })
+    const progress = await fetch(`${base}/api/editions/sakal/pune/Main/2026-12-10`, { headers: { cookie } })
+    expect(await progress.json()).toEqual({ pages: 1, done: true })
+    expect((await fetch(`${base}/api/pages/sakal/pune/Main/2026-12-10/2`, { headers: { cookie } })).status).toBe(404)
     const img = await fetch(`${base}/api/pages/sakal/pune/Main/2026-12-10/1`, { headers: { cookie } })
     expect(img.headers.get('content-type')).toBe('image/jpeg')
     expect(new Uint8Array(await img.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]))
