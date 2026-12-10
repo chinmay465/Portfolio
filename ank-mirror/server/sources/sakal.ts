@@ -12,7 +12,7 @@ export const IMAGE_HOST = 'epaper-sakal-application.s3.ap-south-1.amazonaws.com'
  * pages by any route (checked December 2026).
  */
 // How many pages of each edition the reader fetches.
-export const FREE_PAGES = 3
+export const FREE_PAGES = 50
 
 export interface FetchedPage {
   n: number
