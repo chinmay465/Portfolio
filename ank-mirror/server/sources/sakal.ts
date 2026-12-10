@@ -6,7 +6,12 @@ const READER = 'https://epaper.esakal.com/smartepaper/ui/home.aspx'
 const READER_HOST = 'epaper.esakal.com'
 /** Sakal's reader shows each page as a JPEG from its own S3 bucket. Only that host is accepted. */
 export const IMAGE_HOST = 'epaper-sakal-application.s3.ap-south-1.amazonaws.com'
-export const FREE_PAGES = 50
+/**
+ * Sakal shows the first three pages of each edition to everyone. From page 4 on,
+ * its reader asks for a Sakal+ subscription, so this reader never asks for those
+ * pages by any route (checked December 2026).
+ */
+export const FREE_PAGES = 3
 
 export interface FetchedPage {
   n: number
