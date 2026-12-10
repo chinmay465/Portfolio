@@ -25,6 +25,7 @@ Checked in December 2026. A paper is fetched only when its epaper is readable wi
 - You pick a city, an edition (Main, the city and district editions, or Saptarang on Sundays) and a date (today or the 6 days before it) and press Read on Sakal.
 - The server opens Sakal's reader view for pages 1 to 3 of that edition (`home.aspx?q=Pune/Saptarang/2026-12-06/2`), 3 seconds apart, and downloads the page image each one shows from Sakal's own image host. It stops early when the reader shows a page it already had or one from another date or edition (that edition wasn't published that day), and it never asks for page 4 or later.
 - The reader opens as soon as page 1 is downloaded; the other pages keep downloading in the background, and the browser pulls each one in as it arrives. Turning to a page that's still on its way shows it the moment it lands, without waiting for the rest. The last page links to the rest of the edition on Sakal's own site.
+- The list and the reader each have their own address (`/read/sakal/pune/Main/2026-12-10` for an edition), so the phone's back button returns from the reader to the list, and reloading the reader reopens the same edition.
 - Only the edition you open is fetched. Opening the same edition again within 30 minutes uses the copy in memory. At most two editions are held at once.
 - It names itself honestly (`AnkPersonalReader/1.0`), reads robots.txt first, never retries, and a 401, 403 or 429, a robots.txt rule or a bot-check page stops that fetch and shows the reason. It never goes around a block.
 
