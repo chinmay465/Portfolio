@@ -1,10 +1,10 @@
 import { Robots } from './robots.ts'
 
 /** Identifies the mirror honestly. No browser disguise. */
-export const USER_AGENT = 'AnkPersonalReader/1.0 (private single-user reader; one run a day)'
+export const USER_AGENT = 'AnkPersonalReader/1.0 (private single-user reader; fetches one edition when its reader opens it)'
 const ROBOTS_TOKEN = 'AnkPersonalReader'
 
-/** Raised when a site says no (robots.txt, 401/403/429, or a bot check). The run stops for that site. */
+/** Raised when a site says no (robots.txt, 401/403/429, or a bot check). That fetch stops for the site. */
 export class SiteRefused extends Error {
   readonly host: string
   constructor(host: string, reason: string) {
@@ -16,6 +16,8 @@ export class SiteRefused extends Error {
 export interface PoliteFetchOptions {
   /** Milliseconds between requests to the same host. */
   delayMs?: number
+  /** Per-host overrides of delayMs, e.g. 0 for a storage host that serves the page images. */
+  hostDelays?: Record<string, number>
   fetchImpl?: typeof fetch
   sleep?: (ms: number) => Promise<void>
 }
@@ -23,20 +25,22 @@ export interface PoliteFetchOptions {
 const BOT_CHECK = /captcha|cf-challenge|are you a robot|verify you are human|access denied/i
 
 /**
- * One request at a time per host, a pause between them, robots.txt checked first,
- * no retries, and any refusal is final for the rest of the run.
+ * A pause between requests to the site, robots.txt checked first, no retries,
+ * and any refusal is final for the rest of that fetch.
  */
 export class PoliteClient {
   private robots = new Map<string, Promise<Robots>>()
   private lastHit = new Map<string, number>()
   private refused = new Map<string, string>()
   private delayMs: number
+  private hostDelays: Record<string, number>
   private fetchImpl: typeof fetch
   private sleep: (ms: number) => Promise<void>
   requests = 0
 
   constructor(opts: PoliteFetchOptions = {}) {
     this.delayMs = opts.delayMs ?? 3000
+    this.hostDelays = opts.hostDelays ?? {}
     this.fetchImpl = opts.fetchImpl ?? fetch
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)))
   }
@@ -46,7 +50,7 @@ export class PoliteClient {
    * `robotsHost` lets an image on a storage host (e.g. S3) be governed by the
    * robots.txt of the site whose page embeds it.
    */
-  async get(url: string, robotsHost?: string): Promise<Response> {
+  async get(url: string, robotsHost?: string, opts: { missingOk?: boolean } = {}): Promise<Response> {
     const u = new URL(url)
     if (u.protocol !== 'https:') throw new Error(`refusing non-https URL ${u.host}`)
     const ruleHost = robotsHost ?? u.host
@@ -65,6 +69,8 @@ export class PoliteClient {
       redirect: 'follow',
       signal: AbortSignal.timeout(30_000),
     })
+    // A storage host answers 403 or 404 for an object that doesn't exist (past the last page).
+    if (opts.missingOk && (res.status === 403 || res.status === 404)) return res
     if (res.status === 401 || res.status === 403 || res.status === 429) {
       const reason = `answered ${res.status}`
       this.refused.set(ruleHost, reason)
@@ -111,18 +117,20 @@ export class PoliteClient {
       const type = res.headers.get('content-type') ?? ''
       if (!type.includes('text/plain')) return Robots.allowAll()
       return Robots.parse(await res.text(), ROBOTS_TOKEN)
-    } catch {
-      // Unreachable robots.txt: be cautious and skip the site this run.
-      return Robots.denyAll()
+    } catch (err) {
+      // Unreachable robots.txt: don't fetch anything from the site this time.
+      throw new Error(`${host} couldn't be reached`, { cause: err })
     }
   }
 
   private async wait(host: string) {
+    const delay = this.hostDelays[host] ?? this.delayMs
+    if (delay <= 0) return
+    // Reserve the next slot first, so requests started together still go one by one.
+    const now = Date.now()
     const last = this.lastHit.get(host)
-    if (last !== undefined) {
-      const gap = Date.now() - last
-      if (gap < this.delayMs) await this.sleep(this.delayMs - gap)
-    }
-    this.lastHit.set(host, Date.now())
+    const at = last === undefined ? now : Math.max(now, last + delay)
+    this.lastHit.set(host, at)
+    if (at > now) await this.sleep(at - now)
   }
 }

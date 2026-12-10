@@ -1,10 +1,11 @@
 /**
- * Which papers the mirror saves, and why the rest stay as links.
+ * Which papers the reader fetches, and why the rest stay as links.
  *
- * The mirror is a private reader for one person. A paper is only saved when its
- * epaper is readable without signing in or paying, its robots.txt and terms allow
- * it, and it answers ordinary requests. Everything else opens on the publisher's
- * own site, exactly like the public Ank hub. Checked December 2026.
+ * The reader is private, for one person. A paper is fetched (when its edition is
+ * opened) only when its epaper is readable without signing in or paying, its
+ * robots.txt and terms allow it, and it answers ordinary requests. Everything
+ * else opens on the publisher's own site, exactly like the public Ank hub.
+ * Checked December 2026.
  */
 export type CityId = 'pune' | 'mumbai' | 'thane' | 'nashik' | 'nagpur' | 'kolhapur' | 'sambhajinagar'
   | 'ahilyanagar' | 'solapur' | 'satara' | 'sangli' | 'ratnagiri' | 'sindhudurg' | 'jalgaon'
@@ -38,7 +39,7 @@ export interface PaperInfo {
   url: string
   hue: number
   mode: 'mirror' | 'link'
-  /** Why a link-only paper isn't saved (shown in the reader). */
+  /** Why a link-only paper isn't fetched (shown in the reader). */
   reason?: string
 }
 

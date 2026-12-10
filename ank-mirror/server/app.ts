@@ -3,20 +3,17 @@ import type { NextFunction, Request, Response } from 'express'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { COOKIE, issueToken, LoginLimiter, passwordMatches, readCookie, verifyToken } from './auth.ts'
-import { CITY_NAMES, isCityId, PAPERS } from './catalogue.ts'
+import { CITY_NAMES, isCityId, PAPERS, SAKAL_LOCATIONS } from './catalogue.ts'
 import type { CityId } from './catalogue.ts'
-import { todayInIndia } from './fetcher.ts'
-import type { MirrorStore } from './store.ts'
+import { recentDates, todayInIndia } from './editions.ts'
+import type { Editions } from './editions.ts'
 
 export interface AppOptions {
-  /** Null while the database is connecting. */
-  store: () => MirrorStore | null
+  /** Editions being read, held in memory only. */
+  editions: Editions
   password: string
   secret: string
-  cities: CityId[]
   distDir?: string
-  /** Starts a fetch of today's editions in the background. Returns false if one is already running. */
-  refresh?: () => boolean
   /** True when the cookie should be marked Secure (behind HTTPS). */
   secureCookie?: boolean
   loginLimit?: number
@@ -48,7 +45,7 @@ export function createApp(opts: AppOptions) {
 
   // Render's health check. Says nothing about the papers.
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, ready: Boolean(opts.store()), locked: Boolean(opts.password) })
+    res.json({ ok: true, locked: Boolean(opts.password) })
   })
 
   app.get('/login', (req, res) => {
@@ -85,33 +82,37 @@ export function createApp(opts: AppOptions) {
     res.redirect(303, '/login')
   })
 
-  app.get('/api/library', async (_req, res) => {
-    const store = opts.store()
+  app.get('/api/library', (_req, res) => {
     res.json({
       today: todayInIndia(),
-      cities: opts.cities.map((id) => ({ id, ...CITY_NAMES[id] })),
+      dates: recentDates(7),
+      cities: (Object.keys(SAKAL_LOCATIONS) as CityId[]).map((id) => ({ id, ...CITY_NAMES[id] })),
       papers: PAPERS,
-      editions: store ? await store.list() : [],
-      ready: Boolean(store),
     })
   })
 
-  app.post('/api/refresh', (_req, res) => {
-    const started = opts.refresh?.() ?? false
-    res.status(started ? 202 : 200).json({ started })
+  const edition = (req: Request): { paper: string; city: CityId; date: string } | null => {
+    const { paper, city, date } = req.params
+    if (!PAPERS.some((p) => p.id === paper && p.mode === 'mirror') || !isCityId(city) || !SAKAL_LOCATIONS[city] || !DATE.test(date)) return null
+    return { paper, city, date }
+  }
+
+  // Opening an edition fetches all of it from the publisher, then the reader turns pages from memory.
+  app.post('/api/editions/:paper/:city/:date', async (req, res) => {
+    const e = edition(req)
+    if (!e) return res.status(404).json({ status: 'error', note: 'Not an edition this reader fetches.' })
+    const result = await opts.editions.open(e.paper, e.city, e.date)
+    res.status(result.status === 'ok' ? 200 : result.status === 'empty' ? 404 : 502).json(result)
   })
 
-  app.get('/api/pages/:paper/:city/:date/:n', async (req, res) => {
-    const { paper, city, date } = req.params
+  app.get('/api/pages/:paper/:city/:date/:n', (req, res) => {
+    const e = edition(req)
     const n = Number(req.params.n)
-    const store = opts.store()
-    if (!store) return res.status(503).json({ error: 'starting up' })
-    if (!PAPERS.some((p) => p.id === paper && p.mode === 'mirror') || !isCityId(city) || !DATE.test(date) || !Number.isInteger(n) || n < 1) {
-      return res.status(404).json({ error: 'not found' })
-    }
-    const page = await store.page(paper, city, date, n)
-    if (!page) return res.status(404).json({ error: 'not found' })
-    res.set('Cache-Control', 'private, max-age=86400')
+    if (!e || !Number.isInteger(n) || n < 1) return res.status(404).json({ error: 'not found' })
+    const page = opts.editions.page(e.paper, e.city, e.date, n)
+    if (!page) return res.status(404).json({ error: 'open the edition first' })
+    // The browser may keep it while you read; nothing is kept on the server.
+    res.set('Cache-Control', 'private, max-age=3600')
     res.type(page.mime).send(page.bytes)
   })
 
@@ -146,7 +147,7 @@ button{background:var(--ink);color:var(--paper);border:0;cursor:pointer}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}.err{color:#b3261e}
 </style></head><body>
 <form method="post" action="/login">
-<h1>अंक</h1><p>Private reader. Sign in to read today’s saved editions.</p>
+<h1>अंक</h1><p>Private reader. Sign in to read today’s editions.</p>
 <label for="pw">Password</label>
 <input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
 <button type="submit">Sign in</button>
