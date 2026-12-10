@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { fetchSakal, findPageCount, findPageImage, pageImageFrom, readerUrl, sakalClient } from './sakal.ts'
+import { FREE_PAGES, fetchSakal, findPageImage, readerUrl, sakalClient } from './sakal.ts'
 
-const img = (n: number) =>
-  `https://epaper-sakal-application.s3.ap-south-1.amazonaws.com/EpaperData/Sakal/Pune/2026/12/10/Main/Sakal_Pune_2026_12_10_Main_GN_01${String(n).padStart(2, '0')}_FL.jpg`
-const page = (n: number | null, options: number | null = 3) =>
-  `<html>${options === null ? '' : `<select id="ddlPage">${'<option>x</option>'.repeat(options)}</select>`}${n ? `<img alt="E-Paper Page" src="${img(n)}">` : ''}</html>`
+const S3 = 'https://epaper-sakal-application.s3.ap-south-1.amazonaws.com/EpaperData/Sakal/Pune'
+// Sakal's real names for Pune Main on 10 Dec 2026: pages 1-2 are GN_0101/0102, page 3 is DA_001.
+const NAMES = ['GN_0101', 'GN_0102', 'DA_001', 'DA_002']
+const img = (n: number, edition = 'Main', date = '2026/12/10') =>
+  `${S3}/${date}/${edition}/Sakal_Pune_${date.replace(/\//g, '_')}_${edition}_${NAMES[n - 1]}_FL.jpg`
+const view = (url: string | null) => `<html>${url ? `<img alt="E-Paper Page" src="${url}">` : ''}</html>`
 const noRules = () => new Response('', { status: 302, headers: { location: '/' } })
 const jpeg = (n: number) => () => new Response(new Uint8Array([n]), { headers: { 'content-type': 'image/jpeg' } })
 
@@ -20,89 +22,86 @@ function fakeFetch(routes: Record<string, () => Response>, missing = 403) {
 }
 const client = (impl: typeof fetch) => sakalClient(impl, async () => {})
 
+/** A Sakal edition whose reader view n shows image n, and image 1 for pages past the end. */
+function edition(pages: number, editionId = 'Main', date = '2026-12-10') {
+  const folder = date.replace(/-/g, '/')
+  const routes: Record<string, () => Response> = { 'https://epaper.esakal.com/robots.txt': noRules }
+  for (let n = 1; n <= 4; n++) {
+    const shown = n <= pages ? n : 1
+    routes[readerUrl('Pune', editionId, date, n)] = () => new Response(view(img(shown, editionId, folder)))
+    routes[img(n, editionId, folder)] = jpeg(n)
+  }
+  return routes
+}
+
 describe('Sakal reader parsing', () => {
   it('builds reader URLs like the site does', () => {
-    expect(readerUrl('Pune', '2026-12-10', 1)).toBe('https://epaper.esakal.com/smartepaper/ui/home.aspx?q=Pune/Main/2026-12-10')
-    expect(readerUrl('Pune', '2026-12-10', 2)).toBe('https://epaper.esakal.com/smartepaper/ui/home.aspx?q=Pune/Main/2026-12-10/2')
+    expect(readerUrl('Pune', 'Main', '2026-12-10', 1)).toBe('https://epaper.esakal.com/smartepaper/ui/home.aspx?q=Pune/Main/2026-12-10')
+    expect(readerUrl('Pune', 'Saptarang', '2026-12-06', 2)).toBe('https://epaper.esakal.com/smartepaper/ui/home.aspx?q=Pune/Saptarang/2026-12-06/2')
   })
   it('finds the full-page image and ignores other hosts', () => {
-    expect(findPageImage(page(2))).toBe(img(2))
+    expect(findPageImage(view(img(3)))).toBe(img(3))
     expect(findPageImage('<img src="https://evil.example/EpaperData/x_FL.jpg">')).toBeNull()
-  })
-  it('reads the page count from the picker', () => expect(findPageCount(page(1, 8))).toBe(8))
-  it('works out later pages from page 1', () => {
-    expect(pageImageFrom(img(1), 12)).toBe(img(12))
-    expect(pageImageFrom('https://x/a_FL.jpg', 2)).toBeNull()
   })
 })
 
 describe('fetchSakal', () => {
-  it('opens the reader once and downloads every page of the edition', async () => {
-    const routes: Record<string, () => Response> = {
-      'https://epaper.esakal.com/robots.txt': noRules,
-      [readerUrl('Pune', '2026-12-10', 1)]: () => new Response(page(1, 3)),
-    }
-    for (let n = 1; n <= 3; n++) routes[img(n)] = jpeg(n)
-    const { impl, calls } = fakeFetch(routes)
-    const pages = await fetchSakal(client(impl), 'pune', '2026-12-10')
-    expect(pages.map((p) => p.n)).toEqual([1, 2, 3])
+  it('gets the free pages even when their image names change (page 3 was the bug)', async () => {
+    const { impl, calls } = fakeFetch(edition(8))
+    const pages = await fetchSakal(client(impl), 'pune', 'Main', '2026-12-10')
+    expect(FREE_PAGES).toBe(3)
     expect(pages.map((p) => p.bytes[0])).toEqual([1, 2, 3])
-    expect(calls.filter((c) => c.includes('home.aspx'))).toHaveLength(1)
     expect(calls.filter((c) => c.includes('robots.txt'))).toHaveLength(1)
   })
 
-  it('opens a page’s reader view when its image isn’t where the pattern says', async () => {
-    const odd = img(1).replace('GN_0101', 'GN_0201')
-    const routes: Record<string, () => Response> = {
-      'https://epaper.esakal.com/robots.txt': noRules,
-      [readerUrl('Pune', '2026-12-10', 1)]: () => new Response(page(1, 2)),
-      [readerUrl('Pune', '2026-12-10', 2)]: () => new Response(`<img src="${odd}">`),
-      [img(1)]: jpeg(1),
-      [odd]: jpeg(9),
-    }
-    const pages = await fetchSakal(client(fakeFetch(routes).impl), 'pune', '2026-12-10')
-    expect(pages.map((p) => p.bytes[0])).toEqual([1, 9])
+  it('never asks for a page past the free ones, by reader or image', async () => {
+    const { impl, calls } = fakeFetch(edition(8))
+    await fetchSakal(client(impl), 'pune', 'Main', '2026-12-10')
+    expect(calls).not.toContain(readerUrl('Pune', 'Main', '2026-12-10', 4))
+    expect(calls).not.toContain(img(4))
   })
 
-  it('follows the pattern to the last page when the count isn’t shown', async () => {
-    const routes: Record<string, () => Response> = {
-      'https://epaper.esakal.com/robots.txt': noRules,
-      [readerUrl('Pune', '2026-12-10', 1)]: () => new Response(page(1, null)),
-    }
-    for (let n = 1; n <= 5; n++) routes[img(n)] = jpeg(n)
-    const { impl, calls } = fakeFetch(routes)
-    const pages = await fetchSakal(client(impl), 'pune', '2026-12-10')
-    expect(pages).toHaveLength(5)
-    expect(calls).toContain(img(6))
-    expect(calls).not.toContain(img(7))
+  it('reads supplements and district editions from their own folder', async () => {
+    const { impl } = fakeFetch(edition(8, 'Saptarang', '2026-12-06'))
+    const pages = await fetchSakal(client(impl), 'pune', 'Saptarang', '2026-12-06')
+    expect(pages).toHaveLength(3)
   })
 
-  it('gives nothing when the reader shows another date', async () => {
+  it('stops when the reader shows page 1 again (a short edition)', async () => {
+    const { impl } = fakeFetch(edition(2, 'District-Today'))
+    const pages = await fetchSakal(client(impl), 'pune', 'District-Today', '2026-12-10')
+    expect(pages.map((p) => p.n)).toEqual([1, 2])
+  })
+
+  it('gives nothing when the reader shows another date or edition', async () => {
+    const shownInstead = edition(8)
     const { impl } = fakeFetch({
-      'https://epaper.esakal.com/robots.txt': noRules,
-      [readerUrl('Pune', '2026-12-11', 1)]: () => new Response(page(1)),
+      ...shownInstead,
+      [readerUrl('Pune', 'Main', '2026-12-11', 1)]: () => new Response(view(img(1))),
+      [readerUrl('Pune', 'Saptarang', '2026-12-10', 1)]: () => new Response(view(img(1))),
     })
-    expect(await fetchSakal(client(impl), 'pune', '2026-12-11')).toEqual([])
+    expect(await fetchSakal(client(impl), 'pune', 'Main', '2026-12-11')).toEqual([])
+    expect(await fetchSakal(client(impl), 'pune', 'Saptarang', '2026-12-10')).toEqual([])
   })
 
   it('stops when the site answers 403', async () => {
     const { impl } = fakeFetch({
       'https://epaper.esakal.com/robots.txt': () => new Response('User-agent: *\nDisallow:', { headers: { 'content-type': 'text/plain' } }),
-      [readerUrl('Pune', '2026-12-10', 1)]: () => new Response('no', { status: 403 }),
+      [readerUrl('Pune', 'Main', '2026-12-10', 1)]: () => new Response('no', { status: 403 }),
     })
-    await expect(fetchSakal(client(impl), 'pune', '2026-12-10')).rejects.toThrow(/403/)
+    await expect(fetchSakal(client(impl), 'pune', 'Main', '2026-12-10')).rejects.toThrow(/403/)
   })
 
   it('skips the site when robots.txt disallows the reader', async () => {
     const { impl, calls } = fakeFetch({
       'https://epaper.esakal.com/robots.txt': () => new Response('User-agent: *\nDisallow: /smartepaper/', { headers: { 'content-type': 'text/plain' } }),
     })
-    await expect(fetchSakal(client(impl), 'pune', '2026-12-10')).rejects.toThrow(/robots/)
+    await expect(fetchSakal(client(impl), 'pune', 'Main', '2026-12-10')).rejects.toThrow(/robots/)
     expect(calls).toEqual(['https://epaper.esakal.com/robots.txt'])
   })
 
   it('fetches nothing when the site can’t be reached', async () => {
     const impl = (async () => { throw new TypeError('fetch failed') }) as typeof fetch
-    await expect(fetchSakal(client(impl), 'pune', '2026-12-10')).rejects.toThrow(/couldn't be reached/)
+    await expect(fetchSakal(client(impl), 'pune', 'Main', '2026-12-10')).rejects.toThrow(/couldn't be reached/)
   })
 })

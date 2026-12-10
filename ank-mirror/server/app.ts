@@ -3,9 +3,10 @@ import type { NextFunction, Request, Response } from 'express'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { COOKIE, issueToken, LoginLimiter, passwordMatches, readCookie, verifyToken } from './auth.ts'
-import { CITY_NAMES, isCityId, PAPERS, SAKAL_LOCATIONS } from './catalogue.ts'
+import { CITY_NAMES, isCityId, PAPERS, SAKAL_LOCATIONS, sakalEditions } from './catalogue.ts'
 import type { CityId } from './catalogue.ts'
 import { recentDates, todayInIndia } from './editions.ts'
+import { FREE_PAGES } from './sources/sakal.ts'
 import type { Editions } from './editions.ts'
 
 export interface AppOptions {
@@ -86,30 +87,33 @@ export function createApp(opts: AppOptions) {
     res.json({
       today: todayInIndia(),
       dates: recentDates(7),
-      cities: (Object.keys(SAKAL_LOCATIONS) as CityId[]).map((id) => ({ id, ...CITY_NAMES[id] })),
+      cities: (Object.keys(SAKAL_LOCATIONS) as CityId[]).map((id) => ({ id, ...CITY_NAMES[id], location: SAKAL_LOCATIONS[id], editions: sakalEditions(id) })),
+      freePages: FREE_PAGES,
       papers: PAPERS,
     })
   })
 
-  const edition = (req: Request): { paper: string; city: CityId; date: string } | null => {
-    const { paper, city, date } = req.params
+  const edition = (req: Request): { paper: string; city: CityId; edition: string; date: string } | null => {
+    const { paper, city, edition, date } = req.params
     if (!PAPERS.some((p) => p.id === paper && p.mode === 'mirror') || !isCityId(city) || !SAKAL_LOCATIONS[city] || !DATE.test(date)) return null
-    return { paper, city, date }
+    // Only editions in the catalogue, so a request can't send the reader anywhere else.
+    if (!sakalEditions(city).some((e) => e.id === edition)) return null
+    return { paper, city, edition, date }
   }
 
-  // Opening an edition fetches all of it from the publisher, then the reader turns pages from memory.
-  app.post('/api/editions/:paper/:city/:date', async (req, res) => {
+  // Opening an edition fetches its free pages from the publisher, then the reader turns pages from memory.
+  app.post('/api/editions/:paper/:city/:edition/:date', async (req, res) => {
     const e = edition(req)
     if (!e) return res.status(404).json({ status: 'error', note: 'Not an edition this reader fetches.' })
-    const result = await opts.editions.open(e.paper, e.city, e.date)
+    const result = await opts.editions.open(e.paper, e.city, e.edition, e.date)
     res.status(result.status === 'ok' ? 200 : result.status === 'empty' ? 404 : 502).json(result)
   })
 
-  app.get('/api/pages/:paper/:city/:date/:n', (req, res) => {
+  app.get('/api/pages/:paper/:city/:edition/:date/:n', (req, res) => {
     const e = edition(req)
     const n = Number(req.params.n)
     if (!e || !Number.isInteger(n) || n < 1) return res.status(404).json({ error: 'not found' })
-    const page = opts.editions.page(e.paper, e.city, e.date, n)
+    const page = opts.editions.page(e.paper, e.city, e.edition, e.date, n)
     if (!page) return res.status(404).json({ error: 'open the edition first' })
     // The browser may keep it while you read; nothing is kept on the server.
     res.set('Cache-Control', 'private, max-age=3600')
