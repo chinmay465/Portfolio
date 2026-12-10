@@ -23,7 +23,7 @@ Checked in December 2026. A paper is fetched only when its epaper is readable wi
 ## What happens when you open an edition
 
 - You pick a city and a date (today or the 6 days before it) and press Read on Sakal.
-- The server opens Sakal's reader once for page 1 (`home.aspx?q=Pune/Main/2026-12-10`), reads the page count and page 1's image, then downloads every page image of that edition from Sakal's own image host, four at a time. If a page's image isn't where the naming pattern says, it opens that page's reader view to find it.
+- The server opens Sakal's reader for page 1 (`home.aspx?q=Pune/Main/2026-12-10`), reads the page count from the page picker and page 1's image, then downloads every page image of that edition from Sakal's own image host. Sakal names pages in runs (`…_GN_0101`, `…_GN_0102`, then `…_DA_001`, `…_DA_002` …), so each image is guessed from the one before, and when a guess misses the server opens that page's reader view to find the new run.
 - The reader then opens, and the browser pulls every page up front, so turning pages never waits on Sakal.
 - Only the edition you open is fetched. Opening the same edition again within 30 minutes uses the copy in memory. At most two editions are held at once.
 - It names itself honestly (`AnkPersonalReader/1.0`), reads robots.txt first, never retries, and a 401, 403 or 429, a robots.txt rule or a bot-check page stops that fetch and shows the reason. It never goes around a block.

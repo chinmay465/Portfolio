@@ -7,8 +7,6 @@ const READER_HOST = 'epaper.esakal.com'
 /** Sakal's reader shows each page as a JPEG from its own S3 bucket. Only that host is accepted. */
 export const IMAGE_HOST = 'epaper-sakal-application.s3.ap-south-1.amazonaws.com'
 const MAX_PAGES = 40
-/** Page images download a few at a time once the edition is opened. */
-const IMAGE_CONCURRENCY = 4
 
 export interface FetchedPage {
   n: number
@@ -36,30 +34,41 @@ export function findPageImage(html: string): string | null {
   return null
 }
 
-/** Page count from the reader's page picker, when the HTML includes it. */
-export function findPageCount(html: string): number | null {
-  const select = /<select[^>]*(?:id|name)="[^"]*page[^"]*"[^>]*>([\s\S]*?)<\/select>/i.exec(html)
-  if (!select) return null
-  const count = (select[1].match(/<option\b/gi) ?? []).length
-  return count > 0 ? Math.min(count, MAX_PAGES) : null
-}
-
 /**
- * Page n's image, worked out from page 1's. Sakal numbers its Main pages
- * …_GN_0101_FL.jpg, …_GN_0102_FL.jpg and so on.
+ * Page count from the reader's page picker: the <select> whose options are
+ * exactly 1, 2, 3 … N. Matched by its options, not its id, so a renamed picker
+ * still counts.
  */
-export function pageImageFrom(first: string, n: number): string | null {
-  const m = /^(.*_)01(\d{2})(_FL\.jpe?g)$/i.exec(first)
-  if (!m || m[2] !== '01') return null
-  return `${m[1]}01${String(n).padStart(2, '0')}${m[3]}`
+export function findPageCount(html: string): number | null {
+  let best: number | null = null
+  for (const select of html.matchAll(/<select\b[^>]*>([\s\S]*?)<\/select>/gi)) {
+    const labels = [...select[1].matchAll(/<option\b[^>]*>([\s\S]*?)<\/option>/gi)].map((o) => o[1].replace(/<[^>]*>/g, '').trim())
+    if (labels.length && labels.every((label, i) => label === String(i + 1))) best = Math.max(best ?? 0, labels.length)
+  }
+  return best === null ? null : Math.min(best, MAX_PAGES)
 }
 
 /**
- * Gets one city's whole Main edition for one date, all at once: one visit to the
- * reader for page 1, then every page image straight from Sakal's image host.
- * If a page's image isn't where the pattern says, that page's reader view is
- * opened to find it. Nothing is written anywhere; the caller decides how long
- * to hold the pages.
+ * The next page's image, guessed from this page's: the last number before
+ * _FL goes up by one, keeping its width. Sakal names pages in runs, for example
+ * …_GN_0101_FL.jpg, …_GN_0102_FL.jpg, then …_DA_001_FL.jpg, …_DA_002_FL.jpg.
+ * A guess that misses means a new run starts, found from that page's reader view.
+ */
+export function nextImageGuess(current: string): string | null {
+  const m = /^(.*\D)(\d+)(_FL\.jpe?g)$/i.exec(current)
+  if (!m) return null
+  const next = String(Number(m[2]) + 1).padStart(m[2].length, '0')
+  return `${m[1]}${next}${m[3]}`
+}
+
+/**
+ * Gets one city's whole Main edition for one date, all at once when it's opened.
+ * It reads page 1's reader view for the page count and first image, then walks
+ * the pages: each image is guessed from the one before and downloaded straight
+ * from Sakal's image host; when a guess misses (a new run of page names starts),
+ * that page's reader view is opened to find its real image. It stops after the
+ * last page in the picker, or, if the picker isn't there, when a page has no new
+ * image. Nothing is written anywhere; the caller decides how long to hold it.
  */
 export async function fetchSakal(client: PoliteClient, city: CityId, isoDate: string): Promise<FetchedPage[]> {
   const location = SAKAL_LOCATIONS[city]
@@ -68,8 +77,9 @@ export async function fetchSakal(client: PoliteClient, city: CityId, isoDate: st
   const first = findPageImage(html)
   // The edition for that date must be the one the page shows.
   const [y, m, d] = isoDate.split('-')
-  if (!first || !first.includes(`/${y}/${m}/${d}/`)) return []
-  const total = findPageCount(html)
+  const sameDate = (url: string | null): url is string => Boolean(url && url.includes(`/${y}/${m}/${d}/`))
+  if (!sameDate(first)) return []
+  const last = findPageCount(html) ?? MAX_PAGES
 
   const download = async (url: string): Promise<{ mime: string; bytes: Buffer } | null> => {
     const res = await client.get(url, READER_HOST, { missingOk: true })
@@ -79,43 +89,25 @@ export async function fetchSakal(client: PoliteClient, city: CityId, isoDate: st
     return { mime, bytes: Buffer.from(await res.arrayBuffer()) }
   }
 
-  const viaReader = async (n: number) => {
-    const page = findPageImage(await client.getText(readerUrl(location, isoDate, n)))
-    return page && page.includes(`/${y}/${m}/${d}/`) ? download(page) : null
-  }
-
-  const getPage = async (n: number) => {
-    const guess = n === 1 ? first : pageImageFrom(first, n)
-    const got = guess ? await download(guess) : null
-    // Only open the reader for a page we know exists.
-    if (got || total === null) return got
-    return viaReader(n)
-  }
-
   const pages: FetchedPage[] = []
-  if (total !== null) {
-    // Known page count: download every page, a few at a time.
-    const results: (FetchedPage | null)[] = new Array(total).fill(null)
-    let next = 1
-    const worker = async () => {
-      while (next <= total) {
-        const n = next++
-        const got = await getPage(n)
-        if (got) results[n - 1] = { n, ...got }
-      }
-    }
-    await Promise.all(Array.from({ length: Math.min(IMAGE_CONCURRENCY, total) }, worker))
-    for (const page of results) {
-      if (!page) break // keep pages in order; stop at the first gap
-      pages.push(page)
-    }
-  } else {
-    // Unknown count: follow the pattern until a page isn't there.
-    for (let n = 1; n <= MAX_PAGES; n++) {
-      const got = await getPage(n)
+  const seen = new Set<string>()
+  let current = first
+  for (let n = 1; n <= last; n++) {
+    let url = n === 1 ? first : nextImageGuess(current)
+    let got = url && !seen.has(url) ? await download(url) : null
+    if (!got) {
+      if (n === 1) break
+      // The guess missed: ask the reader which image this page shows.
+      const shown = findPageImage(await client.getText(readerUrl(location, isoDate, n)))
+      // Past the last page the reader falls back to page 1, so a repeat means the end.
+      if (!sameDate(shown) || seen.has(shown)) break
+      url = shown
+      got = await download(shown)
       if (!got) break
-      pages.push({ n, ...got })
     }
+    seen.add(url!)
+    current = url!
+    pages.push({ n, ...got })
   }
   return pages
 }
