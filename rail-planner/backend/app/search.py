@@ -171,13 +171,28 @@ def _departures(tt: StaticTimetable, origins: set[str], p: SearchParams, check_d
                 yield train, i
 
 
-def _snap_direct(tt: StaticTimetable, origins: set[str], dests: set[str], p: SearchParams) -> list[Journey]:
+def _snap_direct(
+    tt: StaticTimetable, origins: set[str], dests: set[str], dest: str, p: SearchParams
+) -> list[Journey]:
+    """One leg per boarding: to the exact destination if the train calls there, else its first nearby halt.
+
+    A train often calls at a nearby station just before the one asked for (Dadar before CSMT);
+    stopping there would turn a real direct train into a "nearby" one.
+    """
     out = []
     for train, i in _departures(tt, origins, p):
+        end = None
         for j in range(i + 1, len(train.stops)):
-            if train.stops[j].code in dests and train.stops[j].arr is not None:
-                out.append(Journey("direct", [_snap_leg(train, i, j, p.journey_date)]))
-                break  # first matching destination halt on this train
+            s = train.stops[j]
+            if s.arr is None or s.code not in dests:
+                continue
+            if s.code == dest:
+                end = j
+                break
+            if end is None:
+                end = j  # first nearby halt, used only if the exact destination never comes
+        if end is not None:
+            out.append(Journey("direct", [_snap_leg(train, i, end, p.journey_date)]))
     return out
 
 
@@ -250,7 +265,7 @@ def _keep_best(best: dict, j: Journey, origin: str, dest: str) -> None:
 
 
 def _snapshot_candidates(tt, a, b, origins, dests, p, km_cap_fn):
-    all_direct = _snap_direct(tt, origins, dests, p)
+    all_direct = _snap_direct(tt, origins, dests, b.code, p)
     direct = [j for j in all_direct if j.legs[0].from_code == a.code and j.legs[-1].to_code == b.code]
     km_cap = km_cap_fn(direct)
     return direct, all_direct, _snap_connections(tt, origins, dests, p, km_cap, _max_total(direct, p))
