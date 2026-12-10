@@ -12,8 +12,8 @@ interface Held {
 }
 
 export interface EditionsOptions {
-  /** Gets a whole edition from the publisher. */
-  load: (paper: string, city: CityId, date: string) => Promise<FetchedPage[]>
+  /** Gets an edition's free pages from the publisher. */
+  load: (paper: string, city: CityId, edition: string, date: string) => Promise<FetchedPage[]>
   /** How long an opened edition stays in memory after its last page view. */
   idleMs?: number
   /** Editions held at once; the least recently read one is dropped first. */
@@ -41,10 +41,10 @@ export class Editions {
     this.now = opts.now ?? Date.now
   }
 
-  /** Fetches the whole edition (once, even if opened twice at the same moment). */
-  open(paper: string, city: CityId, date: string): Promise<OpenResult> {
+  /** Fetches the edition (once, even if opened twice at the same moment). */
+  open(paper: string, city: CityId, edition: string, date: string): Promise<OpenResult> {
     this.sweep()
-    const key = `${paper}/${city}/${date}`
+    const key = `${paper}/${city}/${edition}/${date}`
     const ready = this.held.get(key)
     if (ready) {
       ready.lastUsed = this.now()
@@ -52,15 +52,15 @@ export class Editions {
     }
     let pending = this.loading.get(key)
     if (!pending) {
-      pending = this.fetch(key, paper, city, date).finally(() => this.loading.delete(key))
+      pending = this.fetch(key, paper, city, edition, date).finally(() => this.loading.delete(key))
       this.loading.set(key, pending)
     }
     return pending
   }
 
-  page(paper: string, city: CityId, date: string, n: number): FetchedPage | null {
+  page(paper: string, city: CityId, edition: string, date: string, n: number): FetchedPage | null {
     this.sweep()
-    const held = this.held.get(`${paper}/${city}/${date}`)
+    const held = this.held.get(`${paper}/${city}/${edition}/${date}`)
     if (!held) return null
     held.lastUsed = this.now()
     return held.pages.find((p) => p.n === n) ?? null
@@ -71,10 +71,10 @@ export class Editions {
     return this.held.size
   }
 
-  private async fetch(key: string, paper: string, city: CityId, date: string): Promise<OpenResult> {
+  private async fetch(key: string, paper: string, city: CityId, edition: string, date: string): Promise<OpenResult> {
     try {
-      const pages = await this.load(paper, city, date)
-      if (!pages.length) return { status: 'empty', note: 'No edition for that date yet.' }
+      const pages = await this.load(paper, city, edition, date)
+      if (!pages.length) return { status: 'empty', note: 'Not published for that date.' }
       this.held.set(key, { pages, lastUsed: this.now() })
       while (this.held.size > this.maxHeld) {
         const oldest = [...this.held.entries()].sort((a, b) => a[1].lastUsed - b[1].lastUsed)[0]
