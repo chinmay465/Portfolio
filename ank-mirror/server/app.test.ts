@@ -53,7 +53,7 @@ describe('private by default', () => {
       dates: string[]; freePages: number; cities: { id: string; editions: { id: string }[] }[]
     }
     expect(lib.dates).toHaveLength(7)
-    expect(lib.freePages).toBe(3)
+    expect(lib.freePages).toBe(50)
     expect(lib.cities.find((c) => c.id === 'pune')!.editions.map((e) => e.id)).toEqual(expect.arrayContaining(['Main', 'District-Main', 'Saptarang']))
     expect(lib.cities.map((c) => c.id)).toContain('pune')
     expect(loads).toEqual([])

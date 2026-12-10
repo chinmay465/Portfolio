@@ -4,8 +4,9 @@ import { FREE_PAGES, fetchSakal, findPageImage, readerUrl, sakalClient } from '.
 const S3 = 'https://epaper-sakal-application.s3.ap-south-1.amazonaws.com/EpaperData/Sakal/Pune'
 // Sakal's real names for Pune Main on 10 Dec 2026: pages 1-2 are GN_0101/0102, page 3 is DA_001.
 const NAMES = ['GN_0101', 'GN_0102', 'DA_001', 'DA_002']
+const imageName = (n: number) => NAMES[n - 1] ?? `PAGE_${String(n).padStart(3, '0')}`
 const img = (n: number, edition = 'Main', date = '2026/12/10') =>
-  `${S3}/${date}/${edition}/Sakal_Pune_${date.replace(/\//g, '_')}_${edition}_${NAMES[n - 1]}_FL.jpg`
+  `${S3}/${date}/${edition}/Sakal_Pune_${date.replace(/\//g, '_')}_${edition}_${imageName(n)}_FL.jpg`
 const view = (url: string | null) => `<html>${url ? `<img alt="E-Paper Page" src="${url}">` : ''}</html>`
 const noRules = () => new Response('', { status: 302, headers: { location: '/' } })
 const jpeg = (n: number) => () => new Response(new Uint8Array([n]), { headers: { 'content-type': 'image/jpeg' } })
@@ -26,7 +27,7 @@ const client = (impl: typeof fetch) => sakalClient(impl, async () => {})
 function edition(pages: number, editionId = 'Main', date = '2026-12-10') {
   const folder = date.replace(/-/g, '/')
   const routes: Record<string, () => Response> = { 'https://epaper.esakal.com/robots.txt': noRules }
-  for (let n = 1; n <= 4; n++) {
+  for (let n = 1; n <= FREE_PAGES; n++) {
     const shown = n <= pages ? n : 1
     routes[readerUrl('Pune', editionId, date, n)] = () => new Response(view(img(shown, editionId, folder)))
     routes[img(n, editionId, folder)] = jpeg(n)
@@ -49,22 +50,22 @@ describe('fetchSakal', () => {
   it('gets the free pages even when their image names change (page 3 was the bug)', async () => {
     const { impl, calls } = fakeFetch(edition(8))
     const pages = await fetchSakal(client(impl), 'pune', 'Main', '2026-12-10')
-    expect(FREE_PAGES).toBe(3)
-    expect(pages.map((p) => p.bytes[0])).toEqual([1, 2, 3])
+    expect(FREE_PAGES).toBe(50)
+    expect(pages.map((p) => p.bytes[0])).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     expect(calls.filter((c) => c.includes('robots.txt'))).toHaveLength(1)
   })
 
-  it('never asks for a page past the free ones, by reader or image', async () => {
-    const { impl, calls } = fakeFetch(edition(8))
+  it('never asks for a page past the fetch limit, by reader or image', async () => {
+    const { impl, calls } = fakeFetch(edition(50))
     await fetchSakal(client(impl), 'pune', 'Main', '2026-12-10')
-    expect(calls).not.toContain(readerUrl('Pune', 'Main', '2026-12-10', 4))
-    expect(calls).not.toContain(img(4))
+    expect(calls).not.toContain(readerUrl('Pune', 'Main', '2026-12-10', 51))
+    expect(calls).not.toContain(img(51))
   })
 
   it('reads supplements and district editions from their own folder', async () => {
     const { impl } = fakeFetch(edition(8, 'Saptarang', '2026-12-06'))
     const pages = await fetchSakal(client(impl), 'pune', 'Saptarang', '2026-12-06')
-    expect(pages).toHaveLength(3)
+    expect(pages).toHaveLength(8)
   })
 
   it('stops when the reader shows page 1 again (a short edition)', async () => {
