@@ -1,6 +1,6 @@
 # अंक · Ank Mirror (private)
 
-A private, password-protected reader for the free Marathi epapers, for one person's own reading. Nothing is fetched ahead of time and nothing is stored: when you open an edition, the server gets that whole edition from the publisher, holds it in memory while you read, and drops it after 30 minutes without a page view. There's no database and no scheduled job.
+A private, password-protected reader for the free Marathi epapers, for one person's own reading. Nothing is fetched ahead of time and nothing is stored: when you open an edition, the server gets that edition's free pages from the publisher, holds it in memory while you read, and drops it after 30 minutes without a page view. There's no database and no scheduled job.
 
 It is not a public site: every route except the sign-in page and `/api/health` needs the password, `robots.txt` disallows everything, and every response carries `X-Robots-Tag: noindex`.
 
@@ -12,9 +12,9 @@ Checked in December 2026. A paper is fetched only when its epaper is readable wi
 
 | Paper | Here | Why |
 | --- | --- | --- |
-| Sakal | Fetched when opened | Free to read, no robots.txt rules, and the reader page itself offers a download. |
+| Sakal | First 3 pages, fetched when opened | Sakal shows the first 3 pages of every edition free; from page 4 its reader asks for a Sakal+ subscription, so those pages aren't fetched by any route. No robots.txt rules. |
 | Lokmat | Link | The site turns away automated requests. |
-| Maharashtra Times | Link | The Times epaper site turns away automated requests. |
+| Maharashtra Times | Link | Opens the Mumbai edition on the Times epaper site (`epaper.indiatimes.com`); not fetched. |
 | Loksatta | Link | The site turns away automated requests. |
 | Punya Nagari | Link | Its terms don't allow automated access or copies without permission. |
 | Tarun Bharat | Link | Full editions are sold per issue or by subscription. |
@@ -22,9 +22,9 @@ Checked in December 2026. A paper is fetched only when its epaper is readable wi
 
 ## What happens when you open an edition
 
-- You pick a city and a date (today or the 6 days before it) and press Read on Sakal.
-- The server opens Sakal's reader once for page 1 (`home.aspx?q=Pune/Main/2026-12-10`), reads the page count and page 1's image, then downloads every page image of that edition from Sakal's own image host, four at a time. If a page's image isn't where the naming pattern says, it opens that page's reader view to find it.
-- The reader then opens, and the browser pulls every page up front, so turning pages never waits on Sakal.
+- You pick a city, an edition (Main, the city and district editions, or Saptarang on Sundays) and a date (today or the 6 days before it) and press Read on Sakal.
+- The server opens Sakal's reader view for pages 1 to 3 of that edition (`home.aspx?q=Pune/Saptarang/2026-12-06/2`), 3 seconds apart, and downloads the page image each one shows from Sakal's own image host. It stops early when the reader shows a page it already had or one from another date or edition (that edition wasn't published that day), and it never asks for page 4 or later.
+- The reader then opens, and the browser pulls every page up front, so turning pages never waits on Sakal. The last page links to the rest of the edition on Sakal's own site.
 - Only the edition you open is fetched. Opening the same edition again within 30 minutes uses the copy in memory. At most two editions are held at once.
 - It names itself honestly (`AnkPersonalReader/1.0`), reads robots.txt first, never retries, and a 401, 403 or 429, a robots.txt rule or a bot-check page stops that fetch and shows the reason. It never goes around a block.
 

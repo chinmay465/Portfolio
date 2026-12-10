@@ -13,7 +13,7 @@ if (!password || !secret) console.warn('ANK_PASSWORD or SESSION_SECRET is not se
 // Nothing is fetched until you open an edition, and nothing is written to disk.
 // Each open gets a fresh client, so one refusal doesn't block later reads.
 const editions = new Editions({
-  load: (paper, city, date) => (paper === 'sakal' ? fetchSakal(sakalClient(), city, date) : Promise.resolve([])),
+  load: (paper, city, edition, date) => (paper === 'sakal' ? fetchSakal(sakalClient(), city, edition, date) : Promise.resolve([])),
 })
 
 const app = createApp({

@@ -50,8 +50,8 @@ export const PAPERS: PaperInfo[] = [
     reason: 'The site turns away automated requests, so it opens on Lokmat.',
   },
   {
-    id: 'maharashtra-times', name: { mr: 'महाराष्ट्र टाइम्स', en: 'Maharashtra Times' }, url: 'https://epaper.maharashtratimes.com/', hue: 222, mode: 'link',
-    reason: 'The Times epaper site turns away automated requests, so it opens on the publisher’s site.',
+    id: 'maharashtra-times', name: { mr: 'महाराष्ट्र टाइम्स', en: 'Maharashtra Times' }, url: 'https://epaper.indiatimes.com/timesepaper/publication-maharashtra-times,city-mumbai.cms', hue: 222, mode: 'link',
+    reason: 'Opens the Mumbai edition on the Times epaper site, which this reader doesn’t fetch from.',
   },
   {
     id: 'loksatta', name: { mr: 'लोकसत्ता', en: 'Loksatta' }, url: 'https://epaper.loksatta.com/', hue: 200, mode: 'link',
@@ -77,6 +77,45 @@ export const SAKAL_LOCATIONS: Partial<Record<CityId, string>> = {
   solapur: 'Solapur', satara: 'Satara', sangli: 'Sangli', ahilyanagar: 'Nagar',
   sambhajinagar: 'Chh_Sambhajinagar', jalgaon: 'Jalgaon', akola: 'Akola', nanded: 'Nanded',
   dhule: 'Dhule', ratnagiri: 'Ratnagiri', sindhudurg: 'Sindhudurg', belagavi: 'Belgaum',
+}
+
+export interface SakalEdition {
+  /** Sakal's own name for the edition, as in its reader URLs. */
+  id: string
+  label: string
+  /** Only published on Sundays. */
+  sunday?: boolean
+}
+
+const SAPTARANG: SakalEdition = { id: 'Saptarang', label: 'सप्तरंग · Saptarang (Sunday)', sunday: true }
+const MAIN: SakalEdition = { id: 'Main', label: 'मुख्य · Main' }
+const today = (place: string, label = place): SakalEdition => ({ id: `${place}-Today`, label: `${label} Today` })
+
+/**
+ * The editions Sakal's reader lists for each city (read from its Editions menu,
+ * December 2026). Cities not listed here get the usual set; an edition Sakal
+ * doesn't publish for that city or date just shows as not published.
+ */
+const SAKAL_EDITION_LISTS: Partial<Record<CityId, SakalEdition[]>> = {
+  pune: [
+    MAIN, today('Pune'), { id: 'District-Main', label: 'जिल्हा · District' }, { id: 'District-Today', label: 'District Today' },
+    today('PCMC'), today('Hadapsar'), today('Baramati'), SAPTARANG,
+  ],
+  mumbai: [
+    MAIN, today('Mumbai'), today('Thane'), today('Navimumbai', 'Navi Mumbai'), today('Palghar'),
+    { id: 'RaigadMain', label: 'रायगड · Raigad' }, today('Raigad'), SAPTARANG,
+  ],
+}
+
+export function sakalEditions(city: CityId): SakalEdition[] {
+  const known = SAKAL_EDITION_LISTS[city]
+  if (known) return known
+  const location = SAKAL_LOCATIONS[city]
+  if (!location) return []
+  return [
+    MAIN, today(location, CITY_NAMES[city].en), { id: 'District-Main', label: 'जिल्हा · District' },
+    { id: 'District-Today', label: 'District Today' }, SAPTARANG,
+  ]
 }
 
 export function isCityId(value: string): value is CityId {
