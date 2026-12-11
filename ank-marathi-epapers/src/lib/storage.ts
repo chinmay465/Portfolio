@@ -1,17 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
 
-function read<T>(key: string, fallback: T): T {
+/** Narrows a parsed value to T; anything else is treated as corrupt. */
+export type Validator<T> = (value: unknown) => value is T
+
+function read<T>(key: string, fallback: T, isValid?: Validator<T>): T {
   try {
     const raw = localStorage.getItem(key)
-    return raw === null ? fallback : (JSON.parse(raw) as T)
+    if (raw === null) return fallback
+    const value: unknown = JSON.parse(raw)
+    return !isValid || isValid(value) ? (value as T) : fallback
   } catch {
     return fallback
   }
 }
 
-/** useState that survives reloads. Falls back to memory if storage is unavailable. */
-export function useStoredState<T>(key: string, fallback: T) {
-  const [value, setValue] = useState<T>(() => read(key, fallback))
+/**
+ * useState that survives reloads. Falls back to memory if storage is unavailable.
+ * A stored value that is not valid JSON or fails `isValid` is ignored and replaced
+ * by `fallback`, so one stale or hand-edited entry can't break every visit.
+ */
+export function useStoredState<T>(key: string, fallback: T, isValid?: Validator<T>) {
+  const [value, setValue] = useState<T>(() => read(key, fallback, isValid))
 
   useEffect(() => {
     try {
