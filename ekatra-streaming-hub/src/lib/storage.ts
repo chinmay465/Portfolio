@@ -24,3 +24,14 @@ export function useStoredState<T>(key: string, fallback: T) {
   const update = useCallback((next: T | ((prev: T) => T)) => setValue(next), [])
   return [value, update] as const
 }
+
+const PREFIX = 'ekatra:'
+
+/** Removes everything Ekatra keeps in localStorage (services, signals, library, TMDB key, theme). */
+export function resetLocalData() {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(PREFIX)) localStorage.removeItem(key)
+  } catch {
+    /* storage blocked: nothing saved to clear */
+  }
+}

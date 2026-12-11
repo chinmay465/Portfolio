@@ -21,6 +21,7 @@ Netflix and Prime streams are DRM-protected and only play in their own apps and 
   - *Live from TMDB*: paste a free [TMDB API key](https://www.themoviedb.org/settings/api) in settings. The app then pulls the most popular subscription titles in India for each of your services, searches all of TMDB, and shows real posters, ratings and streaming availability. TMDB's streaming data comes from JustWatch. The key is stored in your browser and only sent to `api.themoviedb.org`
 - Library views (watchlist, liked, history), search on `/`, light and dark themes, a mobile bottom-sheet layout, and reduced-motion support
 - **Loading skeletons:** while the live catalog or a live search is loading from TMDB, the feed shows placeholder cards shaped like the real ones instead of an empty state. With reduced motion on, they don't shimmer
+- **Crash recovery:** a top-level error boundary replaces a white page with "Something went wrong", plus Reload and "Reset local data" (clears only the `ekatra:*` keys). Live titles with no streaming service are still ranked; their card says "Popular right now"
 - **Keyboard-friendly dialogs:** the title sheet, settings and onboarding keep Tab inside, close on Escape and hand focus back to whatever opened them
 
 ## How the recommendations work
@@ -44,11 +45,12 @@ src/
   data/catalog.ts          demo catalog (originals only)
   data/providers.ts        services: colours, search/home links, TMDB name matching
   lib/recommend.ts         vectors, taste profile, ranking, diversity (+ tests)
+  lib/reason.ts            the line under a card that says why it's there (+ tests)
   lib/netflixHistory.ts    CSV parser and title matching (+ tests)
   lib/tmdb.ts              live catalog, search, providers for India (+ tests)
   lib/links.ts             hand-off links to each service (+ tests)
   lib/signals.ts           like/dislike/watchlist/watched rules (+ tests)
-  components/              cards, loading skeleton, thumbnails, modal, title sheet, onboarding, settings (+ modal tests)
+  components/              cards, loading skeleton, thumbnails, modal, title sheet, onboarding, settings, error boundary (+ modal and boundary tests)
   App.tsx                  (+ tests for the loading states, with TMDB mocked)
 e2e/
   netflix-import.spec.ts   Playwright: import a Netflix CSV, check the feed and that nothing is uploaded

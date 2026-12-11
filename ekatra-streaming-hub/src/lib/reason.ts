@@ -10,7 +10,9 @@ export function reasonText(reason: Reason): string {
       return `Because you watched ${reason.seed.name.split(':')[0]}`
     case 'saved':
       return `Like ${reason.seed.name.split(':')[0]} in your watchlist`
-    case 'popular':
-      return `Popular on ${PROVIDER_BY_ID[reason.provider].name}`
+    case 'popular': {
+      const provider = reason.provider ? PROVIDER_BY_ID[reason.provider] : undefined
+      return provider ? `Popular on ${provider.name}` : 'Popular right now'
+    }
   }
 }
