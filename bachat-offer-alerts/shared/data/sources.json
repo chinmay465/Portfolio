@@ -38,7 +38,7 @@
       "kind": "telegram",
       "channel": "TrickXpert",
       "name": "TrickXpert",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -46,7 +46,7 @@
       "kind": "telegram",
       "channel": "FRCP_Official",
       "name": "FRCP_Official",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -54,7 +54,7 @@
       "kind": "telegram",
       "channel": "tech24deals",
       "name": "tech24deals",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -62,7 +62,7 @@
       "kind": "telegram",
       "channel": "CoolzTricks",
       "name": "CoolzTricks",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -70,7 +70,7 @@
       "kind": "telegram",
       "channel": "icoolzTricks",
       "name": "icoolzTricks",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -78,7 +78,7 @@
       "kind": "telegram",
       "channel": "magiXdeals",
       "name": "magiXdeals",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -86,7 +86,7 @@
       "kind": "telegram",
       "channel": "lootping",
       "name": "lootping",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -94,7 +94,7 @@
       "kind": "telegram",
       "channel": "Online_Shopping_Offers_Live",
       "name": "Online_Shopping_Offers_Live",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -102,7 +102,7 @@
       "kind": "telegram",
       "channel": "Lootunboxing",
       "name": "Lootunboxing",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -110,7 +110,7 @@
       "kind": "telegram",
       "channel": "dealspoint",
       "name": "dealspoint",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -118,7 +118,7 @@
       "kind": "telegram",
       "channel": "Techofferstoday",
       "name": "Techofferstoday",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -126,7 +126,7 @@
       "kind": "telegram",
       "channel": "takedealsofficialloots",
       "name": "takedealsofficialloots",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -134,7 +134,7 @@
       "kind": "telegram",
       "channel": "couponbazi",
       "name": "couponbazi",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -142,7 +142,7 @@
       "kind": "telegram",
       "channel": "lootalerts",
       "name": "lootalerts",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -150,7 +150,7 @@
       "kind": "telegram",
       "channel": "easyloot",
       "name": "easyloot",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -158,7 +158,7 @@
       "kind": "telegram",
       "channel": "dealsvelocity",
       "name": "dealsvelocity",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -166,7 +166,7 @@
       "kind": "telegram",
       "channel": "bigtricksin",
       "name": "bigtricksin",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -174,7 +174,7 @@
       "kind": "telegram",
       "channel": "BestDealsInIND",
       "name": "BestDealsInIND",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -182,7 +182,7 @@
       "kind": "telegram",
       "channel": "TheLootFactory",
       "name": "TheLootFactory",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -190,7 +190,7 @@
       "kind": "telegram",
       "channel": "looters_hub",
       "name": "looters_hub",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -198,7 +198,7 @@
       "kind": "telegram",
       "channel": "IHDBroadcast",
       "name": "IHDBroadcast",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -206,7 +206,7 @@
       "kind": "telegram",
       "channel": "Offerzone_Tricks_1",
       "name": "Offerzone_Tricks_1",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -214,7 +214,7 @@
       "kind": "telegram",
       "channel": "lootdealsapp",
       "name": "lootdealsapp",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -222,7 +222,7 @@
       "kind": "telegram",
       "channel": "dealboxnew",
       "name": "dealboxnew",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -230,7 +230,7 @@
       "kind": "telegram",
       "channel": "Amazon_Flipkart_Deal",
       "name": "Amazon_Flipkart_Deal",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     },
     {
@@ -238,7 +238,7 @@
       "kind": "telegram",
       "channel": "couponlap",
       "name": "couponlap",
-      "enabled": true,
+      "enabled": false,
       "note": "candidate"
     }
   ]

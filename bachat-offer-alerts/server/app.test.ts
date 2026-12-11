@@ -3,7 +3,7 @@ import type { Server } from 'node:http'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { FIXTURE_SOURCES, fixtureFetch } from '../scanner/fetch.ts'
 import { runScan, sourcesFor } from '../scanner/scan.ts'
-import { DEFAULT_SETTINGS, normalizeSettings } from '../shared/types.ts'
+import { DEFAULT_SETTINGS, DEFAULT_SOURCES, normalizeSettings } from '../shared/types.ts'
 import { createApp, isPushEndpoint } from './app.ts'
 import type { AppState } from './app.ts'
 import { openDb } from './db.ts'
@@ -130,7 +130,7 @@ describe('Bachat server', () => {
 
   it('adds subscribers\' own channels as sources, once each', () => {
     const subs = [{ settings: normalizeSettings({ channels: ['LootChannel', 'desidime'] }) }, { settings: normalizeSettings({ channels: ['lootchannel'] }) }]
-    expect(sourcesFor(subs).map((s) => s.id)).toEqual(['tg:desidime', 'tg:grabonindiaofficial', 'tg:powerloot', 'tg:realearnkaro', 'tg:lootchannel'])
+    expect(sourcesFor(subs).map((s) => s.id)).toEqual([...DEFAULT_SOURCES.filter((s) => s.enabled).map((s) => s.id), 'tg:lootchannel'])
     expect(sourcesFor(subs, FIXTURE_SOURCES).map((s) => s.id)).toEqual(['tg:desidime', 'rss:dealsforindia', 'tg:lootchannel'])
   })
 
