@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import express from 'express'
 import type { NextFunction, Request, Response } from 'express'
+import { dedupeDeals } from '../shared/deal.ts'
 import { DEFAULT_SETTINGS, DEFAULT_SOURCES, PLATFORMS, normalizeSettings } from '../shared/types.ts'
 import type { SourceDef } from '../shared/types.ts'
 import type { FetchText } from '../scanner/fetch.ts'
@@ -108,7 +109,7 @@ export function createApp(opts: AppOptions): express.Express {
       store.sourceStatus(),
       store.getMeta('lastScan'),
     ])
-    res.set('Cache-Control', 'no-store').json({ deals, sources, lastScan: last ? JSON.parse(last) : null })
+    res.set('Cache-Control', 'no-store').json({ deals: dedupeDeals(deals), sources, lastScan: last ? JSON.parse(last) : null })
   })
 
   app.post('/api/scan', limiter(6), async (_req, res) => {

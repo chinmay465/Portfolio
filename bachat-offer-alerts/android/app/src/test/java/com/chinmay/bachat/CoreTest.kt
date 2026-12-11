@@ -89,6 +89,12 @@ class CoreTest {
         assertTrue(repost.id != deal.id)
         assertEquals(Deals.repostKey(deal), Deals.repostKey(repost))
         assertTrue(Deals.repostKey(repost.copy(title = "Something else")) != Deals.repostKey(deal))
+
+        val earlier = Deals.toDeal(catalog, p.copy(id = "9002", postedAt = p.postedAt - 600_000), "tg:lootping", "Loot Ping")
+        val other = Deals.toDeal(catalog, posts.first { it.id == "205005" }, "tg:desidime", "DesiDime")
+        assertEquals(listOf(other.id, earlier.id), Deals.dedupe(listOf(deal, other, earlier)).map { it.id })
+        val vague = deal.copy(title = "Mega Loot Deals", d = deal.d.copy(percent = null, price = null))
+        assertEquals(2, Deals.dedupe(listOf(vague, vague.copy(id = "tg:b:1"))).size)
     }
 
     @Test

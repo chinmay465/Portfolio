@@ -21,7 +21,7 @@ It comes in two forms that share one engine:
 - Keywords to require, words to mute, and quiet hours.
 - Extra public Telegram deal channels.
 
-At most five alerts go out per check; anything more becomes one "N more offers match" alert. A deal never alerts twice, and the same deal reposted by several channels (same store, discount and title) alerts once.
+At most five alerts go out per check; anything more becomes one "N more offers match" alert. A deal never alerts twice, and the same deal reposted by several channels (same store, discount, price and title) alerts once and shows once in the offer list, as its earliest post. Posts with no discount or price are never merged.
 
 ## How the discount is worked out
 

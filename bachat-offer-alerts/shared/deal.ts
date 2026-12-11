@@ -50,10 +50,27 @@ export function toDeal(post: RawPost, source: { id: string; name: string }): Dea
   }
 }
 
-/** The same deal reposted by another channel: same store, discount and title words. */
-export function repostKey(deal: Pick<Deal, 'platform' | 'percent' | 'title'>): string {
+/**
+ * The same deal posted more than once (by several channels, or twice by one): same store,
+ * discount, price and title words. A post with no discount or price, or no title, keys on
+ * its own id, so vague posts ("Mega Loot Deals") are never merged.
+ */
+export function repostKey(deal: Pick<Deal, 'id' | 'platform' | 'percent' | 'price' | 'title'>): string {
   const words = deal.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-  return `${deal.platform}|${deal.percent ?? ''}|${words}`
+  if (!words || (deal.percent == null && deal.price == null)) return deal.id
+  return `${deal.platform}|${deal.percent ?? ''}|${deal.price ?? ''}|${words}`
+}
+
+/** Each deal once: for reposts, keep the earliest post. Order is kept. */
+export function dedupeDeals<T extends Pick<Deal, 'id' | 'platform' | 'percent' | 'price' | 'title' | 'postedAt'>>(deals: T[]): T[] {
+  const first = new Map<string, T>()
+  for (const d of deals) {
+    const key = repostKey(d)
+    const seen = first.get(key)
+    if (!seen || Date.parse(d.postedAt) < Date.parse(seen.postedAt)) first.set(key, d)
+  }
+  const keep = new Set(first.values())
+  return deals.filter((d) => keep.has(d))
 }
 
 export type Tier = 'extraordinary' | 'normal'

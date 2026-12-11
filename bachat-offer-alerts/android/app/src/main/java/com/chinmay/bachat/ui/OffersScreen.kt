@@ -71,7 +71,7 @@ fun OffersScreen(deals: List<Deal>, settings: Settings, now: Long, scanning: Boo
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val threshold = settings.extraordinary.threshold
 
-    val rows = remember(deals, settings, now) { deals.map { Triple(it, Deals.match(it, settings, now, hour), Deals.isNow(it, settings.nowHours, now)) } }
+    val rows = remember(deals, settings, now) { Deals.dedupe(deals).map { Triple(it, Deals.match(it, settings, now, hour), Deals.isNow(it, settings.nowHours, now)) } }
     val inAge = rows.filter { if (age == "now") it.third else !it.third }
     val counts = inAge.groupingBy { it.first.platform }.eachCount()
     val shown = inAge

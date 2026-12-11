@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { matchDeal, notificationFor, repostKey, titleOf, toDeal } from './deal.ts'
+import { dedupeDeals, matchDeal, notificationFor, repostKey, titleOf, toDeal } from './deal.ts'
 import { extractDiscount, isExtraordinary } from './discount.ts'
 import { parseFeed } from './parse/rss.ts'
 import { parseTelegram } from './parse/telegram.ts'
@@ -89,6 +89,19 @@ describe('Telegram channel preview', () => {
     expect(a.id).not.toBe(b.id)
     expect(repostKey(a)).toBe(repostKey(b))
     expect(repostKey({ ...b, percent: 80 })).not.toBe(repostKey(a))
+  })
+  it('lists a reposted deal once, keeping the earliest post', () => {
+    const p = posts.find((x) => x.id === '205004')!
+    const later = toDeal(p, { id: 'tg:desidime', name: 'DesiDime' })
+    const earlier = toDeal({ ...p, id: '9001', postedAt: '2026-11-27T04:30:00.000Z' }, { id: 'tg:lootping', name: 'Loot Ping' })
+    const other = toDeal(posts.find((x) => x.id === '205005')!, { id: 'tg:desidime', name: 'DesiDime' })
+    expect(dedupeDeals([later, other, earlier]).map((d) => d.id)).toEqual([other.id, earlier.id])
+  })
+  it('never merges posts with no discount or price', () => {
+    const p = posts.find((x) => x.id === '205004')!
+    const vague = { ...toDeal(p, { id: 'tg:a', name: 'A' }), title: 'Mega Loot Deals', percent: null, price: undefined }
+    const vague2 = { ...vague, id: 'tg:b:1' }
+    expect(dedupeDeals([vague, vague2])).toHaveLength(2)
   })
   it('returns nothing for a page that is not a channel preview', () => {
     expect(parseTelegram('<html><body>If you have Telegram, you can contact</body></html>', 'nobody')).toEqual([])

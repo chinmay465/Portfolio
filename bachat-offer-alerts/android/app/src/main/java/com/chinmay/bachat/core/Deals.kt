@@ -58,8 +58,28 @@ object Deals {
 
     private val NON_WORD = Regex("[^\\p{L}\\p{N}]+")
 
-    /** The same deal reposted by another channel: same store, discount and title words. */
-    fun repostKey(deal: Deal) = "${deal.platform}|${deal.percent ?: ""}|${NON_WORD.replace(deal.title.lowercase(), " ").trim()}"
+    /**
+     * The same deal posted more than once (by several channels, or twice by one): same store,
+     * discount, price and title words. A post with no discount or price, or no title, keys on
+     * its own id, so vague posts ("Mega Loot Deals") are never merged.
+     */
+    fun repostKey(deal: Deal): String {
+        val words = NON_WORD.replace(deal.title.lowercase(), " ").trim()
+        if (words.isEmpty() || (deal.percent == null && deal.d.price == null)) return deal.id
+        return "${deal.platform}|${deal.percent ?: ""}|${deal.d.price ?: ""}|$words"
+    }
+
+    /** Each deal once: for reposts, keep the earliest post. Order is kept. */
+    fun dedupe(deals: List<Deal>): List<Deal> {
+        val first = HashMap<String, Deal>()
+        for (d in deals) {
+            val key = repostKey(d)
+            val seen = first[key]
+            if (seen == null || d.postedAt < seen.postedAt) first[key] = d
+        }
+        val keep = first.values.mapTo(HashSet()) { it.id }
+        return deals.filter { it.id in keep }
+    }
 
     fun isNow(deal: Deal, nowHours: Int, now: Long) = now - deal.postedAt <= nowHours * 3_600_000L
 
