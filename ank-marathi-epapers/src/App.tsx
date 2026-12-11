@@ -5,13 +5,24 @@ import { t } from './i18n'
 import { dayKey, formatDate, matchesQuery, num } from './lib/format'
 import { isAvailableIn, parseIssueDate, toIssueDate } from './lib/links'
 import { useOnline } from './lib/online'
-import { useStoredState } from './lib/storage'
+import { useStoredState, type Validator } from './lib/storage'
 
 type Theme = 'light' | 'dark'
 interface ReadLog {
   day: string
   ids: string[]
 }
+
+const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
+const isLang: Validator<Lang> = (v): v is Lang => v === 'mr' || v === 'en'
+const isTheme: Validator<Theme> = (v): v is Theme => v === 'light' || v === 'dark'
+const isCity: Validator<CityId | null> = (v): v is CityId | null =>
+  v === null || (typeof v === 'string' && Object.hasOwn(CITIES, v))
+const isReadLog: Validator<ReadLog> = (v): v is ReadLog =>
+  typeof v === 'object' &&
+  v !== null &&
+  typeof (v as ReadLog).day === 'string' &&
+  isStringArray((v as ReadLog).ids)
 
 const prefersDark = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
@@ -31,11 +42,11 @@ function useToday() {
 }
 
 export default function App() {
-  const [lang, setLang] = useStoredState<Lang>('ank:lang', 'mr')
-  const [theme, setTheme] = useStoredState<Theme>('ank:theme', prefersDark() ? 'dark' : 'light')
-  const [favs, setFavs] = useStoredState<string[]>('ank:favs', [])
-  const [city, setCity] = useStoredState<CityId | null>('ank:city', 'pune')
-  const [log, setLog] = useStoredState<ReadLog>('ank:read', { day: '', ids: [] })
+  const [lang, setLang] = useStoredState<Lang>('ank:lang', 'mr', isLang)
+  const [theme, setTheme] = useStoredState<Theme>('ank:theme', prefersDark() ? 'dark' : 'light', isTheme)
+  const [favs, setFavs] = useStoredState<string[]>('ank:favs', [], isStringArray)
+  const [city, setCity] = useStoredState<CityId | null>('ank:city', 'pune', isCity)
+  const [log, setLog] = useStoredState<ReadLog>('ank:read', { day: '', ids: [] }, isReadLog)
   const [query, setQuery] = useState('')
   const [issueValue, setIssueValue] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
