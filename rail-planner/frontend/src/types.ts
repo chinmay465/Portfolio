@@ -207,3 +207,59 @@ export type KindFilter = "all" | "direct" | "nearby" | "connection";
 export type ListQuery = { sort: SortKey; order: SortOrder; kind: KindFilter };
 
 export type TrainRef = { number: string; name: string; from?: string; to?: string };
+
+export type LiveStop = {
+  code: string;
+  name: string;
+  halt: boolean;
+  km: number;
+  sched_arr: string | null;
+  sched_dep: string | null;
+  actual_arr: string | null;
+  actual_dep: string | null;
+  expected: string | null; // scheduled arrival + current delay, for stops still ahead
+  delay_minutes: number | null;
+  platform: string | null;
+  passed: boolean;
+  current: boolean;
+};
+
+export type LiveRun = {
+  train: { number: string; name: string };
+  start_date: string | null;
+  status: string | null;
+  is_live: boolean;
+  last_updated: string | null;
+  delay_minutes: number | null;
+  here: null | {
+    code: string;
+    name: string;
+    status: string | null;
+    at_station: boolean;
+    km_from_origin: number | null;
+    km_past_station: number | null;
+    speed_kmh: number | null;
+  };
+  next_halt: null | { code: string; name: string; sched_arr: string | null; expected: string | null; platform: string | null };
+  position: null | { lat: number; lng: number; approx: boolean };
+  stops: LiveStop[];
+};
+
+export type TimetableChanges = {
+  in_stored: boolean;
+  retimed: { code: string; name: string; kind: "arr" | "dep"; stored: string; now: string; minutes: number }[];
+  added: string[];
+  dropped: string[];
+};
+
+export type LiveResponse = {
+  source: "live" | null;
+  message?: string;
+  error?: string;
+  live?: LiveRun;
+  timetable_changes?: TimetableChanges;
+  stored_as_of?: string | null;
+  fetched_at?: string | null;
+  requests?: number;
+  month_requests?: number;
+};

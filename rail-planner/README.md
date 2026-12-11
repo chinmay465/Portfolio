@@ -49,6 +49,14 @@ Alternates are either a direct train from or to a nearby station, or a two-train
 - `GET /api/seats?train=17307&from=SBC&to=SUR&date=2026-10-20&cls=3A&quota=GN` checks one leg.
 - Statuses come from RailRadar, not directly from IRCTC, so confirm on IRCTC or RailOne before paying.
 
+**Live running status** (live data only), from RailRadar's `GET /v1/trains/{number}/live`
+- **Live status** tab: type a train number and pick the run (on the move now, or started today / yesterday / 2 days ago).
+- **Live status** button on every train in the results: your run if it has started in the last 2 days, otherwise the one running now.
+- Shows the delay, where the train is (at a station, or km past it and its speed), the next stop with its expected time and platform, every halt with actual departure times, and a **Show on Google Maps** link to the current position. RailRadar builds positions from GPS shared by travellers on the train; when it sends no coordinates, the position is placed between the last and next station by distance, and the link says "approx.".
+- It also compares today's schedule with the stored timetable and lists retimed halts, new stops and dropped stops, so you can see when route search is working from old times.
+- Cost: one request per check, cached for 2 minutes (`LIVE_TTL`). Refresh can't go below 30 seconds. Google Maps has no public API for Indian train positions, so the map is a plain link and needs no key.
+- API: `GET /api/live?train=11014&date=2026-12-11` (leave out `date` for the run that's on the move now; `fresh=true` skips the cache).
+
 ## Run
 
 ```bash
@@ -72,6 +80,6 @@ Rail Planner lives in the [Portfolio](../README.md) repo and deploys from its ro
 
 The `Dockerfile` builds the React app and runs FastAPI, which serves the API and the UI from one container on `$PORT`. The free tier sleeps after about 15 minutes of inactivity, so the first request after that takes around 30 seconds.
 
-**Timetable updates:** `.github/workflows/rail-timetable.yml` at the repo root adds newly introduced trains on the 1st of every month (or on demand from the Actions tab) and commits `backend/data/timetable.json.gz`. It needs the repo secret `RAILRADAR_API_KEY`.
+**Timetable updates:** `.github/workflows/rail-timetable.yml` at the repo root adds newly introduced trains on the 1st of every month (or on demand from the Actions tab) and commits `backend/data/timetable.json.gz`. It needs the repo secret `RAILRADAR_API_KEY`. RailRadar's free plan allows 100 requests a month (Developer plan: 30,000), per its docs in December 2026: enough for occasional live status and seat checks, but a new-trains scan costs about 300 requests plus one per new train, and a full refresh about 4,000.
 
 **Anywhere else:** `docker build -t rail-planner . && docker run -p 8000:8000 rail-planner`

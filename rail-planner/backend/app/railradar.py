@@ -25,6 +25,7 @@ from .rules import IST
 BASE_URL = os.getenv("RAILRADAR_BASE_URL", "https://api.railradar.in/v1")
 DEFAULT_CACHE = Path(__file__).resolve().parent.parent / "data" / "railradar-cache.sqlite3"
 SEATS_TTL = int(os.getenv("SEATS_TTL", "900"))
+LIVE_TTL = int(os.getenv("LIVE_TTL", "120"))  # live running status: one request per train per 2 minutes at most
 CONCURRENCY = int(os.getenv("RAILRADAR_CONCURRENCY", "2"))
 MAX_RETRIES = 3
 BACKOFF = float(os.getenv("RAILRADAR_BACKOFF", "1"))  # seconds; doubles each retry
@@ -289,6 +290,23 @@ class RailRadar:
     def fetched_at(self, number, source, destination, journey_date, cls, quota) -> float | None:
         params = {"source": source, "destination": destination, "journeyDate": journey_date, "classCode": cls, "quotaCode": quota}
         key = f"/trains/{number}/seats?" + "&".join(f"{k}={v}" for k, v in sorted(params.items()))
+        with self._lock:
+            row = self._db.execute("SELECT fetched FROM cache WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else None
+
+    def live_status(self, number: str, start_date: str | None = None, usage: Usage | None = None, fresh: bool = False) -> dict:
+        """Raw `/trains/{number}/live` body for one run (start_date = the day it left its origin; None = current run).
+
+        Cached for LIVE_TTL seconds (default 2 min). `fresh` skips the cache, but never more often than every 30 s,
+        so repeated Refresh presses can't drain the monthly quota.
+        """
+        params = {"includeCoordinates": "true"}
+        if start_date:
+            params["date"] = start_date
+        return self._get(f"/trains/{number}/live", usage, params, ttl=30 if fresh else LIVE_TTL)
+
+    def cached_at(self, path: str, params: dict) -> float | None:
+        key = path + ("?" + "&".join(f"{k}={v}" for k, v in sorted(params.items())) if params else "")
         with self._lock:
             row = self._db.execute("SELECT fetched FROM cache WHERE key = ?", (key,)).fetchone()
         return row[0] if row else None

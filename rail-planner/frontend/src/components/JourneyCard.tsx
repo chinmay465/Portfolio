@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { clock, day, dayDiff, duration, runDays } from "../format";
+import { clock, day, dayDiff, duration, runDays, todayIST } from "../format";
 import { classOptions, journeyPicks, journeySeat, legClass, type LegPick, type SeatState } from "../seats";
 import type { ClassChoice, Journey, Leg, RouteResponse, SeatResult } from "../types";
 import { BookingWindows } from "./BookingWindows";
+import { LiveStatus } from "./LiveStatus";
 
 const KIND_LABEL = { direct: "Direct", nearby: "Nearby station", connection: "Change", through: "Direct" } as const;
 
@@ -36,6 +37,8 @@ type Props = {
 
 export function JourneyCard({ j, route, seats, choice, quota, onPickClass, onCheckSeats, onRefreshSeats, pinned = [], onPinTrain }: Props) {
   const [open, setOpen] = useState(false);
+  const [liveLeg, setLiveLeg] = useState<number | null>(null);
+  const liveOn = !!route.data_source.live_configured;
   const picks = journeyPicks(j, choice, quota);
   const pickFor = (l: Leg) => picks.find((p) => p.leg === l);
   const pending = seats ? picks.filter((p) => !seats[p.key]) : [];
@@ -133,12 +136,24 @@ export function JourneyCard({ j, route, seats, choice, quota, onPickClass, onChe
               )}
               {seats && l.train.reserved && <SeatPill s={seats[pickFor(l)?.key ?? ""]} />}
               <span className={`runs ${l.train.runs_on.length < 7 ? "limited" : ""}`}>{runDays(l.train.runs_on)}</span>
+              {liveOn && (
+                <button
+                  type="button"
+                  className={`pin ${liveLeg === i ? "on" : ""}`}
+                  onClick={() => setLiveLeg(liveLeg === i ? null : i)}
+                  aria-expanded={liveLeg === i}
+                  title="Where this train is now and how late it's running"
+                >
+                  {liveLeg === i ? "Hide live" : "Live status"}
+                </button>
+              )}
             </div>
             <div className="leg-times">
               {l.from.code} {clock(l.depart_at)} → {l.to.code} {clock(l.arrive_at)}
               {dayDiff(l.depart_at, l.arrive_at) > 0 && <sup>+{dayDiff(l.depart_at, l.arrive_at)}</sup>} · {duration(l.minutes)} · {l.km} km
               {l.passes.length > 0 && <> · via {l.passes.map((p) => p.name).join(", ")} (stay on)</>}
             </div>
+            {liveLeg === i && <LegLive leg={l} />}
           </li>
         ))}
       </ol>
@@ -181,6 +196,17 @@ export function JourneyCard({ j, route, seats, choice, quota, onPickClass, onChe
           </section>
         ))}
     </article>
+  );
+}
+
+/** Your run if it has started (within the last 2 days), otherwise the run that's on the move now. */
+function LegLive({ leg }: { leg: Leg }) {
+  const started = leg.origin_date <= todayIST(0) && leg.origin_date >= todayIST(-2);
+  return (
+    <div className="leg-live">
+      {!started && <p className="muted small">Your train hasn't started yet, so this is the run that's on the move now.</p>}
+      <LiveStatus train={leg.train.number} date={started ? leg.origin_date : undefined} compact />
+    </div>
   );
 }
 
