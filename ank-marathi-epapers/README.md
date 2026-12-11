@@ -28,12 +28,13 @@ src/
   data/papers.test.ts   every paper's deep links, pinned to the publisher URLs
   i18n.ts               typed Marathi/English strings
   lib/format.ts         Devanagari numerals, Marathi dates, search matching (+ tests)
-  lib/storage.ts        localStorage-backed state with in-memory fallback
+  lib/storage.ts        localStorage-backed state with validators and in-memory fallback
   lib/online.ts         online/offline status hook
   lib/precache.ts       service worker precache list (+ tests)
   sw.js                 service worker template; the build writes dist/sw.js
   components/PaperCard.tsx
   App.tsx
+  App.storage.test.tsx  App renders with defaults when stored values are bad
 ```
 
 ## Run
@@ -56,6 +57,10 @@ Static sites on Render don't sleep, so there's no cold start.
 On every push and PR, CI (`.github/workflows/ci.yml`) runs the tests, builds the app and smoke-tests the built page and its service worker.
 
 The service worker is only registered in production builds. To try offline mode, run `npm run build && npm run preview`, load the page once, then switch the browser to offline in its dev tools and reload.
+
+## Saved settings
+
+Language, theme, city, favourites and read marks are kept in `localStorage` under `ank:*` keys. Each key has a validator in `App.tsx`; a value that is not valid JSON or has the wrong shape (an unknown city, a language other than `mr`/`en`, favourites that aren't a list of ids) is ignored and the default is used, so a stale or hand-edited entry can't stop the app from loading.
 
 ## Adding a paper
 
