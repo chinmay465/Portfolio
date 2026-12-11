@@ -1,4 +1,4 @@
-import { matchDeal, notificationFor, toDeal } from '../shared/deal.ts'
+import { matchDeal, notificationFor, repostKey, toDeal } from '../shared/deal.ts'
 import { parseFeed } from '../shared/parse/rss.ts'
 import { parseTelegram, telegramUrl } from '../shared/parse/telegram.ts'
 import type { RawPost } from '../shared/parse/telegram.ts'
@@ -124,9 +124,17 @@ async function alertSubscriber(store: Store, push: PushSender, sub: Subscriber, 
       (b.d.percent ?? 0) - (a.d.percent ?? 0) ||
       Date.parse(b.d.postedAt) - Date.parse(a.d.postedAt))
 
+  // Many channels repost the same deal: alert once, and mark the copies as handled.
+  const sentKeys = new Set(recent.filter((d) => sent.has(d.id)).map(repostKey))
   let count = 0
   const extra: Deal[] = []
   for (const { d, m } of due) {
+    const key = repostKey(d)
+    if (sentKeys.has(key)) {
+      await store.claim(sub.id, d.id)
+      continue
+    }
+    sentKeys.add(key)
     if (!(await store.claim(sub.id, d.id))) continue
     if (count >= MAX_ALERTS) {
       extra.push(d)

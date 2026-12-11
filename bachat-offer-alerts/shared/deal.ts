@@ -50,6 +50,12 @@ export function toDeal(post: RawPost, source: { id: string; name: string }): Dea
   }
 }
 
+/** The same deal reposted by another channel: same store, discount and title words. */
+export function repostKey(deal: Pick<Deal, 'platform' | 'percent' | 'title'>): string {
+  const words = deal.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  return `${deal.platform}|${deal.percent ?? ''}|${words}`
+}
+
 export type Tier = 'extraordinary' | 'normal'
 
 export interface MatchResult {

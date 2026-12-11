@@ -84,6 +84,11 @@ class CoreTest {
         assertEquals("instamart", instamart.platform)
         assertEquals(Kind.FREE, instamart.d.kind)
         assertTrue(Telegram.parse("<html>If you have Telegram, you can contact</html>", "nobody").isEmpty())
+
+        val repost = Deals.toDeal(catalog, p.copy(id = "9001"), "tg:lootping", "Loot Ping")
+        assertTrue(repost.id != deal.id)
+        assertEquals(Deals.repostKey(deal), Deals.repostKey(repost))
+        assertTrue(Deals.repostKey(repost.copy(title = "Something else")) != Deals.repostKey(deal))
     }
 
     @Test

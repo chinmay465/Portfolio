@@ -134,10 +134,19 @@ object Scanner {
                     .thenByDescending { it.first.percent ?: 0 }
                     .thenByDescending { it.first.postedAt },
             )
+        // Many channels repost the same deal: alert once, and mark the copies as handled.
+        val sentKeys = Repo.deals.value
+            .filter { now - it.firstSeen < 48 * 3_600_000L && Repo.wasNotified(it.id) }
+            .map { Deals.repostKey(it) }
+            .toMutableSet()
         var sent = 0
         val extra = ArrayList<Deal>()
         if (Alerts.allowed(ctx)) {
             for ((deal, m) in due) {
+                if (!sentKeys.add(Deals.repostKey(deal))) {
+                    Repo.claim(deal.id, now)
+                    continue
+                }
                 if (!Repo.claim(deal.id, now)) continue
                 if (sent >= MAX_ALERTS) extra.add(deal) else {
                     Alerts.deal(ctx, deal, m.tier!!)

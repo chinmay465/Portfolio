@@ -56,6 +56,11 @@ object Deals {
         )
     }
 
+    private val NON_WORD = Regex("[^\\p{L}\\p{N}]+")
+
+    /** The same deal reposted by another channel: same store, discount and title words. */
+    fun repostKey(deal: Deal) = "${deal.platform}|${deal.percent ?: ""}|${NON_WORD.replace(deal.title.lowercase(), " ").trim()}"
+
     fun isNow(deal: Deal, nowHours: Int, now: Long) = now - deal.postedAt <= nowHours * 3_600_000L
 
     private fun quietNow(q: Quiet, hour: Int): Boolean {

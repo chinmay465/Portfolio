@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { matchDeal, notificationFor, titleOf, toDeal } from './deal.ts'
+import { matchDeal, notificationFor, repostKey, titleOf, toDeal } from './deal.ts'
 import { extractDiscount, isExtraordinary } from './discount.ts'
 import { parseFeed } from './parse/rss.ts'
 import { parseTelegram } from './parse/telegram.ts'
@@ -81,6 +81,14 @@ describe('Telegram channel preview', () => {
     expect(byId['205005']).toMatchObject({ platform: 'flipkart', percent: 58 })
     expect(byId['205006']).toMatchObject({ platform: 'instamart', percent: 100, kind: 'free' })
     expect(byId['205007']).toMatchObject({ platform: 'amazon', percent: 23 })
+  })
+  it('gives the same deal from two channels one repost key', () => {
+    const p = posts.find((x) => x.id === '205004')!
+    const a = toDeal(p, { id: 'tg:desidime', name: 'DesiDime' })
+    const b = toDeal({ ...p, id: '9001' }, { id: 'tg:lootping', name: 'Loot Ping' })
+    expect(a.id).not.toBe(b.id)
+    expect(repostKey(a)).toBe(repostKey(b))
+    expect(repostKey({ ...b, percent: 80 })).not.toBe(repostKey(a))
   })
   it('returns nothing for a page that is not a channel preview', () => {
     expect(parseTelegram('<html><body>If you have Telegram, you can contact</body></html>', 'nobody')).toEqual([])

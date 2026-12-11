@@ -21,7 +21,7 @@ It comes in two forms that share one engine:
 - Keywords to require, words to mute, and quiet hours.
 - Extra public Telegram deal channels.
 
-At most five alerts go out per check; anything more becomes one "N more offers match" alert. A deal never alerts twice.
+At most five alerts go out per check; anything more becomes one "N more offers match" alert. A deal never alerts twice, and the same deal reposted by several channels (same store, discount and title) alerts once.
 
 ## How the discount is worked out
 
@@ -36,7 +36,7 @@ At most five alerts go out per check; anything more becomes one "N more offers m
 
 ## What it can and can't see
 
-- ✅ **Public deal channels**: DesiDime, GrabOn India, PowerLoot and EarnKaro on Telegram (read through the public `t.me/s/` web preview, no login or API key), plus any public channel you add. CI's live source check (`npm run probe -- --show`) prints how every current post is read. RSS and Atom feeds are supported in code as well.
+- ✅ **Public deal channels**: 16 busy Telegram channels by default (DesiDime, GrabOn India, PowerLoot, EarnKaro, Loot Ping, IHD Broadcast and more, listed in `shared/data/sources.json`) (read through the public `t.me/s/` web preview, no login or API key), plus any public channel you add. CI's live source check (`npm run probe -- --show`) prints how every current post is read. RSS and Atom feeds are supported in code as well.
 - ➖ **Offers only inside your account**: personal coupons in the Swiggy, Zomato and Blinkit apps depend on your login and address, and no open feed exists. Swiggy's Builders Club API is invite-only and built for ordering. Zomato's MCP server is for ordering through an AI assistant.
 - ➖ **Amazon and PVR offer pages** block automated reading, and Amazon's product API (now the Creators API) is for its affiliates. Bachat relies on deal posts for them.
 
