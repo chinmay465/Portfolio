@@ -6,7 +6,7 @@ export type Filter = { kind?: Kind; genre?: Genre }
 
 export type Reason =
   | { type: 'liked' | 'watched' | 'saved'; seed: Title }
-  | { type: 'popular'; provider: ProviderId }
+  | { type: 'popular'; provider?: ProviderId }
 
 export interface Pick {
   title: Title
@@ -152,7 +152,8 @@ export function recommend(
   return diversify(scored, limit)
 }
 
-function firstOn(t: Title, services: ProviderId[]): ProviderId {
+/** The service to credit a title to. Undefined when it isn't streaming anywhere (a live title can have no providers). */
+function firstOn(t: Title, services: ProviderId[]): ProviderId | undefined {
   return t.providers.find((p) => services.includes(p)) ?? t.providers[0]
 }
 
