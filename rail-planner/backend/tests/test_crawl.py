@@ -77,3 +77,38 @@ def test_new_only_adds_new_trains_and_leaves_the_rest(tmp_path):
     for n, t in BASE["trains"].items():  # existing trains untouched, even the withdrawn one
         assert data["trains"][n] == t
     assert data["meta"]["as_of"] == "2024-09" and data["meta"]["new_trains_checked"]
+
+
+def test_small_quota_adds_trains_instead_of_only_scanning_boards(tmp_path):
+    # Dec 2026: the boards used the whole free quota and no train was added. Now each board's
+    # new trains are fetched before the next board: 1 board + 1 train fits a budget of 2.
+    fake = Fake()
+    rr = client_for(fake, tmp_path)
+    data = crawl.run(rr, BASE, tmp_path / "tt.json.gz", rpm=9, budget=2, stations=200,
+                     sleep=lambda s: None, log=lambda m: None, new_only=True)
+    assert fake.calls == 2
+    assert len(data["meta"]["added"]) == 1
+    assert "new_trains_checked" not in data["meta"]  # boards not all scanned
+
+
+def test_only_long_distance_numbers_are_fetched():
+    assert all(crawl.long_distance(n) for n in ["12627", "20671", "01234", "82653"])
+    assert not any(crawl.long_distance(n) for n in ["37001", "40501", "56501", "63201", "74001", "95001", "1234", "A1234"])
+    assert sorted(["01234", "22691", "12627"], key=crawl.fetch_order) == ["12627", "22691", "01234"]
+
+
+def test_run_that_adds_nothing_leaves_the_file_unchanged(tmp_path):
+    import httpx
+
+    def quota(request):
+        return httpx.Response(429, json={"success": False, "message": "Monthly quota exceeded. Maximum 100 requests per month."})
+
+    out = tmp_path / "tt.json.gz"
+    rr = client_for(quota, tmp_path)
+    kw = dict(rpm=9, budget=60, stations=300, sleep=lambda s: None, log=lambda m: None, new_only=True)
+    stored = crawl.run(rr, BASE, out, **kw)
+    stored["meta"]["built"] = "2026-12-02"  # last month's file
+    crawl.write(stored, out)
+    before = out.read_bytes()
+    crawl.run(rr, stored, out, **kw)
+    assert out.read_bytes() == before  # no commit, no redeploy

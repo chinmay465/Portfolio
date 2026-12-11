@@ -5,6 +5,12 @@ The train list is every train in the current snapshot, plus any new ones found o
 boards of the busiest stations (--stations N, one request per station; use it on the first run,
 since later runs rank stations on the grown timetable and scan different boards).
 
+Boards and trains are interleaved: each board's new trains are fetched before the next board is
+scanned, so a small quota (RailRadar's free plan is 100 requests a month) still adds trains
+instead of being spent on boards alone. Only long-distance numbers are fetched (first digit 0, 1,
+2 or 8, the series the timetable holds); suburban, MEMU, DEMU and passenger numbers on the boards
+are skipped, since the planner doesn't route on them.
+
     cd backend
     RAILRADAR_API_KEY=rr_live_... python scripts/crawl_railradar.py --max 900
     # re-run until it says "complete", then commit data/timetable.json.gz
@@ -39,6 +45,26 @@ from build_timetable_2024 import place_missing  # noqa: E402
 
 CACHE = ROOT / "data" / "railradar-crawl.sqlite3"
 QUOTA_WORDS = ("month", "quota", "plan limit", "upgrade")
+# Indian Railways numbering: 1xxxx/2xxxx mail and express, 0xxxx specials, 8xxxx special-fare.
+# 3/4/9 are Kolkata/Chennai/Mumbai suburban, 5 passenger, 6 MEMU, 7 DEMU: not in the timetable.
+LONG_DISTANCE = "0128"
+
+
+def long_distance(number: str) -> bool:
+    return len(number) == 5 and number.isdigit() and number[0] in LONG_DISTANCE
+
+
+def fetch_order(number: str) -> tuple[int, str]:
+    """Regular trains before specials, which are often seasonal."""
+    return (0 if number[0] in "12" else 1, number)
+
+
+def write(data: dict, out: Path) -> None:
+    """Byte-for-byte stable output (no gzip timestamp), so an unchanged timetable is no git change."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    raw = json.dumps(data, separators=(",", ":")).encode("utf-8")
+    with open(out, "wb") as fh, gzip.GzipFile(fileobj=fh, mode="wb", mtime=0, filename="") as gz:
+        gz.write(raw)
 
 
 def to_stops(route: list[dict]) -> list[list] | None:
@@ -98,16 +124,29 @@ class Crawler:
             self.sleep(self.gap * usage.requests)
         return out, usage.requests
 
-    def discover(self, stations: list[str]) -> set[str]:
-        found: set[str] = set()
+    def discover_and_fetch(self, stations: list[str], known: set[str]) -> tuple[dict[str, dict | None], int, bool]:
+        """Scan boards one at a time and fetch each board's new long-distance trains straight away.
+
+        Returns (fetched, skipped, finished): skipped counts new numbers left out as suburban or
+        local; finished is False when the run stopped before every board and its trains were done.
+        """
+        fetched: dict[str, dict | None] = {}
+        seen: set[str] = set()
+        skipped = 0
         for code in stations:
             got = self.call(self.rr.station_board, code)
             if got is None:
                 if self.stopped:
-                    break
+                    return fetched, skipped, False
                 continue
-            found |= set(got[0])
-        return found
+            fresh = [n for n in got[0] if n not in known and n not in seen]
+            seen.update(fresh)
+            wanted = sorted((n for n in fresh if long_distance(n)), key=fetch_order)
+            skipped += len(fresh) - len(wanted)
+            fetched.update(self.trains(wanted))
+            if self.stopped:
+                return fetched, skipped, False
+        return fetched, skipped, True
 
     def trains(self, numbers: list[str]) -> dict[str, dict | None]:
         """number -> detail, or None when RailRadar doesn't know it. Stops early on budget/quota."""
@@ -124,7 +163,7 @@ class Crawler:
         return out
 
 
-def merge(base: dict, fetched: dict[str, dict | None], total: int, new_only: bool = False) -> dict:
+def merge(base: dict, fetched: dict[str, dict | None], total: int, new_only: bool = False, checked: bool = True) -> dict:
     trains = dict(base["trains"])
     stations = {c: list(v) for c, v in base["stations"].items()}
     names: dict[str, str] = {}
@@ -149,12 +188,13 @@ def merge(base: dict, fetched: dict[str, dict | None], total: int, new_only: boo
     today = datetime.now().strftime("%Y-%m-%d")
     base_meta = base.get("meta") or {}
     if new_only:
-        # Existing trains untouched; record which trains were added and when.
+        # Existing trains untouched; record which trains were added and when. A run that added
+        # nothing and didn't finish its boards changes nothing, so the file stays byte-identical.
         added = sorted(n for n in fetched if n not in base["trains"] and n in trains)
         meta = {
             **base_meta,
-            "built": today,
-            "new_trains_checked": today,
+            "built": today if added else base_meta.get("built", today),
+            **({"new_trains_checked": today} if checked else {}),
             "added": sorted(set(base_meta.get("added", [])) | set(added)),
             "trains": len(trains),
             "stations": len(used),
@@ -193,19 +233,21 @@ def run(
     crawler = Crawler(rr, rpm, budget, sleep, log)
     known = set(base["trains"])
     numbers = [] if new_only else sorted(known)
+    fetched: dict[str, dict | None] = {}
+    boards_done = True
     if stations:
-        log(f"Looking for new trains on the boards of the {stations} busiest stations")
-        new = sorted(crawler.discover(busiest(base, stations)) - known)
-        log(f"  {len(new)} train numbers not in the timetable yet")
-        numbers += new
-    log(f"Fetching {len(numbers)} trains at {rpm:g} requests/min")
-    fetched = crawler.trains(numbers)
-    data = merge(base, fetched, len(numbers), new_only)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(out, "wt", encoding="utf-8") as fh:
-        json.dump(data, fh, separators=(",", ":"))
+        log(f"Looking for new trains on the boards of the {stations} busiest stations, at {rpm:g} requests/min")
+        fetched, skipped, boards_done = crawler.discover_and_fetch(busiest(base, stations), known)
+        log(f"  {len(fetched)} new long-distance trains fetched; {skipped} suburban or local numbers skipped"
+            + ("" if boards_done else "; stopped before every board was scanned"))
+    if numbers and not crawler.stopped:
+        log(f"Fetching {len(numbers)} trains at {rpm:g} requests/min")
+    fetched.update(crawler.trains(numbers))
+    total = len(numbers) + sum(1 for n in fetched if n not in known)
+    done = boards_done and len(fetched) >= total and not crawler.stopped
+    data = merge(base, fetched, total if boards_done else total + 1, new_only, checked=done)
+    write(data, out)
     m = data["meta"]
-    done = len(fetched) >= len(numbers) and not crawler.stopped
     state = "complete" if done else f"stopped: {crawler.stopped}. Run again to continue"
     if new_only:
         added = [n for n in fetched if n not in known and n in data["trains"]]

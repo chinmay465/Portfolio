@@ -72,6 +72,6 @@ Rail Planner lives in the [Portfolio](../README.md) repo and deploys from its ro
 
 The `Dockerfile` builds the React app and runs FastAPI, which serves the API and the UI from one container on `$PORT`. The free tier sleeps after about 15 minutes of inactivity, so the first request after that takes around 30 seconds.
 
-**Timetable updates:** `.github/workflows/rail-timetable.yml` at the repo root adds newly introduced trains on the 1st of every month (or on demand from the Actions tab) and commits `backend/data/timetable.json.gz`. It needs the repo secret `RAILRADAR_API_KEY`.
+**Timetable updates:** `.github/workflows/rail-timetable.yml` at the repo root adds newly introduced trains on the 1st of every month (or on demand from the Actions tab) and commits `backend/data/timetable.json.gz`. It needs the repo secret `RAILRADAR_API_KEY`. Each run scans the busiest stations' boards and fetches each board's new long-distance trains straight away (suburban, MEMU, DEMU and passenger numbers are skipped), so a small quota still adds trains. It stops after 60 requests by default, leaving the rest of the free plan's 100 a month for seat checks. On the free plan that adds a few dozen new trains a month; keeping every train's times current needs RailRadar's paid plan, after which the workflow's **full** mode (with a higher `max_requests`) refreshes all ~3,900 trains in a run or two. A run that adds nothing leaves the file byte-identical, so it doesn't commit or redeploy.
 
 **Anywhere else:** `docker build -t rail-planner . && docker run -p 8000:8000 rail-planner`

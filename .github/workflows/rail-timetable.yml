@@ -16,8 +16,8 @@ on:
         description: "Busiest station boards to scan for new trains (1 request each)"
         default: "300"
       max_requests:
-        description: "Stop after this many RailRadar requests"
-        default: "800"
+        description: "Stop after this many RailRadar requests (the free plan has 100 a month, shared with seat checks)"
+        default: "60"
   schedule:
     - cron: "17 21 1 * *" # 1st of every month, 02:47 IST: pick up newly introduced trains
 
@@ -56,7 +56,7 @@ jobs:
           RAILRADAR_API_KEY: ${{ secrets.RAILRADAR_API_KEY }}
           MODE: ${{ inputs.mode || 'new' }}
           STATIONS: ${{ inputs.stations || '300' }}
-          MAX: ${{ inputs.max_requests || '800' }}
+          MAX: ${{ inputs.max_requests || '60' }}
         run: |
           if [ -z "$RAILRADAR_API_KEY" ]; then
             echo "::error::Add the RAILRADAR_API_KEY secret first (Settings → Secrets and variables → Actions)"
