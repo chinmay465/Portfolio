@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { matchDeal, notificationFor, titleOf, toDeal } from './deal.ts'
+import { dedupeDeals, isUnderPrice, matchDeal, notificationFor, repostKey, shownPrice, titleOf, toDeal } from './deal.ts'
+import { isPublicWebUrl, isShortLink, linkResolver } from './links.ts'
 import { extractDiscount, isExtraordinary } from './discount.ts'
 import { parseFeed } from './parse/rss.ts'
 import { parseTelegram } from './parse/telegram.ts'
@@ -82,6 +83,27 @@ describe('Telegram channel preview', () => {
     expect(byId['205006']).toMatchObject({ platform: 'instamart', percent: 100, kind: 'free' })
     expect(byId['205007']).toMatchObject({ platform: 'amazon', percent: 23 })
   })
+  it('gives the same deal from two channels one repost key', () => {
+    const p = posts.find((x) => x.id === '205004')!
+    const a = toDeal(p, { id: 'tg:desidime', name: 'DesiDime' })
+    const b = toDeal({ ...p, id: '9001' }, { id: 'tg:lootping', name: 'Loot Ping' })
+    expect(a.id).not.toBe(b.id)
+    expect(repostKey(a)).toBe(repostKey(b))
+    expect(repostKey({ ...b, percent: 80 })).not.toBe(repostKey(a))
+  })
+  it('lists a reposted deal once, keeping the earliest post', () => {
+    const p = posts.find((x) => x.id === '205004')!
+    const later = toDeal(p, { id: 'tg:desidime', name: 'DesiDime' })
+    const earlier = toDeal({ ...p, id: '9001', postedAt: '2026-11-27T04:30:00.000Z' }, { id: 'tg:lootping', name: 'Loot Ping' })
+    const other = toDeal(posts.find((x) => x.id === '205005')!, { id: 'tg:desidime', name: 'DesiDime' })
+    expect(dedupeDeals([later, other, earlier]).map((d) => d.id)).toEqual([other.id, earlier.id])
+  })
+  it('never merges posts with no discount or price', () => {
+    const p = posts.find((x) => x.id === '205004')!
+    const vague = { ...toDeal(p, { id: 'tg:a', name: 'A' }), title: 'Mega Loot Deals', percent: null, price: undefined }
+    const vague2 = { ...vague, id: 'tg:b:1' }
+    expect(dedupeDeals([vague, vague2])).toHaveLength(2)
+  })
   it('returns nothing for a page that is not a channel preview', () => {
     expect(parseTelegram('<html><body>If you have Telegram, you can contact</body></html>', 'nobody')).toEqual([])
   })
@@ -150,6 +172,48 @@ describe('alert matching', () => {
       title: '🚨 96% off · Zepto',
       body: 'Cookware · ₹200 (MRP ₹4999)',
     })
+  })
+})
+
+describe('under ₹50 list', () => {
+  const deal = (title: string, extra: Partial<Deal> = {}) => ({ title, price: undefined, kind: null, ...extra }) as Pick<Deal, 'price' | 'title' | 'kind'>
+  it('takes the lowest stated price from the title', () => {
+    expect(shownPrice(deal('Slippers Combo @29'))).toBe(29)
+    expect(shownPrice(deal('Philips LED downlight @ ₹377'))).toBe(377)
+    expect(shownPrice(deal('boAt Airdopes for Rs. 49, was ₹1,299'))).toBe(49)
+    expect(shownPrice(deal('Flat ₹20 off on orders above ₹199'))).toBe(199)
+    expect(shownPrice(deal('Puma shoes up to 80% off'))).toBeNull()
+  })
+  it('lists ₹1 and free deals, and prices below ₹50', () => {
+    expect(isUnderPrice(deal('Amul Taaza @ ₹1', { kind: 'free' }))).toBe(true)
+    expect(isUnderPrice(deal('Slippers Combo @29'))).toBe(true)
+    expect(isUnderPrice(deal('Cookware set', { price: 200 }))).toBe(false)
+    expect(isUnderPrice(deal('Charger @ ₹50'))).toBe(false)
+    expect(isUnderPrice(deal('₹20 off on your order'))).toBe(false)
+  })
+})
+
+describe('store links', () => {
+  const hops: Record<string, string> = {
+    'https://bitli.in/abc': 'https://linkredirect.in/x?u=1',
+    'https://linkredirect.in/x?u=1': 'https://www.flipkart.com/item/p/itm123',
+  }
+  const fake = (async (url: string) =>
+    new Response(null, hops[url] ? { status: 302, headers: { location: hops[url] } } : { status: 200 })) as unknown as typeof fetch
+  it('follows short links to the store page', async () => {
+    expect(await linkResolver(fake)('https://bitli.in/abc')).toBe('https://www.flipkart.com/item/p/itm123')
+  })
+  it('leaves store links and Telegram posts alone', async () => {
+    expect(await linkResolver(fake)('https://www.amazon.in/dp/B0')).toBeNull()
+    expect(isShortLink('https://t.me/desidime/1')).toBe(false)
+  })
+  it('never follows a redirect to a private address', async () => {
+    const bad = (async () => new Response(null, { status: 302, headers: { location: 'http://127.0.0.1:3000/api' } })) as unknown as typeof fetch
+    expect(await linkResolver(bad)('https://bitli.in/abc')).toBeNull()
+    expect(isPublicWebUrl('http://localhost/x')).toBe(false)
+    expect(isPublicWebUrl('http://10.0.0.5/x')).toBe(false)
+    expect(isPublicWebUrl('ftp://example.com/x')).toBe(false)
+    expect(isPublicWebUrl('https://www.myntra.com/x')).toBe(true)
   })
 })
 

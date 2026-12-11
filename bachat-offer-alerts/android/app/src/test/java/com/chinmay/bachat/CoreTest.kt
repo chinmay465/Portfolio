@@ -7,6 +7,7 @@ import com.chinmay.bachat.core.Discount
 import com.chinmay.bachat.core.Feed
 import com.chinmay.bachat.core.Json
 import com.chinmay.bachat.core.Kind
+import com.chinmay.bachat.core.Links
 import com.chinmay.bachat.core.Platforms
 import com.chinmay.bachat.core.Quiet
 import com.chinmay.bachat.core.Settings
@@ -84,6 +85,35 @@ class CoreTest {
         assertEquals("instamart", instamart.platform)
         assertEquals(Kind.FREE, instamart.d.kind)
         assertTrue(Telegram.parse("<html>If you have Telegram, you can contact</html>", "nobody").isEmpty())
+
+        val repost = Deals.toDeal(catalog, p.copy(id = "9001"), "tg:lootping", "Loot Ping")
+        assertTrue(repost.id != deal.id)
+        assertEquals(Deals.repostKey(deal), Deals.repostKey(repost))
+        assertTrue(Deals.repostKey(repost.copy(title = "Something else")) != Deals.repostKey(deal))
+
+        val earlier = Deals.toDeal(catalog, p.copy(id = "9002", postedAt = p.postedAt - 600_000), "tg:lootping", "Loot Ping")
+        val other = Deals.toDeal(catalog, posts.first { it.id == "205005" }, "tg:desidime", "DesiDime")
+        assertEquals(listOf(other.id, earlier.id), Deals.dedupe(listOf(deal, other, earlier)).map { it.id })
+        val vague = deal.copy(title = "Mega Loot Deals", d = deal.d.copy(percent = null, price = null))
+        assertEquals(2, Deals.dedupe(listOf(vague, vague.copy(id = "tg:b:1"))).size)
+
+        // Under ₹50
+        val plain = deal.copy(d = deal.d.copy(price = null, kind = null))
+        assertEquals(29.0, Deals.shownPrice(plain.copy(title = "Slippers Combo @29")))
+        assertEquals(199.0, Deals.shownPrice(plain.copy(title = "Flat ₹20 off on orders above ₹199")))
+        assertEquals(49.0, Deals.shownPrice(plain.copy(title = "boAt Airdopes for Rs. 49, was ₹1,299")))
+        assertTrue(Deals.isUnderPrice(plain.copy(title = "Slippers Combo @29")))
+        assertTrue(Deals.isUnderPrice(instamart))
+        assertFalse(Deals.isUnderPrice(deal))
+        assertFalse(Deals.isUnderPrice(plain.copy(title = "Charger @ ₹50")))
+
+        // Store links
+        val hops = mapOf("https://bitli.in/abc" to "https://linkredirect.in/x?u=1", "https://linkredirect.in/x?u=1" to "https://www.flipkart.com/item/p/itm123")
+        assertEquals("https://www.flipkart.com/item/p/itm123", Links.resolve(catalog, "https://bitli.in/abc") { hops[it] })
+        assertNull(Links.resolve(catalog, "https://www.amazon.in/dp/B0") { hops[it] })
+        assertNull(Links.resolve(catalog, "https://bitli.in/abc") { "http://127.0.0.1:3000/api" })
+        assertFalse(Links.isPublicWebUrl("http://localhost/x"))
+        assertTrue(Links.isPublicWebUrl("https://www.myntra.com/x"))
     }
 
     @Test

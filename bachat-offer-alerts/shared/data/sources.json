@@ -32,6 +32,102 @@
       "name": "EarnKaro",
       "enabled": true,
       "note": "Daily deals across Amazon, Flipkart, Myntra and Ajio"
+    },
+    {
+      "id": "tg:lootping",
+      "kind": "telegram",
+      "channel": "lootping",
+      "name": "Loot Ping",
+      "enabled": true,
+      "note": "Fast loot and price-drop posts across Amazon, Flipkart, Myntra and Ajio"
+    },
+    {
+      "id": "tg:amazon_flipkart_deal",
+      "kind": "telegram",
+      "channel": "Amazon_Flipkart_Deal",
+      "name": "Amazon Flipkart Deals",
+      "enabled": true,
+      "note": "Amazon and Flipkart deals with the price and discount in nearly every post"
+    },
+    {
+      "id": "tg:ihdbroadcast",
+      "kind": "telegram",
+      "channel": "IHDBroadcast",
+      "name": "IHD Broadcast",
+      "enabled": true,
+      "note": "Indian Hot Deals: busy all-store deal feed with prices and discounts"
+    },
+    {
+      "id": "tg:dealsvelocity",
+      "kind": "telegram",
+      "channel": "dealsvelocity",
+      "name": "Deals Velocity",
+      "enabled": true,
+      "note": "Fashion and lifestyle deals, mostly Myntra, Ajio and Flipkart"
+    },
+    {
+      "id": "tg:lootdealsapp",
+      "kind": "telegram",
+      "channel": "lootdealsapp",
+      "name": "Loot Deals App",
+      "enabled": true,
+      "note": "High-volume loot deals with clear discounts"
+    },
+    {
+      "id": "tg:online_shopping_offers_live",
+      "kind": "telegram",
+      "channel": "Online_Shopping_Offers_Live",
+      "name": "Online Shopping Offers Live",
+      "enabled": true,
+      "note": "Live Amazon and Flipkart offers, store link in every post"
+    },
+    {
+      "id": "tg:looters_hub",
+      "kind": "telegram",
+      "channel": "looters_hub",
+      "name": "Looters Hub",
+      "enabled": true,
+      "note": "Loot and price-error deals, very active"
+    },
+    {
+      "id": "tg:couponbazi",
+      "kind": "telegram",
+      "channel": "couponbazi",
+      "name": "CouponBazi",
+      "enabled": true,
+      "note": "Coupons and loot deals, including ₹1 and free offers"
+    },
+    {
+      "id": "tg:dealboxnew",
+      "kind": "telegram",
+      "channel": "dealboxnew",
+      "name": "DealBox",
+      "enabled": true,
+      "note": "Daily deals across shopping stores"
+    },
+    {
+      "id": "tg:icoolztricks",
+      "kind": "telegram",
+      "channel": "icoolzTricks",
+      "name": "CoolzTricks",
+      "enabled": true,
+      "note": "Deals, freebies and bank offers"
+    },
+    {
+      "id": "tg:bigtricksin",
+      "kind": "telegram",
+      "channel": "bigtricksin",
+      "name": "BigTricks",
+      "enabled": true,
+      "note": "Loot deals, freebies and app offers"
+    },
+    {
+      "id": "tg:couponlap",
+      "kind": "telegram",
+      "channel": "couponlap",
+      "name": "CouponLap",
+      "enabled": true,
+      "note": "Coupons and deals across Ajio, Myntra and others"
     }
   ]
 }

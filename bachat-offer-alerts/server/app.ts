@@ -2,9 +2,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import express from 'express'
 import type { NextFunction, Request, Response } from 'express'
+import { dedupeDeals } from '../shared/deal.ts'
 import { DEFAULT_SETTINGS, DEFAULT_SOURCES, PLATFORMS, normalizeSettings } from '../shared/types.ts'
 import type { SourceDef } from '../shared/types.ts'
 import type { FetchText } from '../scanner/fetch.ts'
+import type { ResolveLink } from '../shared/links.ts'
 import { runScan } from '../scanner/scan.ts'
 import type { ScanSummary } from '../scanner/scan.ts'
 import type { PushSender } from './push.ts'
@@ -21,6 +23,8 @@ export interface AppState {
 export interface AppOptions {
   status: AppState
   fetchText: FetchText
+  /** Follows short links to the store's page (default: no network). */
+  resolve?: ResolveLink
   /** Sources to read besides subscribers' own channels (default: shared/data/sources.json). */
   sources?: SourceDef[]
   distDir?: string
@@ -108,7 +112,7 @@ export function createApp(opts: AppOptions): express.Express {
       store.sourceStatus(),
       store.getMeta('lastScan'),
     ])
-    res.set('Cache-Control', 'no-store').json({ deals, sources, lastScan: last ? JSON.parse(last) : null })
+    res.set('Cache-Control', 'no-store').json({ deals: dedupeDeals(deals), sources, lastScan: last ? JSON.parse(last) : null })
   })
 
   app.post('/api/scan', limiter(6), async (_req, res) => {
@@ -120,7 +124,7 @@ export function createApp(opts: AppOptions): express.Express {
       return
     }
     try {
-      scanning ??= runScan(store, opts.fetchText, status.push, Date.now(), opts.sources ?? DEFAULT_SOURCES).finally(() => {
+      scanning ??= runScan(store, opts.fetchText, status.push, Date.now(), opts.sources ?? DEFAULT_SOURCES, opts.resolve).finally(() => {
         lastScanAt = Date.now()
         scanning = null
       })

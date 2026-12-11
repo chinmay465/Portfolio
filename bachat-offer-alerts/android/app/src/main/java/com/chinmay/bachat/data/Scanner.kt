@@ -4,6 +4,8 @@ import android.content.Context
 import com.chinmay.bachat.core.Deal
 import com.chinmay.bachat.core.Deals
 import com.chinmay.bachat.core.Feed
+import com.chinmay.bachat.core.Links
+import com.chinmay.bachat.core.Platforms
 import com.chinmay.bachat.core.Match
 import com.chinmay.bachat.core.RawPost
 import com.chinmay.bachat.core.SourceDef
@@ -66,6 +68,31 @@ object Scanner {
         }
     }
 
+    /** One redirect hop: the Location of a 3xx answer, without reading the page. */
+    private fun redirectOf(url: String): String? {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 6_000
+            c.readTimeout = 6_000
+            c.instanceFollowRedirects = false
+            c.setRequestProperty("User-Agent", UA)
+            return if (c.responseCode in 300..399) c.getHeaderField("Location") else null
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Swaps short links for the store page they lead to, on deals not seen before. */
+    private fun withStoreLinks(deals: List<Deal>): List<Deal> {
+        val known = Repo.deals.value.mapTo(HashSet()) { it.id }
+        return deals.map { d ->
+            if (d.id in known || d.url == d.postUrl) return@map d
+            val final = Links.resolve(Repo.catalog, d.url) { redirectOf(it) } ?: return@map d
+            val platform = if (d.platform == "other") Platforms.detect(Repo.catalog, d.text, listOf(final)) else d.platform
+            d.copy(url = final, platform = platform)
+        }
+    }
+
     private fun read(src: SourceDef): List<RawPost> {
         if (src.kind == "rss") {
             val items = Feed.parse(fetch(src.url!!))
@@ -108,7 +135,7 @@ object Scanner {
                 gate.withPermit {
                     try {
                         val posts = read(src)
-                        val deals = posts.map { Deals.toDeal(Repo.catalog, it, src.id, src.name, now) }
+                        val deals = withStoreLinks(posts.map { Deals.toDeal(Repo.catalog, it, src.id, src.name, now) })
                         val newest = if (src.kind == "telegram") posts.maxOf { it.id.toLong() }.toString() else null
                         Repo.recordSource(SourceState(src.id, src.name, true, posts.size, null, now, newest))
                         deals
@@ -134,10 +161,19 @@ object Scanner {
                     .thenByDescending { it.first.percent ?: 0 }
                     .thenByDescending { it.first.postedAt },
             )
+        // Many channels repost the same deal: alert once, and mark the copies as handled.
+        val sentKeys = Repo.deals.value
+            .filter { now - it.firstSeen < 48 * 3_600_000L && Repo.wasNotified(it.id) }
+            .map { Deals.repostKey(it) }
+            .toMutableSet()
         var sent = 0
         val extra = ArrayList<Deal>()
         if (Alerts.allowed(ctx)) {
             for ((deal, m) in due) {
+                if (!sentKeys.add(Deals.repostKey(deal))) {
+                    Repo.claim(deal.id, now)
+                    continue
+                }
                 if (!Repo.claim(deal.id, now)) continue
                 if (sent >= MAX_ALERTS) extra.add(deal) else {
                     Alerts.deal(ctx, deal, m.tier!!)

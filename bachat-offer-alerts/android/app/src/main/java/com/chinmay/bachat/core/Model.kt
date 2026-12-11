@@ -39,6 +39,9 @@ class Catalog(platformsJson: String, sourcesJson: String) {
         SourceDef(m.str("id")!!, m.str("kind")!!, m.str("name")!!, m.bool("enabled") ?: true, m.str("channel"), m.str("url"), m.str("note"))
     }
 
+    /** Short and affiliate link hosts (platforms.json "shorteners"). */
+    val shorteners: List<String> = Json.parse(platformsJson).obj()["shorteners"].list().map { it as String }
+
     fun platform(id: String): Platform = platforms.firstOrNull { it.id == id } ?: platforms.last()
 }
 

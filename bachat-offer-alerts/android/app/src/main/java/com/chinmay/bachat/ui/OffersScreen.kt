@@ -71,8 +71,13 @@ fun OffersScreen(deals: List<Deal>, settings: Settings, now: Long, scanning: Boo
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val threshold = settings.extraordinary.threshold
 
-    val rows = remember(deals, settings, now) { deals.map { Triple(it, Deals.match(it, settings, now, hour), Deals.isNow(it, settings.nowHours, now)) } }
-    val inAge = rows.filter { if (age == "now") it.third else !it.third }
+    val rows = remember(deals, settings, now) { Deals.dedupe(deals).map { Triple(it, Deals.match(it, settings, now, hour), Deals.isNow(it, settings.nowHours, now)) } }
+    val cheap = remember(rows) { rows.filter { Deals.isUnderPrice(it.first) } }
+    val inAge = when (age) {
+        "cheap" -> cheap
+        "now" -> rows.filter { it.third }
+        else -> rows.filter { !it.third }
+    }
     val counts = inAge.groupingBy { it.first.platform }.eachCount()
     val shown = inAge
         .filter { !onlyMatches || it.second.matches }
@@ -108,6 +113,7 @@ fun OffersScreen(deals: List<Deal>, settings: Settings, now: Long, scanning: Boo
             ) {
                 Seg("Now", nowCount, age == "now", Modifier.weight(1f)) { age = "now" }
                 Seg("Earlier", rows.size - nowCount, age == "earlier", Modifier.weight(1f)) { age = "earlier" }
+                Seg("Under ₹${Deals.CHEAP_UNDER}", cheap.size, age == "cheap", Modifier.weight(1f)) { age = "cheap" }
             }
         }
         item {
@@ -137,6 +143,7 @@ fun OffersScreen(deals: List<Deal>, settings: Settings, now: Long, scanning: Boo
                 Text(
                     when {
                         scanning -> "Checking the deal channels…"
+                        age == "cheap" -> "Nothing under ₹${Deals.CHEAP_UNDER} right now"
                         age == "now" -> "Nothing in the last ${settings.nowHours} h"
                         else -> "No earlier offers"
                     },

@@ -3,6 +3,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_SOURCES } from '../shared/types.ts'
 import type { SourceDef } from '../shared/types.ts'
+import { linkResolver, noResolve } from '../shared/links.ts'
+import type { ResolveLink } from '../shared/links.ts'
 
 export type FetchText = (url: string) => Promise<string>
 
@@ -49,3 +51,6 @@ export const FIXTURE_SOURCES: SourceDef[] = [
 ]
 
 export const pickSources = (): SourceDef[] => (process.env.BACHAT_FIXTURES === '1' ? FIXTURE_SOURCES : DEFAULT_SOURCES)
+
+/** Follows short links to the store's page, except with offline fixtures. */
+export const pickResolve = (): ResolveLink => (process.env.BACHAT_FIXTURES === '1' ? noResolve : linkResolver())

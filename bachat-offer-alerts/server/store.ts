@@ -91,6 +91,14 @@ export class Store {
 
   // ---- deals ----
 
+  /** Which of these deal ids are already stored. */
+  async knownDealIds(ids: string[]): Promise<Set<string>> {
+    if (!ids.length) return new Set()
+    const marks = ids.map((_, i) => '$' + (i + 1)).join(', ')
+    const { rows } = await this.db.query<{ id: string }>('select id from deals where id in (' + marks + ')', ids)
+    return new Set(rows.map((r) => r.id))
+  }
+
   /** Saves deals not seen before and returns those (the new ones). */
   async insertDeals(deals: Deal[]): Promise<Deal[]> {
     const fresh: Deal[] = []

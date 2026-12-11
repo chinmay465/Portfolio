@@ -1,6 +1,7 @@
 {
   "comment": "Deal texts with the discount, store and extraordinary flag both apps must find. Read by shared/core.test.ts and the Android unit tests.",
   "cases": [
+    { "text": "Retro Digital Watch Upto 90% Off Start @200\nhttps://fkrt.cc/zlEQiFE", "links": ["https://fkrt.cc/zlEQiFE"], "percent": 90, "kind": "percent", "upTo": true, "priceError": false, "platform": "flipkart", "extraordinary": false },
     { "text": "📉 96% Off\nWonderchef Stella Triply Cookware Set on Zepto\n₹200 ~~₹4999~~", "percent": 96, "kind": "price", "upTo": false, "priceError": false, "platform": "zepto", "extraordinary": true },
     { "text": "LG 32 inch Full HD Monitor\n23% off\n₹15,314 (MRP ₹19,999)\nhttps://amzn.to/abc", "links": ["https://amzn.to/abc"], "percent": 23, "kind": "price", "upTo": false, "priceError": false, "platform": "amazon", "extraordinary": false },
     { "text": "Bosch 9 kg Front Load Washing Machine, sold on Flipkart\n58% off at ₹23,563", "percent": 58, "kind": "percent", "upTo": false, "priceError": false, "platform": "flipkart", "extraordinary": false },

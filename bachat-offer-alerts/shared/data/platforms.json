@@ -1,5 +1,6 @@
 {
   "comment": "Shared by the web app and the Android app. Order matters: earlier entries win ties, and a platform listed in 'beats' takes the deal when both are mentioned (Instamart over Swiggy).",
+  "shorteners": ["bitli.in", "grbn.in", "ddime.in", "fkrt.cc", "fkrt.it", "fkrt.co", "fktr.in", "amzn.to", "amzn.in", "myntr.it", "ajiio.in", "ekaro.in", "bit.ly", "tinyurl.com", "cutt.ly", "clnk.in", "linkredirect.in"],
   "platforms": [
     { "id": "zomato", "name": "Zomato", "group": "food", "color": "#e23744", "names": ["zomato"], "domains": ["zomato.com", "zoma.to"] },
     { "id": "swiggy", "name": "Swiggy", "group": "food", "color": "#fc8019", "names": ["swiggy"], "domains": ["swiggy.com", "swig.gy"] },
@@ -8,7 +9,7 @@
     { "id": "zepto", "name": "Zepto", "group": "grocery", "color": "#8b5cf6", "names": ["zepto"], "domains": ["zeptonow.com", "zepto.co", "zepto.com"] },
     { "id": "bigbasket", "name": "BigBasket", "group": "grocery", "color": "#84c225", "names": ["bigbasket", "bbnow", "bb now"], "domains": ["bigbasket.com"] },
     { "id": "amazon", "name": "Amazon", "group": "shopping", "color": "#ff9900", "names": ["amazon"], "domains": ["amazon.in", "amzn.to", "amzn.in", "amazon.com"] },
-    { "id": "flipkart", "name": "Flipkart", "group": "shopping", "color": "#2874f0", "names": ["flipkart"], "domains": ["flipkart.com", "fkrt.it", "fkrt.co", "fktr.in"] },
+    { "id": "flipkart", "name": "Flipkart", "group": "shopping", "color": "#2874f0", "names": ["flipkart"], "domains": ["flipkart.com", "fkrt.it", "fkrt.co", "fkrt.cc", "fktr.in"] },
     { "id": "myntra", "name": "Myntra", "group": "shopping", "color": "#ff3f6c", "names": ["myntra"], "domains": ["myntra.com", "myntr.it"] },
     { "id": "ajio", "name": "Ajio", "group": "shopping", "color": "#6f93b8", "names": ["ajio"], "domains": ["ajio.com", "ajiio.in"] },
     { "id": "nykaa", "name": "Nykaa", "group": "shopping", "color": "#fc2779", "names": ["nykaa"], "domains": ["nykaa.com", "nykaafashion.com"] },

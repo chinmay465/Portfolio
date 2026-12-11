@@ -56,6 +56,51 @@ object Deals {
         )
     }
 
+    private val NON_WORD = Regex("[^\\p{L}\\p{N}]+")
+
+    /**
+     * The same deal posted more than once (by several channels, or twice by one): same store,
+     * discount, price and title words. A post with no discount or price, or no title, keys on
+     * its own id, so vague posts ("Mega Loot Deals") are never merged.
+     */
+    fun repostKey(deal: Deal): String {
+        val words = NON_WORD.replace(deal.title.lowercase(), " ").trim()
+        if (words.isEmpty() || (deal.percent == null && deal.d.price == null)) return deal.id
+        return "${deal.platform}|${deal.percent ?: ""}|${deal.d.price ?: ""}|$words"
+    }
+
+    /** Each deal once: for reposts, keep the earliest post. Order is kept. */
+    fun dedupe(deals: List<Deal>): List<Deal> {
+        val first = HashMap<String, Deal>()
+        for (d in deals) {
+            val key = repostKey(d)
+            val seen = first[key]
+            if (seen == null || d.postedAt < seen.postedAt) first[key] = d
+        }
+        val keep = first.values.mapTo(HashSet()) { it.id }
+        return deals.filter { it.id in keep }
+    }
+
+    /** The "Under ₹50" list: deals at or below this price, plus ₹1 and free deals. */
+    const val CHEAP_UNDER = 50
+
+    /** A rupee amount in a title ("@ ₹29", "Rs. 49", "₹1,099"), but not an amount off ("₹20 off"). */
+    private val STATED_PRICE = Regex(
+        """(?:₹|\brs\.?|\binr\b|@)\s*(\d[\d,]*(?:\.\d+)?)(?!\d)(?!,\d)(?!\.\d)(?!\s*(?:/-\s*)?(?:off|cashback|cash back|discount|instant|back)\b)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** What the deal costs: the price read with the discount, else the lowest amount in the title. */
+    fun shownPrice(deal: Deal): Double? =
+        deal.d.price ?: STATED_PRICE.findAll(deal.title).mapNotNull { it.groupValues[1].replace(",", "").toDoubleOrNull() }.minOrNull()
+
+    /** For the "Under ₹50" list: ₹1 and free deals, and anything priced below ₹50. */
+    fun isUnderPrice(deal: Deal, limit: Int = CHEAP_UNDER): Boolean {
+        if (deal.d.kind == Kind.FREE) return true
+        val p = shownPrice(deal) ?: return false
+        return p < limit
+    }
+
     fun isNow(deal: Deal, nowHours: Int, now: Long) = now - deal.postedAt <= nowHours * 3_600_000L
 
     private fun quietNow(q: Quiet, hour: Int): Boolean {

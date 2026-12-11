@@ -1,7 +1,10 @@
-import { matchDeal, notificationFor, toDeal } from '../shared/deal.ts'
+import { matchDeal, notificationFor, repostKey, toDeal } from '../shared/deal.ts'
 import { parseFeed } from '../shared/parse/rss.ts'
 import { parseTelegram, telegramUrl } from '../shared/parse/telegram.ts'
 import type { RawPost } from '../shared/parse/telegram.ts'
+import { noResolve } from '../shared/links.ts'
+import type { ResolveLink } from '../shared/links.ts'
+import { detectPlatform } from '../shared/platforms.ts'
 import { DEFAULT_SOURCES } from '../shared/types.ts'
 import type { ScanSummary, SourceReport } from '../shared/api-types.ts'
 import type { Deal, SourceDef } from '../shared/types.ts'
@@ -63,6 +66,7 @@ export async function runScan(
   push: PushSender | null,
   now = Date.now(),
   defaults: SourceDef[] = DEFAULT_SOURCES,
+  resolve: ResolveLink = noResolve,
 ): Promise<ScanSummary> {
   const subscribers = await store.subscribers()
   const sources = sourcesFor(subscribers, defaults)
@@ -76,6 +80,7 @@ export async function runScan(
         const last = await store.lastPostId(src.id)
         const posts = await readSource(src, fetchText, last)
         const deals = posts.map((p) => toDeal(p, src))
+        await resolveLinks(store, deals, resolve)
         const fresh = await store.insertDeals(deals)
         const newest = src.kind === 'telegram' ? String(Math.max(...posts.map((p) => Number(p.id)))) : null
         await store.recordSource({ id: src.id, name: src.name, kind: src.kind, ok: true, posts: posts.length, lastPostId: newest })
@@ -111,6 +116,25 @@ export async function runScan(
   return summary
 }
 
+/**
+ * Swaps short and affiliate links for the store page they lead to, on deals not stored yet,
+ * and reads the store from that page when the post didn't name one.
+ */
+export async function resolveLinks(store: Pick<Store, 'knownDealIds'>, deals: Deal[], resolve: ResolveLink): Promise<void> {
+  if (resolve === noResolve) return
+  const known = await store.knownDealIds(deals.map((d) => d.id))
+  const queue = deals.filter((d) => !known.has(d.id) && d.url !== d.postUrl)
+  async function worker() {
+    for (let d = queue.shift(); d; d = queue.shift()) {
+      const final = await resolve(d.url)
+      if (!final) continue
+      d.url = final
+      if (d.platform === 'other') d.platform = detectPlatform(d.text, [final])
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, queue.length) }, worker))
+}
+
 async function alertSubscriber(store: Store, push: PushSender, sub: Subscriber, recent: Deal[], now: number): Promise<number> {
   const hour = localHour(sub.tzOffset, now)
   const sent = await store.notifiedAmong(sub.id, recent.map((d) => d.id))
@@ -124,9 +148,17 @@ async function alertSubscriber(store: Store, push: PushSender, sub: Subscriber, 
       (b.d.percent ?? 0) - (a.d.percent ?? 0) ||
       Date.parse(b.d.postedAt) - Date.parse(a.d.postedAt))
 
+  // Many channels repost the same deal: alert once, and mark the copies as handled.
+  const sentKeys = new Set(recent.filter((d) => sent.has(d.id)).map(repostKey))
   let count = 0
   const extra: Deal[] = []
   for (const { d, m } of due) {
+    const key = repostKey(d)
+    if (sentKeys.has(key)) {
+      await store.claim(sub.id, d.id)
+      continue
+    }
+    sentKeys.add(key)
     if (!(await store.claim(sub.id, d.id))) continue
     if (count >= MAX_ALERTS) {
       extra.push(d)
