@@ -1,11 +1,12 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BookingCalendar } from "./components/BookingCalendar";
+import { LiveTrain } from "./components/LiveTrain";
 import { TripPlanner } from "./components/TripPlanner";
 import "./styles.css";
 
 function App() {
-  const [tab, setTab] = useState<"plan" | "calendar">("plan");
+  const [tab, setTab] = useState<"plan" | "calendar" | "live">("plan");
   const [build, setBuild] = useState<string | null>(null);
   useEffect(() => {
     fetch("/api/status")
@@ -32,9 +33,12 @@ function App() {
           <button role="tab" aria-selected={tab === "calendar"} className={tab === "calendar" ? "on" : ""} onClick={() => setTab("calendar")}>
             Booking calendar
           </button>
+          <button role="tab" aria-selected={tab === "live"} className={tab === "live" ? "on" : ""} onClick={() => setTab("live")}>
+            Live status
+          </button>
         </nav>
       </header>
-      <main>{tab === "plan" ? <TripPlanner /> : <BookingCalendar />}</main>
+      <main>{tab === "plan" ? <TripPlanner /> : tab === "calendar" ? <BookingCalendar /> : <LiveTrain />}</main>
       <footer>
         Always confirm times on IRCTC or RailOne before booking. Booking rules as of September 2026.
         {build && <span className="build"> · build {build}</span>}

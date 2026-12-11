@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import live as live_status
 from . import railradar
 from .railradar import LiveError, RailRadar, Usage
 from .seats import QUOTAS, safe_check
@@ -318,6 +319,44 @@ def seat_one(
 ) -> dict:
     """Single-leg seat check (GET), handy for checking one train from a browser or curl."""
     return seats(SeatRequest(cls=cls, quota=quota, fresh=fresh, legs=[SeatLeg(train=train, **{"from": from_code}, to=to, date=journey_date)]))
+
+
+@app.get("/api/live")
+def live_train(
+    train: str = Query(..., min_length=1, max_length=20),
+    journey_date: date | None = Query(None, alias="date", description="Day the train left its origin; omit for the current run"),
+    fresh: bool = False,
+) -> dict:
+    """Live running status for one train run: current position, delay, expected times, and schedule changes.
+
+    One RailRadar request per train per LIVE_TTL (2 min) at most; the stored timetable is used to place
+    stations on the map when RailRadar doesn't send coordinates, and to show what changed since it was built.
+    """
+    client = live()
+    if not client:
+        return {"source": None, "message": "Live train status needs RAILRADAR_API_KEY."}
+    number = train.strip().upper()
+    when = journey_date.isoformat() if journey_date else None
+    usage = Usage()
+    try:
+        body = client.live_status(number, when, usage, fresh)
+    except LiveError as e:
+        return {"source": "live", "error": str(e), "month_requests": client.month_requests()}
+    data = live_status.normalise(body, timetable())
+    if not data:
+        return {"source": "live", "error": f"RailRadar has no live data for train {number}"
+                + (f" on {when}." if when else " right now."), "month_requests": client.month_requests()}
+    params = {"includeCoordinates": "true", **({"date": when} if when else {})}
+    fetched = client.cached_at(f"/trains/{number}/live", params)
+    return {
+        "source": "live",
+        "live": live_status.public(data),
+        "timetable_changes": live_status.timetable_changes(data, timetable()),
+        "stored_as_of": timetable().meta.get("as_of"),
+        "fetched_at": datetime.fromtimestamp(fetched, IST).isoformat() if fetched else None,
+        "requests": usage.requests,
+        "month_requests": client.month_requests(),
+    }
 
 
 # Serve the built frontend when present (single-process deploy).

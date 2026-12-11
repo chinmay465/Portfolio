@@ -302,3 +302,20 @@ sup { font-size: 11px; color: var(--warn); margin-left: 2px; font-weight: 600; }
 .timing-set .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .timing-set input[type="time"], .timing-set input[type="date"] { width: auto; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .timing-set .hint { color: var(--muted); }
+
+/* Live running status */
+.leg-live { margin: 8px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.live { display: grid; gap: 8px; }
+.live p { margin: 0; }
+.live-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.live-stops { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: grid; gap: 4px; }
+.live-stops li { position: relative; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; padding: 0; background: none; border-radius: 0; }
+.live-stops li::before { content: ""; position: absolute; left: -20px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); }
+.live-stops li.passed { color: var(--muted); }
+.live-stops li.passed::before { background: var(--accent); border-color: var(--accent); }
+.live-stops li.current { font-weight: 600; color: var(--text); }
+.live-stops li.current::before { background: var(--warn); border-color: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+.live-stops .code { min-width: 3.5em; font-variant-numeric: tabular-nums; }
+.live-stops .sname { flex: 1; min-width: 8em; }
+.live-stops .late { color: var(--warn); }
+.live-stops .ok { color: var(--good); }
