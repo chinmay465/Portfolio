@@ -1,6 +1,7 @@
 import http from 'node:http'
 import type { IncomingHttpHeaders } from 'node:http'
 import tls from 'node:tls'
+import { Writable, pipeline } from 'node:stream'
 import zlib from 'node:zlib'
 import type { ProxyAddress } from './sources.ts'
 import { openTunnel } from './tunnel.ts'
@@ -60,38 +61,46 @@ export async function requestViaProxy(proxy: ProxyAddress, url: URL, opts: Tunne
       headers,
       createConnection: () => socket,
     })
-    const timer = setTimeout(() => req.destroy(new Error('request timeout')), Math.max(1, deadline - Date.now()))
-    req.once('error', (e) => {
+    let settled = false
+    const fail = (e: Error) => {
+      if (settled) return
+      settled = true
       clearTimeout(timer)
       socket.destroy()
+      req.destroy()
       reject(e)
-    })
+    }
+    const timer = setTimeout(() => fail(new Error('request timeout')), Math.max(1, deadline - Date.now()))
+    req.once('error', fail)
     req.once('response', (res) => {
       const enc = String(res.headers['content-encoding'] ?? '').toLowerCase()
-      let stream: NodeJS.ReadableStream = res
-      if (enc === 'gzip' || enc === 'x-gzip') stream = res.pipe(zlib.createGunzip())
-      else if (enc === 'deflate') stream = res.pipe(zlib.createInflate())
-      else if (enc === 'br') stream = res.pipe(zlib.createBrotliDecompress())
+      let decoder: zlib.Gunzip | zlib.Inflate | zlib.BrotliDecompress | null = null
+      if (enc === 'gzip' || enc === 'x-gzip') decoder = zlib.createGunzip()
+      else if (enc === 'deflate') decoder = zlib.createInflate()
+      else if (enc === 'br') decoder = zlib.createBrotliDecompress()
 
       const chunks: Buffer[] = []
       let size = 0
-      stream.on('data', (c: Buffer) => {
-        size += c.length
-        if (size > maxBytes) {
-          req.destroy(new Error(`response larger than ${maxBytes} bytes`))
-          return
-        }
-        chunks.push(c)
+      const sink = new Writable({
+        write(c: Buffer, _enc, cb) {
+          size += c.length
+          if (size > maxBytes) return cb(new Error(`response larger than ${maxBytes} bytes`))
+          chunks.push(c)
+          cb()
+        },
       })
-      stream.once('error', (e) => {
-        clearTimeout(timer)
-        reject(e)
-      })
-      stream.once('end', () => {
+      // pipeline destroys every stage and reports an error when the source
+      // closes early (connection dropped mid-body), which a bare pipe() misses.
+      const done = (err?: Error | null) => {
+        if (err) return fail(err)
+        if (settled) return
+        settled = true
         clearTimeout(timer)
         socket.destroy()
         resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) })
-      })
+      }
+      if (decoder) pipeline(res, decoder, sink, done)
+      else pipeline(res, sink, done)
     })
     req.end(opts.body)
   })

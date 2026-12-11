@@ -279,6 +279,33 @@ describe('HTTP API', () => {
     await new Promise((r) => s.once('listening', r))
     const r = await fetch(`http://127.0.0.1:${port(s)}/api/fetch?url=https://example.com`)
     expect(r.status).toBe(403)
+    expect((await fetch(`http://127.0.0.1:${port(s)}/health`)).status).toBe(200)
+    s.close()
+  })
+
+  it('/health reports pool size, healthy count and last refresh without a token', async () => {
+    const pool = makePool()
+    const s = createApp({ pool, guard: open, tunnel: null, token: 's3cret', locked: false }).listen(0, '127.0.0.1')
+    await new Promise((r) => s.once('listening', r))
+    const health = async () => {
+      const r = await fetch(`http://127.0.0.1:${port(s)}/health`)
+      expect(r.status).toBe(200)
+      expect(r.headers.get('cache-control')).toBe('no-store')
+      return (await r.json()) as { status: string; poolSize: number; healthy: number; lastRefreshAt: string | null }
+    }
+
+    // Cold start: empty pool, never refreshed, but the service is up.
+    expect(await health()).toMatchObject({ status: 'ok', poolSize: 0, healthy: 0, lastRefreshAt: null })
+
+    const before = Date.now()
+    await pool.refresh()
+    const after = await health()
+    expect(after).toMatchObject({ poolSize: 1, healthy: 1 })
+    expect(Date.parse(after.lastRefreshAt!)).toBeGreaterThanOrEqual(before)
+
+    // One network failure keeps the proxy in the pool but not in the healthy count.
+    pool.reportFailure(`127.0.0.1:${port(upstream)}`, true)
+    expect(await health()).toMatchObject({ poolSize: 1, healthy: 0 })
     s.close()
   })
 })

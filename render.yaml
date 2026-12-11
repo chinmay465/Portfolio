@@ -89,7 +89,8 @@ services:
     plan: free
     buildCommand: npm ci && npm run build
     startCommand: npm start
-    healthCheckPath: /
+    # Public, token-free JSON: pool size, healthy count, last refresh.
+    healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
         value: "22"

@@ -42,6 +42,59 @@ jobs:
             portfolio-home/test-results
           retention-days: 7
 
+  # axe against the built pages of each web app. Serious and critical violations fail
+  # the job; moderate and minor ones are listed in the log. See .github/a11y/axe-check.mjs.
+  a11y:
+    name: axe (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: portfolio-home
+            serve: npx vite preview --port 4300 --strictPort
+            paths: >-
+              / /about /experience /projects /contact
+              /projects/rail /projects/kavach /projects/swar /projects/ekatra
+              /projects/ank /projects/shodh /projects/setu /no-such-page
+          - app: ekatra-streaming-hub
+            serve: npx vite preview --port 4300 --strictPort
+            paths: /
+          - app: ank-marathi-epapers
+            serve: npx vite preview --port 4300 --strictPort
+            paths: /
+          - app: shodh-paste-monitor
+            serve: PORT=4300 npm start
+            paths: /
+          - app: setu-proxy-hub
+            serve: SETU_NO_REFRESH=1 PORT=4300 SETU_TUNNEL_PORT=4301 npm start
+            paths: /
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            ${{ matrix.app }}/package-lock.json
+            .github/a11y/package-lock.json
+      - name: Build
+        working-directory: ${{ matrix.app }}
+        run: |
+          npm ci
+          npm run build
+      - name: Install axe and Chromium
+        working-directory: .github/a11y
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Serve the build and run axe
+        run: |
+          (cd "${{ matrix.app }}" && ${{ matrix.serve }}) > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs localhost:4300/ > /dev/null && break; sleep 1; done
+          curl -fs localhost:4300/ > /dev/null || { cat /tmp/serve.log; exit 1; }
+          node .github/a11y/axe-check.mjs http://localhost:4300 ${{ matrix.paths }}
+
   ank:
     runs-on: ubuntu-latest
     defaults:
@@ -62,6 +115,7 @@ jobs:
           npx vite preview --port 4173 &
           for i in $(seq 1 20); do curl -fs localhost:4173/ > /dev/null && break; sleep 1; done
           curl -fs localhost:4173/ | grep -q '<div id="root">'
+          curl -fs localhost:4173/sw.js | grep -q '"./index.html"'
 
   ekatra:
     runs-on: ubuntu-latest
@@ -84,6 +138,19 @@ jobs:
           npx vite preview --port 4174 &
           for i in $(seq 1 20); do curl -fs localhost:4174/ > /dev/null && break; sleep 1; done
           curl -fs localhost:4174/ | grep -q '<div id="root">'
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests against vite preview
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ekatra-playwright-report
+          path: |
+            ekatra-streaming-hub/playwright-report
+            ekatra-streaming-hub/test-results
+          retention-days: 7
 
   shodh:
     runs-on: ubuntu-latest
@@ -137,6 +204,7 @@ jobs:
           curl -fs localhost:4176/ | grep -q '<div id="root">'
           curl -fs localhost:4176/api/config | grep -q '"tunnel":{"address"'
           curl -fs localhost:4176/api/pool | grep -q '"alive":0'
+          curl -fs localhost:4176/health | grep -q '"poolSize":0,"healthy":0'
           curl -s localhost:4176/api/fetch?url=http://example.com | grep -q 'Plain http'
 
   darshak:

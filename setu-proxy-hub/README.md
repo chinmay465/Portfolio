@@ -105,6 +105,13 @@ through the local tunnel (VPN-like mode).
 
 **Pool**: `GET /api/pool`, `POST /api/pool/refresh`, `GET /api/tunnel`.
 
+**Health**: `GET /health` needs no token and returns
+`{ status: "ok", poolSize, healthy, refreshing, lastRefreshAt, uptimeSec }`.
+`healthy` counts proxies with no network failure since their last success, and
+`lastRefreshAt` is an ISO time (`null` before the first refresh). It answers 200
+whenever the server is up, even with an empty pool, so a cold start doesn't fail
+the deploy. Render uses it as the service's health check.
+
 ## Configuration
 
 | Env | Default | What it does |
@@ -134,7 +141,10 @@ React 19 + TypeScript + Vite on the front end. The backend is Express, run with 
 with no proxy libraries: CONNECT tunnelling, TLS, decompression and the forward proxy
 are written on `node:net`, `node:tls` and `node:http`. Tests (Vitest) run real
 sockets: a local CONNECT proxy stands in for a free proxy, and they cover validation,
-rotation and eviction, redirects, the tunnel, auth and the guard.
+rotation and eviction, redirects, the tunnel, auth and the guard. `server/eviction.test.ts`
+switches one proxy to drop every connection and checks that it leaves the pool after
+three failures in a row (a success in between resets the count), while requests keep
+rotating over the proxies that are left.
 
 ```
 server/

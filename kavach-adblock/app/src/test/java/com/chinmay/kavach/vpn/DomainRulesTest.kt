@@ -24,6 +24,51 @@ class DomainRulesTest {
     }
 
     @Test
+    fun allowOverridesListDomainsAndPatterns() {
+        val list = ds("doubleclick.net", "*.example.com", "googlevideo.com")
+
+        // An allow on the parent lifts the list entry for every subdomain.
+        assertFalse(DomainRules.isBlocked("ad.g.doubleclick.net", list, ds(), ds("doubleclick.net")))
+
+        // An exact allow lifts a list pattern for that host only.
+        val allowCdn = ds("cdn.example.com")
+        assertFalse(DomainRules.isBlocked("cdn.example.com", list, ds(), allowCdn))
+        assertTrue(DomainRules.isBlocked("ads.example.com", list, ds(), allowCdn))
+
+        // An allowed pattern lifts a list domain only for the hosts it matches.
+        val allowGroup = ds("rr*---sn-ccoa-*.googlevideo.com")
+        assertFalse(DomainRules.isBlocked("rr2---sn-ccoa-cagz.googlevideo.com", list, ds(), allowGroup))
+        assertTrue(DomainRules.isBlocked("rr2---sn-2ocvhc-50.googlevideo.com", list, ds(), allowGroup))
+    }
+
+    @Test
+    fun ownPatternBlockBeatsAllow() {
+        val custom = ds("rr*---sn-ccoa-*.googlevideo.com")
+        val allowed = ds("googlevideo.com")
+        assertTrue(DomainRules.isBlocked("rr2---sn-ccoa-cagz.googlevideo.com", ds(), custom, allowed))
+        assertFalse(DomainRules.isBlocked("rr2---sn-2ocvhc-50.googlevideo.com", ds("googlevideo.com"), custom, allowed))
+    }
+
+    @Test
+    fun blockAndAllowIgnoreCaseAndTrailingDot() {
+        val list = ds("ads.example.com")
+        assertTrue(DomainRules.isBlocked("X.Ads.Example.COM.", list, ds(), ds()))
+        assertFalse(DomainRules.isBlocked("X.Ads.Example.COM.", list, ds(), ds("ads.example.com")))
+        assertTrue(DomainRules.isBlocked("Tracker.NET.", ds(), ds("tracker.net"), ds("tracker.net")))
+    }
+
+    @Test
+    fun ownStarDotRuleCoversTheDomainAndAllItsSubdomains() {
+        // Typed by the user, "*.example.com" means the whole domain, unlike in a list.
+        val rule = DomainRules.normalize("*.Example.COM.")
+        assertEquals("example.com", rule)
+        val custom = ds(rule!!)
+        assertTrue(DomainRules.isBlocked("example.com", ds(), custom, ds()))
+        assertTrue(DomainRules.isBlocked("a.b.example.com", ds(), custom, ds()))
+        assertFalse(DomainRules.isBlocked("badexample.com", ds(), custom, ds()))
+    }
+
+    @Test
     fun blockAndAllowUpdateEachOther() {
         val (c1, a1) = DomainRules.block("ads.x.com", emptySet(), setOf("ads.x.com", "y.com"))
         assertEquals(setOf("ads.x.com"), c1)

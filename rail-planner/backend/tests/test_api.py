@@ -169,6 +169,33 @@ def test_snapshot_running_days():
     assert "17020" not in direct_trains("2026-10-20")  # Tuesday
 
 
+def test_direct_train_reaches_exact_destination_past_nearby_halt():
+    """12138 Punjab Mail calls at Dadar (within the default nearby_km of CSMT) before CSMT.
+
+    Uses the bundled snapshot timetable (backend/data/timetable.json.gz), not live data.
+    """
+    body = client.get("/api/routes", params={"from": "NDLS", "to": "CSMT", "date": DATE, "kind": "direct"}).json()
+    assert body["params"]["nearby_km"] > 0  # the default, which includes Dadar
+    direct = {j["legs"][0]["train"]["number"]: j for j in _direct(body)}
+    assert "12138" in direct
+    assert direct["12138"]["legs"][-1]["to"]["code"] == "CSMT"
+    assert body["baseline"]["source"] == "direct"
+
+
+def test_nearby_stations_do_not_hide_direct_trains():
+    """MAS -> SBC trains pass stations near SBC first; widening nearby_km must not drop any direct train."""
+    def direct_trains(nearby_km=None):
+        params = {"from": "MAS", "to": "SBC", "date": DATE, "max_changes": 0, "limit": 0}
+        if nearby_km is not None:
+            params["nearby_km"] = nearby_km
+        body = client.get("/api/routes", params=params).json()
+        return sorted(j["legs"][0]["train"]["number"] for j in _direct(body)), body["counts"]["direct"]
+
+    exact, exact_count = direct_trains(0)
+    assert exact_count > 0
+    assert direct_trains() == (exact, exact_count)
+
+
 def test_planned_stay_at_via_station():
     params = {"from": "SBC", "to": "PUNE", "date": DATE, "via": "UD", "via_stay": "7", "max_changes": 2,
               "no_time_limit": True, "no_km_limit": True}

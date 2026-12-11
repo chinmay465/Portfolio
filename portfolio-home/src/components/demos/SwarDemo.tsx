@@ -503,13 +503,16 @@ export default function SwarDemo({ reduced }: { reduced: boolean }) {
 
   const songRow = (song: DemoSong, opts: { list?: string[]; i?: number; numbered?: boolean; from?: string } = {}) => {
     const { list, i, numbered, from } = opts
+    const sub = numbered ? time(song.secs) : `${song.artist} • ${song.album}`
+    // The label reads the row as shown, so every visible word is in it (WCAG 2.5.3).
+    const label = numbered ? `Play track ${(i ?? 0) + 1}, ${song.title}, ${sub}` : `Play ${song.title}, ${sub}`
     return (
     <div key={`${song.id}-${i ?? ''}`} className={`sd-row${isCurrent(song.id) ? ' on' : ''}`}>
       <button
         type="button"
         className="sd-row-main"
         onClick={() => (list ? playList(list, i ?? 0) : playRadio(song.id))}
-        aria-label={`Play ${song.title} by ${song.artist}`}
+        aria-label={label}
       >
         {numbered ? (
           <span className="sd-num">{isCurrent(song.id) ? <Bars playing={playing} /> : (i ?? 0) + 1}</span>
@@ -517,14 +520,14 @@ export default function SwarDemo({ reduced }: { reduced: boolean }) {
           <Art hue={song.hue}>{isCurrent(song.id) && <Bars playing={playing} />}</Art>
         )}
         <span className="sd-row-text">
-          <span className="sd-row-title">{song.title}</span>
+          <span className="sd-row-title">{song.title}</span>{' '}
           <span className="sd-row-sub">
             {isDownloaded(song.id) && (
               <span className="sd-tick" title="Downloaded">
                 <Icon name="done" size={12} />
               </span>
             )}
-            {numbered ? time(song.secs) : `${song.artist} • ${song.album}`}
+            {sub}
           </span>
         </span>
       </button>

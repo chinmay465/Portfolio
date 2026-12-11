@@ -1,0 +1,140 @@
+# Dependabot checks each app's dependencies once a week.
+# One entry per app folder: npm for the web apps, Gradle for the Android app.
+# Minor and patch bumps are grouped into one PR per app; majors get their own PR.
+version: 2
+updates:
+  # Home
+  - package-ecosystem: npm
+    directory: "/portfolio-home"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "Home"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Rail Planner front end
+  - package-ecosystem: npm
+    directory: "/rail-planner/frontend"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "Rail Planner"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Ekatra
+  - package-ecosystem: npm
+    directory: "/ekatra-streaming-hub"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "Ekatra"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Ank
+  - package-ecosystem: npm
+    directory: "/ank-marathi-epapers"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "Ank"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Shodh
+  - package-ecosystem: npm
+    directory: "/shodh-paste-monitor"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "Shodh"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Setu
+  - package-ecosystem: npm
+    directory: "/setu-proxy-hub"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "Setu"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Darshak
+  - package-ecosystem: npm
+    directory: "/darshak-visitor-counter"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "Darshak"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Kavach (Android)
+  - package-ecosystem: gradle
+    directory: "/kavach-adblock"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "Kavach"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
