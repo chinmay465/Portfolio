@@ -1,4 +1,4 @@
-import type { ListQuery, RouteResponse, SeatsResponse, StationHit, Tolerance, TrainRef, ViaStop, WindowsResponse } from "./types";
+import type { ListQuery, LiveResponse, RouteResponse, SeatsResponse, StationHit, Tolerance, TrainRef, ViaStop, WindowsResponse } from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE ?? "";
 
@@ -68,6 +68,7 @@ export const api = {
       signal,
     );
   },
+  live: (train: string, date?: string, fresh = false) => get<LiveResponse>("/api/live", { train, date, fresh: fresh || undefined }),
   windows: (date: string, train?: string, board?: string) =>
     get<WindowsResponse>("/api/booking-windows", { date, train, board }),
 };
