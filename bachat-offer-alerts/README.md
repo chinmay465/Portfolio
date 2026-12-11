@@ -23,6 +23,10 @@ It comes in two forms that share one engine:
 
 At most five alerts go out per check; anything more becomes one "N more offers match" alert. A deal never alerts twice, and the same deal reposted by several channels (same store, discount, price and title) alerts once and shows once in the offer list, as its earliest post. Posts with no discount or price are never merged.
 
+Alerts and the offer list open the store's own page. Short and affiliate links (bitli.in, fkrt.cc, grbn.in, amzn.to and the others listed under `shorteners` in `shared/data/platforms.json`) are followed to the page they land on when a deal is first seen, a few seconds per hop and only to public addresses, and that page also tells Bachat the store when the post didn't name one. The Telegram post is only used when a post has no link at all.
+
+The **Under ₹50** tab lists every deal priced below ₹50, plus ₹1 and free deals, whatever the discount. It's a list only; alert rules are unchanged.
+
 ## How the discount is worked out
 
 `shared/discount.ts` (and its Kotlin port, `android/app/src/main/java/com/chinmay/bachat/core/Discount.kt`) reads, in order of trust:

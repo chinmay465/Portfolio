@@ -73,6 +73,30 @@ export function dedupeDeals<T extends Pick<Deal, 'id' | 'platform' | 'percent' |
   return deals.filter((d) => keep.has(d))
 }
 
+/** The "Under ₹50" list: deals at or below this price, plus ₹1 and free deals. */
+export const CHEAP_UNDER = 50
+
+/** A rupee amount in a title ("@ ₹29", "Rs. 49", "₹1,099"), but not an amount off ("₹20 off"). */
+const STATED_PRICE = /(?:₹|\brs\.?|\binr\b|@)\s*(\d[\d,]*(?:\.\d+)?)(?!\d)(?!,\d)(?!\.\d)(?!\s*(?:\/-\s*)?(?:off|cashback|cash back|discount|instant|back)\b)/gi
+
+/** What the deal costs: the price read with the discount, else the lowest amount in the title. */
+export function shownPrice(deal: Pick<Deal, 'price' | 'title'>): number | null {
+  if (deal.price != null) return deal.price
+  let best: number | null = null
+  for (const m of deal.title.matchAll(STATED_PRICE)) {
+    const v = Number(m[1].replace(/,/g, ''))
+    if (Number.isFinite(v) && (best === null || v < best)) best = v
+  }
+  return best
+}
+
+/** For the "Under ₹50" list: ₹1 and free deals, and anything priced below ₹50. */
+export function isUnderPrice(deal: Pick<Deal, 'price' | 'title' | 'kind'>, limit = CHEAP_UNDER): boolean {
+  if (deal.kind === 'free') return true
+  const p = shownPrice(deal)
+  return p !== null && p < limit
+}
+
 export type Tier = 'extraordinary' | 'normal'
 
 export interface MatchResult {

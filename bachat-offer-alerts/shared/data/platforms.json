@@ -1,5 +1,6 @@
 {
   "comment": "Shared by the web app and the Android app. Order matters: earlier entries win ties, and a platform listed in 'beats' takes the deal when both are mentioned (Instamart over Swiggy).",
+  "shorteners": ["bitli.in", "grbn.in", "ddime.in", "fkrt.cc", "fkrt.it", "fkrt.co", "fktr.in", "amzn.to", "amzn.in", "myntr.it", "ajiio.in", "ekaro.in", "bit.ly", "tinyurl.com", "cutt.ly", "clnk.in", "linkredirect.in"],
   "platforms": [
     { "id": "zomato", "name": "Zomato", "group": "food", "color": "#e23744", "names": ["zomato"], "domains": ["zomato.com", "zoma.to"] },
     { "id": "swiggy", "name": "Swiggy", "group": "food", "color": "#fc8019", "names": ["swiggy"], "domains": ["swiggy.com", "swig.gy"] },

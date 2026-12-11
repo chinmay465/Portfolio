@@ -81,6 +81,26 @@ object Deals {
         return deals.filter { it.id in keep }
     }
 
+    /** The "Under ₹50" list: deals at or below this price, plus ₹1 and free deals. */
+    const val CHEAP_UNDER = 50
+
+    /** A rupee amount in a title ("@ ₹29", "Rs. 49", "₹1,099"), but not an amount off ("₹20 off"). */
+    private val STATED_PRICE = Regex(
+        """(?:₹|\brs\.?|\binr\b|@)\s*(\d[\d,]*(?:\.\d+)?)(?!\d)(?!,\d)(?!\.\d)(?!\s*(?:/-\s*)?(?:off|cashback|cash back|discount|instant|back)\b)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** What the deal costs: the price read with the discount, else the lowest amount in the title. */
+    fun shownPrice(deal: Deal): Double? =
+        deal.d.price ?: STATED_PRICE.findAll(deal.title).mapNotNull { it.groupValues[1].replace(",", "").toDoubleOrNull() }.minOrNull()
+
+    /** For the "Under ₹50" list: ₹1 and free deals, and anything priced below ₹50. */
+    fun isUnderPrice(deal: Deal, limit: Int = CHEAP_UNDER): Boolean {
+        if (deal.d.kind == Kind.FREE) return true
+        val p = shownPrice(deal) ?: return false
+        return p < limit
+    }
+
     fun isNow(deal: Deal, nowHours: Int, now: Long) = now - deal.postedAt <= nowHours * 3_600_000L
 
     private fun quietNow(q: Quiet, hour: Int): Boolean {

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { isNow, matchDeal } from '../shared/deal.ts'
+import { CHEAP_UNDER, isNow, isUnderPrice, matchDeal } from '../shared/deal.ts'
 import { isExtraordinary } from '../shared/discount.ts'
 import { PLATFORMS } from '../shared/types.ts'
 import type { PlatformId, Settings } from '../shared/types.ts'
@@ -9,17 +9,17 @@ import DealCard from './DealCard.tsx'
 const MINS = [0, 40, 60, 80, 90]
 
 export default function FeedView({ deals, settings, now, loading }: { deals: FeedDeal[]; settings: Settings; now: number; loading: boolean }) {
-  const [age, setAge] = useState<'now' | 'earlier'>('now')
+  const [age, setAge] = useState<'now' | 'earlier' | 'cheap'>('now')
   const [onlyMatches, setOnlyMatches] = useState(false)
   const [min, setMin] = useState(0)
   const [store, setStore] = useState<PlatformId | null>(null)
   const hour = new Date(now).getHours()
 
   const rows = useMemo(
-    () => deals.map((d) => ({ d, m: matchDeal(d, settings, now, hour), fresh: isNow(d, settings.nowHours, now) })),
+    () => deals.map((d) => ({ d, m: matchDeal(d, settings, now, hour), fresh: isNow(d, settings.nowHours, now), cheap: isUnderPrice(d) })),
     [deals, settings, now, hour],
   )
-  const inAge = rows.filter((r) => (age === 'now' ? r.fresh : !r.fresh))
+  const inAge = rows.filter((r) => (age === 'cheap' ? r.cheap : age === 'now' ? r.fresh : !r.fresh))
   const counts = new Map<PlatformId, number>()
   for (const r of inAge) counts.set(r.d.platform, (counts.get(r.d.platform) ?? 0) + 1)
   const shown = inAge
@@ -29,6 +29,7 @@ export default function FeedView({ deals, settings, now, loading }: { deals: Fee
     .sort((a, b) => Number(isExtraordinary(b.d, settings.extraordinary.threshold)) - Number(isExtraordinary(a.d, settings.extraordinary.threshold)) || Date.parse(b.d.postedAt) - Date.parse(a.d.postedAt))
   const wowNow = rows.filter((r) => r.fresh && isExtraordinary(r.d, settings.extraordinary.threshold)).length
   const nowCount = rows.filter((r) => r.fresh).length
+  const cheapCount = rows.filter((r) => r.cheap).length
 
   return (
     <section aria-label="Offers">
@@ -46,6 +47,9 @@ export default function FeedView({ deals, settings, now, loading }: { deals: Fee
         </button>
         <button aria-pressed={age === 'earlier'} onClick={() => setAge('earlier')}>
           Earlier<em>{rows.length - nowCount}</em>
+        </button>
+        <button aria-pressed={age === 'cheap'} onClick={() => setAge('cheap')}>
+          Under ₹{CHEAP_UNDER}<em>{cheapCount}</em>
         </button>
       </div>
       <div className="filters">
@@ -89,7 +93,7 @@ export default function FeedView({ deals, settings, now, loading }: { deals: Fee
         </ul>
       ) : (
         <div className="empty">
-          <strong>{loading ? 'Checking the deal channels…' : age === 'now' ? `Nothing in the last ${settings.nowHours} h` : 'No earlier offers'}</strong>
+          <strong>{loading ? 'Checking the deal channels…' : age === 'cheap' ? `Nothing under ₹${CHEAP_UNDER} right now` : age === 'now' ? `Nothing in the last ${settings.nowHours} h` : 'No earlier offers'}</strong>
           {loading ? 'This takes a few seconds.' : inAge.length ? 'Loosen the filters above to see more.' : 'Tap Check now, or look at Earlier.'}
         </div>
       )}
