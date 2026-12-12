@@ -338,7 +338,8 @@ export class ProxyPool extends EventEmitter {
     return this.banned.has(id)
   }
 
-  private maybeRefill(): void {
+  /** Start a refresh in the background when the pool is low and nothing is refreshing it already. */
+  maybeRefill(): void {
     if (!this.refreshing && this.entries.size < this.opts.minAlive && this.opts.sources.length) void this.refresh()
   }
 

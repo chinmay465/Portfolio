@@ -46,7 +46,8 @@ Free proxies are run by strangers. Setu is built around that:
   responses carry `Content-Security-Policy: sandbox`.
 - **No relaying into private networks.** Targets that name localhost, `.local`/`.internal`-style or
   single-label hosts, or a loopback, private, link-local, carrier-grade NAT or other reserved IP
-  (IPv4 or IPv6, in any spelling such as `2130706433`) are refused before any proxy is contacted,
+  (IPv4 or IPv6, in any spelling such as `2130706433`, `::127.0.0.1` or the 6to4/Teredo/NAT64
+  forms of a private IPv4) are refused before any proxy is contacted,
   on every redirect hop too. Names are resolved by the upstream proxy, never by Setu itself.
 - **Tunnel is loopback-only.** It binds `127.0.0.1` and only allows ports 443/8443 (80 with `SETU_ALLOW_HTTP`).
 - **Public deploys are locked by default.** On Render, `/api/fetch` and `/api/search`

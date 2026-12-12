@@ -159,7 +159,10 @@ export function createApp(deps: AppDeps): express.Express {
    * json   → { meta, body } as text.
    */
   relay.all('/fetch', async (req: Request, res: Response) => {
-    if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).set('Allow', 'GET, POST').json({ error: 'Use GET or POST.' })
+    // HEAD runs as GET (Express leaves the body out), as it always has.
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'POST') {
+      return res.status(405).set('Allow', 'GET, HEAD, POST').json({ error: 'Use GET or POST.' })
+    }
     const src = ((req.method === 'POST' ? req.body : req.query) ?? {}) as Record<string, unknown>
     const url = typeof src.url === 'string' ? src.url.trim() : ''
     const format = String(src.format ?? 'json')
@@ -208,6 +211,8 @@ export function createApp(deps: AppDeps): express.Express {
     if (!q) return res.status(400).json({ error: 'q is required' })
     const engine = ENGINES.includes(req.query.engine as Engine) ? (req.query.engine as Engine) : undefined
     if (!pool.size) {
+      // pick() would have started a refill; this early answer must too.
+      pool.maybeRefill()
       return res.status(503).json({ error: pool.refreshing ? 'Proxy pool is still warming up — try again in a few seconds.' : 'No working proxies in the pool. Refresh it.', tried: [] })
     }
     try {

@@ -19,7 +19,9 @@ const BLOCKED_NAMES = /(^|\.)(localhost|local|internal|intranet|lan|home\.arpa)$
 
 // Loopback, private networks, link-local (cloud metadata), carrier-grade NAT,
 // multicast, reserved and documentation ranges. BlockList also matches
-// IPv4-mapped IPv6 (::ffff:10.0.0.1) against the IPv4 rules.
+// IPv4-mapped IPv6 (::ffff:10.0.0.1) against the IPv4 rules. IPv6 ranges that
+// embed or relay to an IPv4 address are blocked whole: IPv4-compatible
+// (::a.b.c.d), 6to4 (2002::/16), Teredo (2001::/32) and both NAT64 prefixes.
 const PRIVATE = new net.BlockList()
 for (const [prefix, bits] of [
   ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
@@ -29,7 +31,8 @@ for (const [prefix, bits] of [
   PRIVATE.addSubnet(prefix, bits, 'ipv4')
 }
 for (const [prefix, bits] of [
-  ['::', 127], ['64:ff9b::', 96], ['100::', 64], ['2001:db8::', 32], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8],
+  ['::', 127], ['::', 96], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['100::', 64], ['2001::', 32], ['2001:db8::', 32],
+  ['2002::', 16], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8],
 ] as const) {
   PRIVATE.addSubnet(prefix, bits, 'ipv6')
 }

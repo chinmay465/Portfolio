@@ -216,7 +216,7 @@ describe('proxy chain', () => {
         req.end()
       })
     const before = connects
-    for (const t of ['2130706433:443', '0x7f.1:443', 'localhost.:443', '[::ffff:127.0.0.1]:443', '169.254.169.254:443', 'intranet-box:443']) {
+    for (const t of ['2130706433:443', '0x7f.1:443', 'localhost.:443', '[::ffff:127.0.0.1]:443', '169.254.169.254:443', 'intranet-box:443', '[::127.0.0.1]:443', '[2002:7f00:1::]:443']) {
       expect(await connect(t), t).toBe(403)
     }
     expect(connects).toBe(before)
@@ -361,6 +361,36 @@ describe('HTTP API', () => {
     expect(r.status).toBe(503)
     expect(((await r.json()) as { error: string }).error).toMatch(/No working proxies/)
     s.close()
+  })
+
+  it('search with an empty pool starts a refill before answering 503', async () => {
+    let loads = 0
+    const pool = new ProxyPool({
+      sources: [{ name: 'test', url: 'https://unused.test' }],
+      judgeUrl: `http://127.0.0.1:${port(judge)}/`,
+      directIp: null,
+      refreshMs: 0,
+      minAlive: 1,
+      loadList: async () => {
+        loads++
+        return []
+      },
+    })
+    const s = createApp({ pool, guard: open, tunnel: null, token: null, locked: false }).listen(0, '127.0.0.1')
+    await new Promise((r) => s.once('listening', r))
+    const r = await fetch(`http://127.0.0.1:${port(s)}/api/search?q=hello`)
+    expect(r.status).toBe(503)
+    expect(((await r.json()) as { error: string }).error).toMatch(/warming up/)
+    expect(loads).toBe(1)
+    s.close()
+  })
+
+  it('answers HEAD on /fetch like GET, without a body', async () => {
+    const url = encodeURIComponent(`http://127.0.0.1:${port(target)}/page`)
+    const r = await fetch(`${base}/api/fetch?format=raw&url=${url}`, { method: 'HEAD', headers: { Authorization: 'Bearer s3cret' } })
+    expect(r.status).toBe(200)
+    expect(r.headers.get('x-setu-proxy')).toBe(`127.0.0.1:${port(upstream)}`)
+    expect(await r.text()).toBe('')
   })
 
   it('locked public deploy refuses to relay', async () => {

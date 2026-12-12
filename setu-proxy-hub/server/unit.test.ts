@@ -66,6 +66,12 @@ describe('checkTarget', () => {
     'https://169.254.169.254/latest/meta-data',
     'https://100.64.0.1/',
     'https://intranet-box/',
+    'https://[::127.0.0.1]/',
+    'https://[::a9fe:a9fe]/',
+    'https://[2002:7f00:1::]/',
+    'https://[2002:a9fe:a9fe::]/',
+    'https://[2001:0:4136:e378::1]/',
+    'https://[64:ff9b:1::a00:1]/',
   ])('blocks %s', (u) => {
     expect(() => checkTarget(u, strict)).toThrow(GuardError)
   })
