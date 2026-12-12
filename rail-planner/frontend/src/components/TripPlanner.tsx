@@ -62,7 +62,7 @@ export function TripPlanner() {
   const [pageSize, setPageSize] = useState(savedPageSize);
   const [page, setPage] = useState(0);
   const ctrl = useRef<AbortController | null>(null);
-  const { seats, check, usage } = useSeats();
+  const { seats, check, usage, clearError: clearSeatError } = useSeats();
 
   const run = async (
     opts: {
@@ -97,6 +97,7 @@ export function TripPlanner() {
     ctrl.current = c;
     setLoading(true);
     setError(null);
+    clearSeatError();
     try {
       const res = await api.routes(f.code, t.code, date, tl, v, tr, q, size, pg * size, c.signal);
       setData(res);
@@ -290,7 +291,7 @@ export function TripPlanner() {
       <SlowNote busy={loading} />
       {error && <p className="error" role="alert">{error}</p>}
       <p className="sr-only" role="status">
-        {loading ? "Searching…" : data ? `${data.total} route${data.total === 1 ? "" : "s"} found` : ""}
+        {loading ? "Searching…" : error ? "" : data ? `${data.total} route${data.total === 1 ? "" : "s"} found` : ""}
       </p>
 
       {data && (
@@ -443,13 +444,15 @@ export function TripPlanner() {
 
           {data.baseline && data.results.length === 0 && !data.params.depart_after && !data.params.arrive_by && data.hidden_by_limits === 0 && data.hidden_by_sleep === 0 && (
             <p className="hidden-note">
-              {counts && counts.all > 0 ? (
+              {counts && counts.all > 0 && filter !== "all" ? (
                 <>
                   No routes in this tab.{" "}
                   <button type="button" className="link" disabled={!!draft} onClick={() => setQuery({ kind: "all" })}>
                     Show all {counts.all}
                   </button>
                 </>
+              ) : counts && counts.all > 0 ? (
+                <>No routes on this page.</>
               ) : (
                 <>
                   No routes fit your filters

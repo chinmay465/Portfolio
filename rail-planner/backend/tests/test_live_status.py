@@ -134,7 +134,8 @@ def test_railradar_error_is_shown(tmp_path, monkeypatch):
 def test_live_needs_key(monkeypatch):
     monkeypatch.setattr(main, "live", lambda: None)
     r = TestClient(main.app).get("/api/live", params={"train": NUMBER}).json()
-    assert r["source"] is None and "RAILRADAR_API_KEY" in r["message"]
+    assert r["source"] is None and "isn't set up" in r["message"]
+    assert "RAILRADAR_API_KEY" not in r["message"]
 
 
 def test_normalise_tolerates_iso_times_and_missing_fields():

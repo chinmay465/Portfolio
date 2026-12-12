@@ -292,7 +292,7 @@ def seats(req: SeatRequest) -> dict:
     """Seat availability per leg. One RailRadar request per uncached (train, segment, class, quota, date)."""
     client = live()
     if not client:
-        return {"source": None, "results": [], "message": "Seat availability isn't set up on this server (it needs a RailRadar API key, RAILRADAR_API_KEY)."}
+        return {"source": None, "results": [], "message": "Seat availability isn't set up on this server."}
     if req.quota not in QUOTAS:
         raise HTTPException(400, f"Unknown quota {req.quota}")
     usage = Usage()
@@ -334,7 +334,7 @@ def live_train(
     """
     client = live()
     if not client:
-        return {"source": None, "message": "Live train status isn't set up on this server (it needs a RailRadar API key, RAILRADAR_API_KEY)."}
+        return {"source": None, "message": "Live running status isn't set up on this server."}
     number = train.strip().upper()
     when = journey_date.isoformat() if journey_date else None
     usage = Usage()

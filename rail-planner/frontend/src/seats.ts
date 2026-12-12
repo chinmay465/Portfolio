@@ -118,5 +118,8 @@ export function useSeats() {
     }
   }, []);
 
-  return { seats, check, usage };
+  // A new route search starts clean: drop the last failed seat request's message, keep the month count.
+  const clearError = useCallback(() => setUsage((u) => (u?.error ? { month: u.month } : u)), []);
+
+  return { seats, check, usage, clearError };
 }
