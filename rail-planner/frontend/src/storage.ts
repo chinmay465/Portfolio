@@ -14,23 +14,40 @@ type Saved = {
   classMode: "best" | "cheapest";
 };
 
+const isTrip = (t: unknown): t is SavedTrip => {
+  const x = t as SavedTrip | null;
+  const station = (s: unknown) => typeof (s as StationHit)?.code === "string" && typeof (s as StationHit)?.name === "string";
+  return !!x && typeof x === "object" && station(x.from) && station(x.to) && typeof x.date === "string";
+};
+
+/** Saved values over the defaults, keeping only known keys whose type matches (stored data may be old or hand-edited). */
+function merge<T extends object>(defaults: T, saved: unknown): T {
+  const out = { ...defaults };
+  if (saved && typeof saved === "object")
+    for (const k of Object.keys(defaults) as (keyof T)[]) {
+      const v = (saved as T)[k];
+      if (typeof v === typeof defaults[k]) out[k] = v;
+    }
+  return out;
+}
+
 function read(): Saved {
   try {
     let raw = localStorage.getItem(KEY);
     if (!raw) {
       const old = OLD_KEYS.map((k) => localStorage.getItem(k)).find(Boolean);
       if (old) {
-        const parsed = JSON.parse(old) as Partial<Saved>;
-        raw = JSON.stringify({ last: parsed.last, recent: parsed.recent ?? [] });
+        const parsed = (JSON.parse(old) ?? {}) as Partial<Saved>;
+        raw = JSON.stringify({ last: parsed.last, recent: parsed.recent });
       }
     }
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<Saved>;
+      const parsed = (JSON.parse(raw) ?? {}) as Partial<Saved>;
       return {
-        recent: parsed.recent ?? [],
-        last: parsed.last,
-        tolerance: { ...DEFAULT_TOLERANCE, ...parsed.tolerance },
-        seats: { ...DEFAULT_SEATS, ...parsed.seats },
+        recent: Array.isArray(parsed.recent) ? parsed.recent.filter(isTrip) : [],
+        last: isTrip(parsed.last) ? parsed.last : undefined,
+        tolerance: merge(DEFAULT_TOLERANCE, parsed.tolerance),
+        seats: merge(DEFAULT_SEATS, parsed.seats),
         classMode: parsed.classMode === "best" ? "best" : "cheapest",
       };
     }

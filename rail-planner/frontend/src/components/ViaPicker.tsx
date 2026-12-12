@@ -7,16 +7,12 @@ type Props = { via: ViaStop[]; onChange: (v: ViaStop[]) => void };
 
 /** Ordered list of stations the route must pass through (changing trains there or riding through). */
 export function ViaPicker({ via, onChange }: Props) {
-  const [adding, setAdding] = useState<StationHit | null>(null);
   const [key, setKey] = useState(0); // remount the input to clear it after each pick
 
   const add = (s: StationHit | null) => {
-    setAdding(s);
-    if (s && !via.some((v) => v.code === s.code)) {
-      onChange([...via, { ...s, stay_h: 0 }]);
-      setAdding(null);
-      setKey((k) => k + 1);
-    }
+    if (!s) return;
+    if (!via.some((v) => v.code === s.code)) onChange([...via, { ...s, stay_h: 0 }]);
+    setKey((k) => k + 1); // clear the box after every pick, including one already in the list
   };
   const move = (i: number, d: number) => {
     const next = [...via];
@@ -27,7 +23,7 @@ export function ViaPicker({ via, onChange }: Props) {
   return (
     <div className="via">
       <div className="via-row">
-        <StationInput key={key} label="Via stations (optional, in order)" value={adding} onChange={add} placeholder="Add a station to pass through" />
+        <StationInput key={key} label="Via stations (optional, in order)" value={null} onChange={add} placeholder="Add a station to pass through" />
       </div>
       {via.length > 0 && (
         <ol className="via-list">

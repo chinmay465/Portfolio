@@ -48,8 +48,10 @@ export function TrainPicker({ trains, onChange }: Props) {
           placeholder="Train number or name, e.g. 17307 or Basava"
           autoComplete="off"
           role="combobox"
+          aria-autocomplete="list"
           aria-expanded={hits.length > 0}
           aria-controls="train-pick-list"
+          aria-activedescendant={hits.length > 0 ? `train-pick-${active}` : undefined}
           onChange={(e) => setText(e.target.value)}
           onBlur={() => setTimeout(() => setHits([]), 120)}
           onKeyDown={(e) => {
@@ -67,10 +69,11 @@ export function TrainPicker({ trains, onChange }: Props) {
           }}
         />
         {hits.length > 0 && (
-          <ul className="suggest" id="train-pick-list" role="listbox">
+          <ul className="suggest" id="train-pick-list" role="listbox" aria-label="Train suggestions">
             {hits.map((t, i) => (
               <li
                 key={t.number}
+                id={`train-pick-${i}`}
                 role="option"
                 aria-selected={i === active}
                 className={i === active ? "active" : ""}

@@ -26,7 +26,7 @@ function App() {
             <p>Booking windows and alternate routes for Indian Railways</p>
           </div>
         </div>
-        <nav className="nav" role="tablist">
+        <nav className="nav" role="tablist" aria-label="Sections">
           <button role="tab" aria-selected={tab === "plan"} className={tab === "plan" ? "on" : ""} onClick={() => setTab("plan")}>
             Plan a trip
           </button>

@@ -63,7 +63,8 @@ export function isBookable(s: SeatResult, racOk: boolean): boolean {
 
 export function useSeats() {
   const [seats, setSeats] = useState<Record<string, SeatState>>({});
-  const [usage, setUsage] = useState<{ month?: number; message?: string } | null>(null);
+  // month: RailRadar requests used this month; error: why the last seat request failed as a whole.
+  const [usage, setUsage] = useState<{ month?: number; error?: string } | null>(null);
   const inflight = useRef(new Set<string>());
   const known = useRef<Record<string, SeatState>>({});
   known.current = seats;
@@ -99,7 +100,7 @@ export function useSeats() {
     try {
       const res = await api.seats(quota, legs, fresh);
       if (res.source === null) {
-        setUsage({ message: res.message });
+        setUsage({ error: res.message });
         clear();
         return;
       }
@@ -109,12 +110,16 @@ export function useSeats() {
         for (const r of res.results) next[seatKey(r.train, r.from, r.to, r.date, r.cls, r.quota)] = r;
         return next;
       });
-    } catch {
+    } catch (e) {
+      setUsage((u) => ({ ...u, error: (e as Error).message }));
       clear();
     } finally {
       send.forEach((p) => inflight.current.delete(p.key));
     }
   }, []);
 
-  return { seats, check, usage };
+  // A new route search starts clean: drop the last failed seat request's message, keep the month count.
+  const clearError = useCallback(() => setUsage((u) => (u?.error ? { month: u.month } : u)), []);
+
+  return { seats, check, usage, clearError };
 }

@@ -28,6 +28,13 @@ def test_station_search():
     assert r.json()[0]["code"] == "PUNE"
 
 
+@pytest.mark.parametrize("path", ["/api/stations", "/api/trains"])
+@pytest.mark.parametrize("limit", [0, -1, 26])
+def test_lookup_limit_is_bounded(path, limit):
+    # 0 or a negative limit used to return every match (thousands of rows) instead of a short list.
+    assert client.get(path, params={"q": "a", "limit": limit}).status_code == 422
+
+
 def test_defaults_are_2_changes_5h_100km():
     r = client.get("/api/routes", params={"from": "SBC", "to": "PUNE", "date": DATE})
     body = r.json()

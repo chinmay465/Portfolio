@@ -6,6 +6,7 @@ import { storage, type SavedTrip } from "../storage";
 import type { ClassChoice, ClassMode, KindFilter, Leg, ListQuery, RouteResponse, SeatPrefs, SortKey, SortOrder, StationHit, Tolerance, TrainRef, ViaStop } from "../types";
 import { FiltersPanel, filterSummary, type Draft } from "./FiltersPanel";
 import { JourneyCard } from "./JourneyCard";
+import { SlowNote } from "./SlowNote";
 import { SourceNote } from "./SourceNote";
 import { StationInput } from "./StationInput";
 
@@ -61,7 +62,7 @@ export function TripPlanner() {
   const [pageSize, setPageSize] = useState(savedPageSize);
   const [page, setPage] = useState(0);
   const ctrl = useRef<AbortController | null>(null);
-  const { seats, check, usage } = useSeats();
+  const { seats, check, usage, clearError: clearSeatError } = useSeats();
 
   const run = async (
     opts: {
@@ -87,11 +88,16 @@ export function TripPlanner() {
       setError("Pick both stations from the suggestions.");
       return;
     }
+    if (!date) {
+      setError("Pick a journey date.");
+      return;
+    }
     ctrl.current?.abort();
     const c = new AbortController();
     ctrl.current = c;
     setLoading(true);
     setError(null);
+    clearSeatError();
     try {
       const res = await api.routes(f.code, t.code, date, tl, v, tr, q, size, pg * size, c.signal);
       setData(res);
@@ -181,8 +187,9 @@ export function TripPlanner() {
   }, [live, list, seatPrefs.auto_check, q, choice]);
 
   const seatErrors = useMemo(
-    () => [...new Set(Object.values(seats).flatMap((s) => (s !== "loading" && s.error ? [s.error] : [])))].slice(0, 2),
-    [seats],
+    () =>
+      [...new Set([...(usage?.error ? [usage.error] : []), ...Object.values(seats).flatMap((s) => (s !== "loading" && s.error ? [s.error] : []))])].slice(0, 2),
+    [seats, usage],
   );
 
   const counts = data?.counts;
@@ -281,10 +288,14 @@ export function TripPlanner() {
         )}
       </form>
 
+      <SlowNote busy={loading} />
       {error && <p className="error" role="alert">{error}</p>}
+      <p className="sr-only" role="status">
+        {loading ? "Searching…" : error ? "" : data ? `${data.total} route${data.total === 1 ? "" : "s"} found` : ""}
+      </p>
 
       {data && (
-        <section className={`results ${loading ? "stale" : ""}`} aria-live="polite">
+        <section className={`results ${loading ? "stale" : ""}`} aria-busy={loading}>
           <div className="summary">
             <SourceNote source={data.data_source} />
             <h2>
@@ -307,7 +318,10 @@ export function TripPlanner() {
                 <b>{data.baseline.max_km === null ? "any distance" : `${data.baseline.max_km} km`}</b>.
               </p>
             ) : (
-              <p>No trains found for this pair. Try a larger nearby radius or extra time.</p>
+              <p>
+                No trains found between these stations on this date. Try allowing more changes, a larger nearby-station radius, or
+                another date.
+              </p>
             )}
             {data.params.via_groups.some((g) => g.radius_km > 0) && (
               <p className="muted small">
@@ -428,6 +442,33 @@ export function TripPlanner() {
             </>
           )}
 
+          {data.baseline && data.results.length === 0 && !data.params.depart_after && !data.params.arrive_by && data.hidden_by_limits === 0 && data.hidden_by_sleep === 0 && (
+            <p className="hidden-note">
+              {counts && counts.all > 0 && filter !== "all" ? (
+                <>
+                  No routes in this tab.{" "}
+                  <button type="button" className="link" disabled={!!draft} onClick={() => setQuery({ kind: "all" })}>
+                    Show all {counts.all}
+                  </button>
+                </>
+              ) : counts && counts.all > 0 ? (
+                <>No routes on this page.</>
+              ) : (
+                <>
+                  No routes fit your filters
+                  {data.params.via.length > 0 ? ` through ${data.params.via_groups.map((g) => g.stations[0]?.name ?? g.code).join(" → ")}` : ""}. Try{" "}
+                  {orList([
+                    "allowing more changes",
+                    data.params.via.length > 0 && "a km buffer around the via stations",
+                    data.params.trains.length > 0 && "removing the train filter",
+                    "a larger nearby-station radius",
+                  ])}
+                  .
+                </>
+              )}
+            </p>
+          )}
+
           {seatErrors.length > 0 && (
             <p className="error" role="alert">
               Seat check failed: {seatErrors.join(" · ")}
@@ -517,6 +558,12 @@ export function TripPlanner() {
       )}
     </div>
   );
+}
+
+/** "a, b or c" */
+function orList(items: (string | false)[]): string {
+  const xs = items.filter((x): x is string => !!x);
+  return xs.length > 1 ? `${xs.slice(0, -1).join(", ")} or ${xs[xs.length - 1]}` : (xs[0] ?? "");
 }
 
 function Pager(props: {

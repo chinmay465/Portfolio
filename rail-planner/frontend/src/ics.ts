@@ -34,6 +34,9 @@ export function downloadReminder(w: BookingWindow, title: string, detail: string
   const a = document.createElement("a");
   a.href = url;
   a.download = `${w.kind}-${start.toISOString().slice(0, 10)}.ics`;
+  document.body.append(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  // Revoking straight after click() can cancel the download in some browsers (Safari, older Firefox).
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

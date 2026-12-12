@@ -158,7 +158,7 @@ def normalise(body: dict, tt: StaticTimetable | None = None) -> dict | None:
 
     next_halt = None
     nh = data.get("nextHalt") if isinstance(data.get("nextHalt"), dict) else None
-    nh_code = (nh or {}).get("stationCode", "").upper() if nh else ""
+    nh_code = str(nh.get("stationCode") or "").upper() if nh else ""
     for s in stops:
         if s["halt"] and not s["passed"] and not s["current"] and (not nh_code or s["code"] == nh_code):
             next_halt = {k: s[k] for k in ("code", "name", "sched_arr", "expected", "platform")}

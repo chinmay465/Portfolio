@@ -15,10 +15,13 @@ export function StationInput({ label, value, onChange, placeholder }: Props) {
   const [hits, setHits] = useState<StationHit[]>([]);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [noMatch, setNoMatch] = useState<string | null>(null); // query that returned nothing
   const typed = useRef(false);
 
   useEffect(() => {
-    setText(value ? `${value.name} (${value.code})` : "");
+    // Typing over a picked station clears `value`; keep what's being typed instead of blanking the box.
+    if (value) setText(`${value.name} (${value.code})`);
+    else if (!typed.current) setText("");
   }, [value]);
 
   useEffect(() => {
@@ -26,6 +29,7 @@ export function StationInput({ label, value, onChange, placeholder }: Props) {
     const q = text.trim();
     if (q.length < 2) {
       setHits([]);
+      setNoMatch(null);
       return;
     }
     const ctrl = new AbortController();
@@ -36,6 +40,7 @@ export function StationInput({ label, value, onChange, placeholder }: Props) {
           setHits(r);
           setActive(0);
           setOpen(true);
+          setNoMatch(r.length ? null : q);
         })
         .catch(() => {});
     }, 150);
@@ -52,6 +57,8 @@ export function StationInput({ label, value, onChange, placeholder }: Props) {
     setOpen(false);
   };
 
+  const listId = `${id}-list`;
+  const expanded = open && hits.length > 0;
   return (
     <div className="field station">
       <label htmlFor={id}>{label}</label>
@@ -61,8 +68,10 @@ export function StationInput({ label, value, onChange, placeholder }: Props) {
         placeholder={placeholder}
         autoComplete="off"
         role="combobox"
-        aria-expanded={open}
-        aria-controls={`${id}-list`}
+        aria-autocomplete="list"
+        aria-expanded={expanded}
+        aria-controls={listId}
+        aria-activedescendant={expanded ? `${listId}-${active}` : undefined}
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => {
           typed.current = true;
@@ -71,7 +80,7 @@ export function StationInput({ label, value, onChange, placeholder }: Props) {
         }}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onKeyDown={(e) => {
-          if (!open || !hits.length) return;
+          if (!expanded) return;
           if (e.key === "ArrowDown") {
             e.preventDefault();
             setActive((a) => (a + 1) % hits.length);
@@ -86,11 +95,12 @@ export function StationInput({ label, value, onChange, placeholder }: Props) {
           }
         }}
       />
-      {open && hits.length > 0 && (
-        <ul className="suggest" id={`${id}-list`} role="listbox">
+      {expanded && (
+        <ul className="suggest" id={listId} role="listbox" aria-label={`${label} suggestions`}>
           {hits.map((s, i) => (
             <li
               key={s.code}
+              id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
               className={i === active ? "active" : ""}
@@ -106,6 +116,11 @@ export function StationInput({ label, value, onChange, placeholder }: Props) {
             </li>
           ))}
         </ul>
+      )}
+      {open && !hits.length && noMatch !== null && noMatch === text.trim() && (
+        <p className="suggest empty" role="status">
+          No station matches “{noMatch}”. Try the station code or another spelling.
+        </p>
       )}
     </div>
   );

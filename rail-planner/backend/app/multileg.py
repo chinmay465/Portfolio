@@ -18,11 +18,10 @@ It is a beam search over (station, time) states, one train per round:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta
+from datetime import date, timedelta
 from typing import Callable, Iterable
 
 from .railradar import BoardStop, LegOption, legs_from_boards
-from .rules import IST
 from .timetable import StaticTimetable, haversine_km
 
 BEAM = 6  # partial routes kept per (station, via progress, changes) each round

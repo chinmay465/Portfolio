@@ -134,7 +134,8 @@ def test_railradar_error_is_shown(tmp_path, monkeypatch):
 def test_live_needs_key(monkeypatch):
     monkeypatch.setattr(main, "live", lambda: None)
     r = TestClient(main.app).get("/api/live", params={"train": NUMBER}).json()
-    assert r["source"] is None and "RAILRADAR_API_KEY" in r["message"]
+    assert r["source"] is None and "isn't set up" in r["message"]
+    assert "RAILRADAR_API_KEY" not in r["message"]
 
 
 def test_normalise_tolerates_iso_times_and_missing_fields():
@@ -147,3 +148,11 @@ def test_normalise_tolerates_iso_times_and_missing_fields():
     assert lv["stops"][1]["sched_arr"].startswith("2026-12-11T09:30")
     assert lv["here"] is None and lv["position"] is None and lv["delay_minutes"] is None
     assert live_status.normalise({"success": False, "data": None}) is None
+
+
+def test_normalise_tolerates_null_next_halt_code():
+    body = {"data": {"trainNumber": "12345", "startDate": "2026-12-11", "nextHalt": {"stationCode": None},
+                     "route": [{"stationCode": "AAA", "scheduledDeparture": "06:00", "distance": 0},
+                               {"stationCode": "BBB", "scheduledArrival": "09:30", "distance": 100}]}}
+    lv = live_status.normalise(body)
+    assert lv["next_halt"]["code"] == "AAA"

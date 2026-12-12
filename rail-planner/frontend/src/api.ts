@@ -2,26 +2,45 @@ import type { ListQuery, LiveResponse, RouteResponse, SeatsResponse, StationHit,
 
 const BASE = import.meta.env.VITE_API_BASE ?? "";
 
+/** The API's own message for a failed request (FastAPI puts it in `detail`), else a generic one. */
+async function failure(res: Response): Promise<Error> {
+  let msg = res.status >= 500 ? `The server had a problem (HTTP ${res.status}). Try again in a minute.` : `Request failed (HTTP ${res.status})`;
+  try {
+    const body = await res.json();
+    if (typeof body.detail === "string") msg = body.detail;
+    // Validation errors: [{loc: ["query", "date"], msg: "..."}]
+    else if (Array.isArray(body.detail) && body.detail[0]?.msg) {
+      const loc: unknown[] = body.detail[0].loc ?? [];
+      const field = loc[loc.length - 1];
+      msg = field ? `${field}: ${body.detail[0].msg}` : body.detail[0].msg;
+    }
+  } catch {
+    /* not JSON: keep the generic message */
+  }
+  return new Error(msg);
+}
+
+/** fetch, with a readable message when the server can't be reached at all (offline, DNS, server down). */
+async function request(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw new Error("Couldn't reach the server. Check your connection and try again.");
+  }
+}
+
 async function get<T>(path: string, params: Record<string, string | number | boolean | undefined>, signal?: AbortSignal): Promise<T> {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") qs.set(k, String(v));
-  const res = await fetch(`${BASE}${path}?${qs}`, { signal });
-  if (!res.ok) {
-    let msg = `Request failed (${res.status})`;
-    try {
-      const body = await res.json();
-      if (typeof body.detail === "string") msg = body.detail;
-    } catch {
-      /* keep generic message */
-    }
-    throw new Error(msg);
-  }
+  const res = await request(`${BASE}${path}?${qs}`, { signal });
+  if (!res.ok) throw await failure(res);
   return res.json() as Promise<T>;
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error(`Request failed (${res.status})`);
+  const res = await request(`${BASE}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw await failure(res);
   return res.json() as Promise<T>;
 }
 
@@ -68,7 +87,8 @@ export const api = {
       signal,
     );
   },
-  live: (train: string, date?: string, fresh = false) => get<LiveResponse>("/api/live", { train, date, fresh: fresh || undefined }),
-  windows: (date: string, train?: string, board?: string) =>
-    get<WindowsResponse>("/api/booking-windows", { date, train, board }),
+  live: (train: string, date?: string, fresh = false, signal?: AbortSignal) =>
+    get<LiveResponse>("/api/live", { train, date, fresh: fresh || undefined }, signal),
+  windows: (date: string, train?: string, board?: string, signal?: AbortSignal) =>
+    get<WindowsResponse>("/api/booking-windows", { date, train, board }, signal),
 };
