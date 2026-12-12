@@ -85,11 +85,15 @@ fun SourcesScreen(status: Map<String, SourceState>, settings: Settings, now: Lon
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = {
                     val ch = Settings.cleanChannel(input)
-                    if (ch == null) err = "That doesn’t look like a public channel name (like lootdeals or t.me/lootdeals)."
-                    else {
-                        err = null
-                        input = ""
-                        onSave(settings.copy(channels = settings.channels + ch))
+                    when {
+                        ch == null -> err = "That doesn’t look like a public channel name (like lootdeals or t.me/lootdeals)."
+                        rows.any { it.id == "tg:${ch.lowercase()}" } -> err = "Bachat already reads @$ch."
+                        settings.channels.size >= Settings.MAX_CHANNELS -> err = "You can add up to ${Settings.MAX_CHANNELS} channels. Remove one first."
+                        else -> {
+                            err = null
+                            input = ""
+                            onSave(settings.copy(channels = settings.channels + ch))
+                        }
                     }
                 }, shape = RoundedCornerShape(12.dp)) { Text("Add") }
             }

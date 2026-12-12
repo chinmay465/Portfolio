@@ -8,7 +8,17 @@ import DealCard from './DealCard.tsx'
 
 const MINS = [0, 40, 60, 80, 90]
 
-export default function FeedView({ deals, settings, now, loading }: { deals: FeedDeal[]; settings: Settings; now: number; loading: boolean }) {
+interface Props {
+  deals: FeedDeal[]
+  settings: Settings
+  now: number
+  /** No offers from the server yet. */
+  loading: boolean
+  /** A check of the sources is running. */
+  checking: boolean
+}
+
+export default function FeedView({ deals, settings, now, loading, checking }: Props) {
   const [age, setAge] = useState<'now' | 'earlier' | 'cheap'>('now')
   const [onlyMatches, setOnlyMatches] = useState(false)
   const [min, setMin] = useState(0)
@@ -30,9 +40,24 @@ export default function FeedView({ deals, settings, now, loading }: { deals: Fee
   const wowNow = rows.filter((r) => r.fresh && isExtraordinary(r.d, settings.extraordinary.threshold)).length
   const nowCount = rows.filter((r) => r.fresh).length
   const cheapCount = rows.filter((r) => r.cheap).length
+  const filtered = onlyMatches || min > 0 || store !== null
+  const clearFilters = () => {
+    setOnlyMatches(false)
+    setMin(0)
+    setStore(null)
+  }
+  const empty = loading
+    ? { title: 'Loading offers…', hint: 'The first load after a quiet spell can take up to a minute.' }
+    : checking
+      ? { title: 'Checking the deal channels…', hint: 'This can take up to half a minute.' }
+      : age === 'cheap'
+        ? { title: `Nothing under ₹${CHEAP_UNDER} right now`, hint: 'Tap Check now to look again.' }
+        : age === 'now'
+          ? { title: `Nothing posted in the last ${settings.nowHours} h`, hint: 'Tap Check now, or look at Earlier.' }
+          : { title: 'No earlier offers', hint: 'Offers from the last three days show here.' }
 
   return (
-    <section aria-label="Offers">
+    <section>
       {wowNow > 0 && (
         <div className="wow" role="status">
           <span className="siren" aria-hidden="true">🚨</span>
@@ -63,14 +88,15 @@ export default function FeedView({ deals, settings, now, loading }: { deals: Fee
           </div>
           <label className="toggle">
             <input type="checkbox" checked={onlyMatches} onChange={(e) => setOnlyMatches(e.target.checked)} />
-            My alerts
+            Only my alerts
           </label>
         </div>
         <div className="chips" role="group" aria-label="Store">
           <button className="chip" aria-pressed={store === null} onClick={() => setStore(null)}>
             All stores
           </button>
-          {PLATFORMS.filter((p) => counts.get(p.id)).map((p) => (
+          {/* The chosen store stays listed even when this tab has none, so it can be cleared. */}
+          {PLATFORMS.filter((p) => counts.get(p.id) || p.id === store).map((p) => (
             <button
               key={p.id}
               className="chip"
@@ -80,7 +106,7 @@ export default function FeedView({ deals, settings, now, loading }: { deals: Fee
             >
               <i />
               {p.id === 'other' ? 'Other' : p.name}
-              <small>{counts.get(p.id)}</small>
+              <small>{counts.get(p.id) ?? 0}</small>
             </button>
           ))}
         </div>
@@ -92,9 +118,20 @@ export default function FeedView({ deals, settings, now, loading }: { deals: Fee
           ))}
         </ul>
       ) : (
-        <div className="empty">
-          <strong>{loading ? 'Checking the deal channels…' : age === 'cheap' ? `Nothing under ₹${CHEAP_UNDER} right now` : age === 'now' ? `Nothing in the last ${settings.nowHours} h` : 'No earlier offers'}</strong>
-          {loading ? 'This takes a few seconds.' : inAge.length ? 'Loosen the filters above to see more.' : 'Tap Check now, or look at Earlier.'}
+        <div className="empty" role="status">
+          {inAge.length && filtered ? (
+            <>
+              <strong>No offers match these filters</strong>
+              <button className="btn" onClick={clearFilters}>
+                Clear filters
+              </button>
+            </>
+          ) : (
+            <>
+              <strong>{empty.title}</strong>
+              {empty.hint}
+            </>
+          )}
         </div>
       )}
     </section>

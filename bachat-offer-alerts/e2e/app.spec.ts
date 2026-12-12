@@ -24,7 +24,7 @@ test('filters by minimum discount and store', async ({ page }) => {
 })
 
 test('alert settings change what counts as a match, and stick', async ({ page }) => {
-  await page.getByLabel('My alerts').check()
+  await page.getByLabel('Only my alerts').check()
   // Default rule: 60%+ on the main stores, plus extraordinary deals.
   await expect(page.getByTestId('deal')).toHaveCount(4)
 
@@ -34,7 +34,7 @@ test('alert settings change what counts as a match, and stick', async ({ page })
   await expect(page.getByRole('button', { name: 'Save alerts' })).toBeHidden()
 
   await page.reload()
-  await page.getByLabel('My alerts').check()
+  await page.getByLabel('Only my alerts').check()
   await expect(page.getByTestId('deal')).toHaveCount(6)
   await page.getByRole('tab', { name: 'Alerts' }).click()
   await expect(page.getByTestId('min-value')).toHaveText('20%')

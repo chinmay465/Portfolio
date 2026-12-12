@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { PLATFORMS } from '../shared/types.ts'
+import { PLATFORMS, normalizeSettings } from '../shared/types.ts'
 import type { PlatformId, Settings } from '../shared/types.ts'
-import { disablePush, enablePush, pushState, testPush } from './api.ts'
+import { disablePush, enablePush, errorText, pushState, testPush } from './api.ts'
 import type { PushState } from './api.ts'
 
 const GROUPS: { id: string; label: string }[] = [
@@ -13,6 +13,17 @@ const GROUPS: { id: string; label: string }[] = [
 ]
 const HOURS = [1, 3, 6, 12, 24]
 const words = (s: string) => s.split(',').map((w) => w.trim().toLowerCase()).filter(Boolean)
+const readPush = () => pushState().catch((): PushState => 'unsupported')
+
+const PUSH_LABEL: Record<PushState | 'busy' | 'loading', string> = {
+  on: 'On',
+  off: 'Off',
+  denied: 'Blocked in browser settings',
+  'needs-install': 'Add to Home Screen first',
+  unsupported: 'Not supported in this browser',
+  busy: 'Working…',
+  loading: 'Checking…',
+}
 
 interface Props {
   settings: Settings
@@ -21,18 +32,24 @@ interface Props {
 
 export default function AlertsView({ settings, onSave }: Props) {
   const [draft, setDraft] = useState(settings)
-  const [push, setPush] = useState<PushState | 'busy'>('off')
+  const [push, setPush] = useState<PushState | 'busy' | 'loading'>('loading')
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [kw, setKw] = useState(settings.keywords.join(', '))
   const [mute, setMute] = useState(settings.muted.join(', '))
 
-  useEffect(() => setDraft(settings), [settings])
   useEffect(() => {
-    void pushState().then(setPush)
+    setDraft(settings)
+    setKw(settings.keywords.join(', '))
+    setMute(settings.muted.join(', '))
+  }, [settings])
+  useEffect(() => {
+    void readPush().then(setPush)
   }, [])
 
-  const dirty = JSON.stringify({ ...draft, keywords: words(kw), muted: words(mute) }) !== JSON.stringify(settings)
+  const full = (): Settings => ({ ...draft, keywords: words(kw), muted: words(mute) })
+  // Compared after the same clean-up saving does, so a repeated word doesn't leave it 'unsaved'.
+  const dirty = JSON.stringify(normalizeSettings(full())) !== JSON.stringify(settings)
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const setPlatform = (id: PlatformId, on: boolean) => set('platforms', { ...draft.platforms, [id]: on })
   const setGroup = (group: string, on: boolean) =>
@@ -41,10 +58,13 @@ export default function AlertsView({ settings, onSave }: Props) {
   async function save() {
     setSaving(true)
     try {
-      await onSave({ ...draft, keywords: words(kw), muted: words(mute) })
-      setMsg({ ok: true, text: push === 'on' ? 'Saved. Alerts use these rules from the next check.' : 'Saved in this browser.' })
+      await onSave(full())
+      // Saving also finds out if the server dropped this browser's alerts.
+      const state = await readPush()
+      setPush(state)
+      setMsg({ ok: true, text: state === 'on' ? 'Saved. Alerts use these rules from the next check.' : 'Saved in this browser.' })
     } catch (err) {
-      setMsg({ ok: false, text: (err as Error).message })
+      setMsg({ ok: false, text: errorText(err) })
     } finally {
       setSaving(false)
     }
@@ -57,14 +77,14 @@ export default function AlertsView({ settings, onSave }: Props) {
     try {
       if (was === 'on') await disablePush()
       else {
-        await onSave({ ...draft, keywords: words(kw), muted: words(mute) })
-        await enablePush({ ...draft, keywords: words(kw), muted: words(mute) })
+        await onSave(full())
+        await enablePush(full())
       }
-      setPush(await pushState())
+      setPush(await readPush())
       setMsg({ ok: true, text: was === 'on' ? 'Alerts are off on this device.' : 'Alerts are on. Bachat checks about every 10 minutes.' })
     } catch (err) {
-      setPush(await pushState())
-      setMsg({ ok: false, text: (err as Error).message })
+      setPush(await readPush())
+      setMsg({ ok: false, text: errorText(err) })
     }
   }
 
@@ -73,7 +93,8 @@ export default function AlertsView({ settings, onSave }: Props) {
       await testPush()
       setMsg({ ok: true, text: 'Test alert sent. It should pop up in a few seconds.' })
     } catch (err) {
-      setMsg({ ok: false, text: (err as Error).message })
+      setPush(await readPush())
+      setMsg({ ok: false, text: errorText(err) })
     }
   }
 
@@ -81,11 +102,11 @@ export default function AlertsView({ settings, onSave }: Props) {
     <section className="panel" aria-label="Alert settings">
       <div className="card hero">
         <h2>Notifications on this device</h2>
-        <p>Alerts arrive even with Bachat closed. Settings live on this device.</p>
+        <p>Alerts arrive even when Bachat is closed. Your alert rules are saved in this browser.</p>
         <div className="pushrow">
           <span className={`status${push === 'on' ? ' on' : ''}`}>
             <i />
-            {push === 'on' ? 'On' : push === 'denied' ? 'Blocked in browser settings' : push === 'needs-install' ? 'Add to Home Screen first' : push === 'unsupported' ? 'Not supported in this browser' : push === 'busy' ? 'Working…' : 'Off'}
+            {PUSH_LABEL[push]}
           </span>
           {(push === 'on' || push === 'off' || push === 'busy') && (
             <button className={`btn ${push === 'on' ? '' : 'go'}`} onClick={togglePush} disabled={push === 'busy'}>
@@ -99,6 +120,8 @@ export default function AlertsView({ settings, onSave }: Props) {
           )}
         </div>
         {push === 'needs-install' && <p className="muted">On iPhone, web alerts need Bachat on the Home Screen: Share → Add to Home Screen, then open it from there.</p>}
+        {push === 'denied' && <p className="muted">Notifications are blocked for this site. Allow them in your browser’s site settings, then reload this page.</p>}
+        {push === 'unsupported' && <p className="muted">This browser can’t receive web alerts. You can still browse offers here.</p>}
         {msg && (
           <p role="status" style={{ color: msg.ok ? 'var(--lime)' : 'var(--hot)', fontSize: 13 }}>
             {msg.text}
@@ -114,7 +137,7 @@ export default function AlertsView({ settings, onSave }: Props) {
             <strong data-testid="min-value">{draft.minDiscount}%</strong>
             <span className="muted">off or more</span>
           </div>
-          <input type="range" min={0} max={95} step={5} value={draft.minDiscount} aria-label="Minimum discount" onChange={(e) => set('minDiscount', Number(e.target.value))} />
+          <input type="range" min={0} max={95} step={5} value={draft.minDiscount} aria-label="Minimum discount" aria-valuetext={`${draft.minDiscount}%`} onChange={(e) => set('minDiscount', Number(e.target.value))} />
           <div className="ticks"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>95%</span></div>
         </div>
         <label className="toggle">
@@ -129,7 +152,7 @@ export default function AlertsView({ settings, onSave }: Props) {
 
       <div className="card alarm">
         <h2>🚨 Extraordinary deals</h2>
-        <p>Real 90%+ discounts and price errors. These alert with sound, stay on screen, and skip quiet hours. “Up to 90%” sale banners don’t count.</p>
+        <p>Real discounts of {draft.extraordinary.threshold}% or more, and price errors. These get a stronger alert and skip quiet hours. “Up to 90%” sale banners don’t count.</p>
         <label className="toggle">
           <input type="checkbox" checked={draft.extraordinary.enabled} onChange={(e) => set('extraordinary', { ...draft.extraordinary, enabled: e.target.checked })} />
           Alert me for extraordinary deals
@@ -139,7 +162,7 @@ export default function AlertsView({ settings, onSave }: Props) {
             <strong>{draft.extraordinary.threshold}%</strong>
             <span className="muted">counts as extraordinary</span>
           </div>
-          <input type="range" min={70} max={99} step={1} value={draft.extraordinary.threshold} aria-label="Extraordinary threshold" onChange={(e) => set('extraordinary', { ...draft.extraordinary, threshold: Number(e.target.value) })} />
+          <input type="range" min={70} max={99} step={1} value={draft.extraordinary.threshold} aria-label="Extraordinary threshold" aria-valuetext={`${draft.extraordinary.threshold}%`} onChange={(e) => set('extraordinary', { ...draft.extraordinary, threshold: Number(e.target.value) })} />
         </div>
         <label className="toggle">
           <input type="checkbox" checked={draft.extraordinary.anyPlatform} onChange={(e) => set('extraordinary', { ...draft.extraordinary, anyPlatform: e.target.checked })} />
@@ -243,6 +266,7 @@ export default function AlertsView({ settings, onSave }: Props) {
             ))}
           </div>
         )}
+        {draft.quiet.enabled && draft.quiet.from === draft.quiet.to && <p style={{ color: 'var(--hot)', fontSize: 13 }}>Pick two different hours. With the same start and end, nothing is held.</p>}
       </div>
 
       {dirty && (

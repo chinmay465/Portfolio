@@ -32,6 +32,9 @@ export interface SourceDef {
 
 export const DEFAULT_SOURCES = sourceData.sources as SourceDef[]
 
+/** Most extra Telegram channels one person can add. */
+export const MAX_CHANNELS = 10
+
 /** How the discount was worked out. */
 export type DiscountKind = 'percent' | 'price' | 'flat' | 'bogo' | 'free'
 
@@ -123,7 +126,7 @@ export function normalizeSettings(input: unknown): Settings {
     }
   }
   const channels = Array.isArray(s.channels)
-    ? [...new Set(s.channels.map((c) => cleanChannel(String(c))).filter((c): c is string => Boolean(c)))].slice(0, 10)
+    ? [...new Set(s.channels.map((c) => cleanChannel(String(c))).filter((c): c is string => Boolean(c)))].slice(0, MAX_CHANNELS)
     : []
   return {
     minDiscount: num(s.minDiscount, 0, 95, d.minDiscount),

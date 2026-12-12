@@ -122,7 +122,7 @@ fun OffersScreen(deals: List<Deal>, settings: Settings, now: Long, scanning: Boo
                     MINS.forEach { m -> Chip(if (m == 0) "Any %" else "$m%+", min == m) { min = m } }
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("My alerts", color = B.muted, fontSize = 13.sp)
+                Text("Only my alerts", color = B.muted, fontSize = 13.sp)
                 Spacer(Modifier.width(6.dp))
                 Switch(checked = onlyMatches, onCheckedChange = { onlyMatches = it })
             }
@@ -149,7 +149,7 @@ fun OffersScreen(deals: List<Deal>, settings: Settings, now: Long, scanning: Boo
                     },
                     fontWeight = FontWeight.Bold,
                 )
-                Text(if (inAge.isNotEmpty()) "Loosen the filters above to see more." else "Pull Check now, or look at Earlier.", color = B.muted, fontSize = 13.sp)
+                Text(if (inAge.isNotEmpty()) "Loosen the filters above to see more." else "Tap Check now, or look at Earlier.", color = B.muted, fontSize = 13.sp)
             }
         }
         items(shown, key = { it.first.id }) { (deal, m, _) -> DealCard(deal, m, threshold, now) }
@@ -214,9 +214,11 @@ private fun DealCard(deal: Deal, m: Match, threshold: Int, now: Long) {
     val shift by spin.animateFloat(0f, 1f, infiniteRepeatable(tween(3000, easing = LinearEasing), RepeatMode.Reverse), label = "shift")
     val border = if (wow) Modifier.border(1.5.dp, Brush.linearGradient(listOf(B.hot, B.amber, B.lime).let { if (shift > 0.5f) it.reversed() else it }), shape)
     else Modifier.border(1.dp, B.line, shape)
+    // A long title is cut short with an ellipsis, so match on the part that is shown.
+    val shownTitle = deal.title.removeSuffix("…")
     val rest = deal.text.lines().map { it.trim() }.filter {
         val bare = Deals.stripLead(it)
-        bare.isNotEmpty() && !it.contains(deal.title) && !Deals.ONLY_DISCOUNT.matches(bare) && !Regex("""^(?:https?://)?[\w.-]+\.[a-z]{2,}/\S*$""", RegexOption.IGNORE_CASE).matches(bare)
+        bare.isNotEmpty() && !it.contains(shownTitle) && !Deals.ONLY_DISCOUNT.matches(bare) && !Regex("""^(?:https?://)?[\w.-]+\.[a-z]{2,}/\S*$""", RegexOption.IGNORE_CASE).matches(bare)
     }.joinToString("\n").replace(Regex("~~(.*?)~~"), "$1 (was)")
     fun go(url: String) = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 
@@ -267,10 +269,11 @@ private fun DealCard(deal: Deal, m: Match, threshold: Int, now: Long) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { go(deal.url) },
-                    colors = ButtonDefaults.buttonColors(containerColor = if (wow) B.hot else B.lime, contentColor = if (wow) Color.White else B.onLime),
+                    // Dark text on both: white on the pink is under 4.5:1 contrast.
+                    colors = ButtonDefaults.buttonColors(containerColor = if (wow) B.hot else B.lime, contentColor = B.onLime),
                     shape = RoundedCornerShape(12.dp),
                 ) { Text("Open deal") }
-                if (deal.url != deal.postUrl) OutlinedButton(onClick = { go(deal.postUrl) }, shape = RoundedCornerShape(12.dp)) { Text("Post", color = B.text) }
+                if (deal.url != deal.postUrl) OutlinedButton(onClick = { go(deal.postUrl) }, shape = RoundedCornerShape(12.dp)) { Text("View post", color = B.text) }
             }
             if (!m.matches) Text("No alert: ${m.reason}", fontSize = 12.sp, color = B.muted)
         }

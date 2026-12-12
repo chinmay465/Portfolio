@@ -176,13 +176,14 @@ async function alertSubscriber(store: Store, push: PushSender, sub: Subscriber, 
   if (extra.length) {
     const best = extra.reduce((a, b) => ((b.percent ?? 0) > (a.percent ?? 0) ? b : a))
     const result = await push.send(sub, {
-      title: `${extra.length} more offers match your alerts`,
+      title: `${extra.length} more ${extra.length === 1 ? 'offer matches' : 'offers match'} your alerts`,
       body: `Best: ${notificationFor(best, 'normal').title}. Open Bachat to see them all.`,
       url: '/',
       tag: 'bachat-summary',
       tier: 'summary',
     })
-    if (result === 'ok') count++
+    if (result === 'gone') await store.unsubscribe(sub.id)
+    else if (result === 'ok') count++
   }
   return count
 }
