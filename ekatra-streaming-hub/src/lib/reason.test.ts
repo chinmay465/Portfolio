@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEMO_CATALOG } from '../data/catalog.ts'
 import type { ProviderId, Title } from '../types.ts'
-import { reasonText } from './reason.ts'
+import { plural, reasonText, watchedNote } from './reason.ts'
 import { recommend } from './recommend.ts'
 import { EMPTY_SIGNALS } from '../types.ts'
 
@@ -21,5 +21,29 @@ describe('reasonText', () => {
 
   it('names the provider when there is one', () => {
     expect(reasonText({ type: 'popular', provider: 'netflix' })).toBe('Popular on Netflix')
+  })
+})
+
+describe('watchedNote', () => {
+  const series = DEMO_CATALOG.find((t) => t.kind === 'series')!
+  const film = DEMO_CATALOG.find((t) => t.kind === 'film')!
+
+  it('counts imported episodes for a series and repeat views for a film', () => {
+    expect(watchedNote(series, 4)).toBe('4 episodes watched')
+    expect(watchedNote(film, 2)).toBe('Watched 2 times')
+  })
+
+  it('says just "Watched" for a single play or a manual mark', () => {
+    expect(watchedNote(series, 1)).toBe('Watched')
+    expect(watchedNote(film, 1)).toBe('Watched')
+  })
+})
+
+describe('plural', () => {
+  it('picks the singular only for exactly one', () => {
+    expect(plural(1, 'title')).toBe('1 title')
+    expect(plural(0, 'title')).toBe('0 titles')
+    expect(plural(9, 'entry', 'entries')).toBe('9 entries')
+    expect(plural(1, 'entry', 'entries')).toBe('1 entry')
   })
 })

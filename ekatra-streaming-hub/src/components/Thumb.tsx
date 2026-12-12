@@ -27,7 +27,8 @@ export function Thumb({ title, large = false }: { title: Title; large?: boolean 
           <span className="thumb__year">{title.year || ''}</span>
         </div>
       )}
-      <div className="thumb__badges">
+      {/* The card's meta line and the sheet name the services in words. */}
+      <div className="thumb__badges" aria-hidden="true">
         {title.providers.slice(0, 2).map((id) => (
           <span key={id} className="badge" style={{ '--tint': PROVIDER_BY_ID[id].color } as React.CSSProperties}>
             {PROVIDER_BY_ID[id].short}

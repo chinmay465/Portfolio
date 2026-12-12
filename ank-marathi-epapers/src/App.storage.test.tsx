@@ -70,3 +70,11 @@ describe('App with unexpected localStorage values', () => {
     expect(render()).not.toMatch(/<option value="[a-z]+" selected/)
   })
 })
+
+describe('App labels', () => {
+  it('marks the language switch with the language its label is written in', () => {
+    expect(render()).toMatch(/<button[^>]*lang="en"[^>]*>Switch to English<\/button>/)
+    store['ank:lang'] = JSON.stringify('en')
+    expect(render()).toMatch(/<button[^>]*lang="mr"[^>]*>मराठीत पाहा<\/button>/)
+  })
+})

@@ -84,6 +84,9 @@ describe('parseIssueDate', () => {
   it('accepts valid dates and rejects the rest', () => {
     expect(parseIssueDate('2026-11-17')).toEqual({ y: 2026, m: 11, d: 17 })
     expect(parseIssueDate('2026-02-30')).toBeNull()
+    expect(parseIssueDate('2028-02-29')).toEqual({ y: 2028, m: 2, d: 29 })
+    expect(parseIssueDate('2026-13-01')).toBeNull()
+    expect(parseIssueDate('2026-11-7')).toBeNull()
     expect(parseIssueDate('')).toBeNull()
   })
 })

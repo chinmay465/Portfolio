@@ -1,4 +1,4 @@
-import { PROVIDERS } from '../data/providers.ts'
+import { PROVIDERS, tintStyle } from '../data/providers.ts'
 import type { ProviderId } from '../types.ts'
 
 export function ServicePicker({
@@ -18,7 +18,7 @@ export function ServicePicker({
             type="button"
             className="service"
             aria-pressed={on}
-            style={{ '--tint': p.color } as React.CSSProperties}
+            style={tintStyle(p.id)}
             onClick={() => onChange(on ? value.filter((x) => x !== p.id) : [...value, p.id])}
           >
             <span className="avatar" aria-hidden="true">

@@ -11,7 +11,9 @@ const FOCUSABLE = [
 
 /** Controls Tab can reach inside `root`, in document order. */
 function focusables(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hidden && !el.closest('[inert]'))
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (el) => !el.hidden && !el.closest('[inert]') && el.tabIndex >= 0,
+  )
 }
 
 /**

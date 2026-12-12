@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { authorise, loadPool, mapGenres, mapProviderList, mergeTitles, rankPopularity, toTitle } from './tmdb.ts'
+import { authorise, loadPool, mapGenres, mapProviderList, mergeTitles, rankPopularity, TmdbError, toTitle } from './tmdb.ts'
 
 describe('TMDB mapping', () => {
   it('maps genre ids, merging TV combo genres', () => {
@@ -88,5 +88,19 @@ describe('loadPool', () => {
   it('reports a bad key clearly', async () => {
     vi.stubGlobal('fetch', async () => new Response('{}', { status: 401 }))
     await expect(loadPool('bad', ['netflix'])).rejects.toThrow('TMDB rejected the API key.')
+  })
+
+  it('says when TMDB can’t be reached, as a full sentence with status 0', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    const err = await loadPool('key', ['netflix']).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(TmdbError)
+    expect(err).toMatchObject({ status: 0, message: 'Couldn’t reach TMDB. Check your connection.' })
+  })
+
+  it('names the HTTP status for other errors', async () => {
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 503 }))
+    await expect(loadPool('key', ['netflix'])).rejects.toThrow('TMDB returned an error (HTTP 503).')
   })
 })

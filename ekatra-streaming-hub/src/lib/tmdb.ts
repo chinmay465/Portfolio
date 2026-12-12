@@ -70,6 +70,7 @@ export function authorise(key: string, url: URL): HeadersInit {
 }
 
 export class TmdbError extends Error {
+  /** HTTP status, or 0 when TMDB couldn't be reached. */
   status: number
   constructor(status: number, message: string) {
     super(message)
@@ -80,9 +81,19 @@ export class TmdbError extends Error {
 async function get<T>(key: string, path: string, params: Record<string, string | number> = {}): Promise<T> {
   const url = new URL(API + path)
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v))
-  const res = await fetch(url, { headers: authorise(key, url) })
+  const headers = authorise(key, url)
+  let res: Response
+  try {
+    res = await fetch(url, { headers })
+  } catch {
+    // fetch only rejects when no response came back at all: offline, DNS, or a blocked request.
+    throw new TmdbError(0, 'Couldn’t reach TMDB. Check your connection.')
+  }
   if (!res.ok) {
-    throw new TmdbError(res.status, res.status === 401 ? 'TMDB rejected the API key.' : `TMDB error ${res.status}`)
+    throw new TmdbError(
+      res.status,
+      res.status === 401 ? 'TMDB rejected the API key.' : `TMDB returned an error (HTTP ${res.status}).`,
+    )
   }
   return (await res.json()) as T
 }

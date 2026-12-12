@@ -1,8 +1,7 @@
-import { useState } from 'react'
-import type { ProviderId } from '../types.ts'
+import { useRef, useState } from 'react'
+import { DEMO_CATALOG } from '../data/catalog.ts'
+import type { ProviderId, Source } from '../types.ts'
 import { ServicePicker } from './ServicePicker.tsx'
-
-export type Source = { mode: 'demo' } | { mode: 'tmdb'; key: string }
 
 interface Props {
   services: ProviderId[]
@@ -15,6 +14,7 @@ interface Props {
 
 export function Settings({ services, onServices, source, onSource, onImport, onReset }: Props) {
   const [key, setKey] = useState(source.mode === 'tmdb' ? source.key : '')
+  const keyInput = useRef<HTMLInputElement>(null)
 
   return (
     <div className="settings">
@@ -40,13 +40,17 @@ export function Settings({ services, onServices, source, onSource, onImport, onR
             type="button"
             role="radio"
             aria-checked={source.mode === 'tmdb'}
-            onClick={() => key.trim() && onSource({ mode: 'tmdb', key: key.trim() })}
+            onClick={() => {
+              // Live mode needs a key first: point at the box instead of doing nothing.
+              if (key.trim()) onSource({ mode: 'tmdb', key: key.trim() })
+              else keyInput.current?.focus()
+            }}
           >
             Live from TMDB
           </button>
         </div>
         <p className="muted small">
-          The demo has ~55 originals. For the live catalog, paste a free{' '}
+          The demo has {DEMO_CATALOG.length} originals. For the live catalog, paste a free{' '}
           <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer">
             TMDB API key or read token
           </a>
@@ -60,6 +64,7 @@ export function Settings({ services, onServices, source, onSource, onImport, onR
           }}
         >
           <input
+            ref={keyInput}
             type="password"
             autoComplete="off"
             spellCheck={false}

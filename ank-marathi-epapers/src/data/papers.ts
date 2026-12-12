@@ -29,7 +29,7 @@ export const CITIES: Record<CityId, Bilingual> = {
   goa: { mr: 'गोवा', en: 'Goa' },
 }
 
-/** Calendar date in the reader's timezone, e.g. { y: 2026, m: 11, d: 17 }. */
+/** A calendar date in India (IST), e.g. { y: 2026, m: 11, d: 17 }. */
 export interface IssueDate {
   y: number
   m: number

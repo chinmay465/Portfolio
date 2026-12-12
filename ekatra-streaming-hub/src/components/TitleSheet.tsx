@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { PROVIDER_BY_ID } from '../data/providers.ts'
+import { tintStyle } from '../data/providers.ts'
 import { openLinks, whereToWatch } from '../lib/links.ts'
 import { similarTo } from '../lib/recommend.ts'
 import { fetchProviders } from '../lib/tmdb.ts'
@@ -18,6 +18,15 @@ interface Props {
 }
 
 const LANG = new Intl.DisplayNames(['en'], { type: 'language' })
+
+/** "hi" → "Hindi". TMDB sometimes sends codes DisplayNames rejects (empty, malformed); show those as they are. */
+function languageName(code: string): string {
+  try {
+    return LANG.of(code) ?? code
+  } catch {
+    return code
+  }
+}
 
 export function TitleSheet({ title, pool, services, signals, tmdbKey, onReact, onOpen }: Props) {
   const [live, setLive] = useState<{ id: string; providers: ProviderId[] } | null>(null)
@@ -61,7 +70,7 @@ export function TitleSheet({ title, pool, services, signals, tmdbKey, onReact, o
           {title.kind === 'series' ? 'Series' : 'Film'}
           {title.year ? ` · ${title.year}` : ''}
           {title.genres.length ? ` · ${title.genres.join(', ')}` : ''}
-          {` · ${LANG.of(title.language) ?? title.language}`}
+          {title.language ? ` · ${languageName(title.language)}` : ''}
           {title.rating ? ` · ★ ${title.rating.toFixed(1)} on TMDB` : ''}
         </p>
         {title.overview && <p className="sheet__overview">{title.overview}</p>}
@@ -76,7 +85,7 @@ export function TitleSheet({ title, pool, services, signals, tmdbKey, onReact, o
             href={l.href}
             target="_blank"
             rel="noopener noreferrer"
-            style={{ '--tint': PROVIDER_BY_ID[l.provider].color } as React.CSSProperties}
+            style={tintStyle(l.provider)}
           >
             <span aria-hidden="true">▶</span> {l.label}
             {l.via && <small className="play-btn__via">via {l.via}</small>}
