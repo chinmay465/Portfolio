@@ -71,11 +71,11 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement
-      if (e.key === '/' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) {
-        e.preventDefault()
-        searchRef.current?.focus()
-      }
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
+      const target = e.target instanceof HTMLElement ? e.target : null
+      if (target && (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable)) return
+      e.preventDefault()
+      searchRef.current?.focus()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -143,7 +143,13 @@ export default function App() {
           <span className="brand__name">{t('appName', 'en')}</span>
         </a>
         <div className="topbar__actions">
-          <button type="button" className="ghost" onClick={() => setLang(lang === 'mr' ? 'en' : 'mr')}>
+          {/* The label is written in the language it switches to, so it's marked as that language. */}
+          <button
+            type="button"
+            className="ghost"
+            lang={lang === 'mr' ? 'en' : 'mr'}
+            onClick={() => setLang(lang === 'mr' ? 'en' : 'mr')}
+          >
             {t('language', lang)}
           </button>
           <button
@@ -215,7 +221,7 @@ export default function App() {
           </section>
         )}
 
-        <section className="filters" aria-label={t('search', lang)}>
+        <section className="filters" aria-label={t('filters', lang)}>
           <label className="field field--search">
             <span className="visually-hidden">{t('search', lang)}</span>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
