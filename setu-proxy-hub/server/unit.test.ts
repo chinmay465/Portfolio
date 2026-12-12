@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { checkTarget, GuardError } from './guard.ts'
+import { checkHost, checkTarget, GuardError } from './guard.ts'
 import { toReader } from './reader.ts'
-import { parseBing, parseDdgLite, parseStartpage, parseDuckDuckGo, parseMojeek, parseYahoo, unwrapBing, unwrapYahoo } from './search.ts'
+import { parseBing, parseDdgLite, parseStartpage, parseDuckDuckGo, parseMojeek, parseYahoo, unwrapBing, unwrapDdg, unwrapYahoo } from './search.ts'
 import { parseProxyList, sourcesFromEnv } from './sources.ts'
 
 const strict = { allowHttp: false, allowPrivate: false }
@@ -32,6 +32,17 @@ describe('parseProxyList', () => {
   })
 })
 
+describe('checkHost', () => {
+  it('returns the canonical host to dial', () => {
+    expect(checkHost('Example.COM', strict)).toBe('example.com')
+    expect(checkHost('[2606:4700::1111]', strict)).toBe('2606:4700::1111')
+    expect(checkHost('2130706433', { ...strict, allowPrivate: true })).toBe('127.0.0.1')
+  })
+  it.each(['evil.com@127.0.0.1', 'a/b.com', 'fe80::1%eth0', 'a:b', ''])('refuses %j', (h) => {
+    expect(() => checkHost(h, strict)).toThrow(GuardError)
+  })
+})
+
 describe('checkTarget', () => {
   it('allows public https', () => {
     expect(checkTarget('https://example.com/a?b=1', strict).hostname).toBe('example.com')
@@ -46,8 +57,22 @@ describe('checkTarget', () => {
     'https://user:pw@example.com/',
     'https://printer.local/',
     'not a url',
+    'https://localhost./',
+    'https://2130706433/',
+    'https://0x7f.1/',
+    'https://[::ffff:127.0.0.1]/',
+    'https://[fe90::1]/',
+    'https://[fd00::1]/',
+    'https://169.254.169.254/latest/meta-data',
+    'https://100.64.0.1/',
+    'https://intranet-box/',
   ])('blocks %s', (u) => {
     expect(() => checkTarget(u, strict)).toThrow(GuardError)
+  })
+  it('allows public addresses, including IPv6 and IPv4-mapped forms', () => {
+    for (const u of ['https://8.8.8.8/', 'https://[2606:4700:4700::1111]/', 'https://[::ffff:8.8.8.8]/', 'https://münchen.de/']) {
+      expect(() => checkTarget(u, strict), u).not.toThrow()
+    }
   })
   it('allows http when opted in', () => {
     expect(checkTarget('http://example.com', { allowHttp: true, allowPrivate: false }).protocol).toBe('http:')
@@ -89,6 +114,9 @@ describe('more engines', () => {
       { title: 'Quick Start', url: 'https://react.dev/learn', snippet: 'Learn React.' },
     ])
     expect(unwrapBing('https://www.bing.com/ck/a?u=garbage')).toBeNull()
+    expect(unwrapBing('javascript:alert(1)')).toBeNull()
+    expect(unwrapDdg('javascript:alert(1)')).toBeNull()
+    expect(unwrapDdg('https://example.org/a')).toBe('https://example.org/a')
   })
 
   it('parses Yahoo and unwraps RU= links', () => {

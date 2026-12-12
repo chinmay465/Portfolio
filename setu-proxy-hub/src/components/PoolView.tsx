@@ -5,12 +5,19 @@ import type { PoolSnapshot } from '../lib/types.ts'
 
 interface Props {
   pool: PoolSnapshot | null
+  needToken: boolean
   onRefreshed: (p: PoolSnapshot) => void
 }
 
-export default function PoolView({ pool, onRefreshed }: Props) {
+export default function PoolView({ pool, needToken, onRefreshed }: Props) {
   const [err, setErr] = useState('')
-  if (!pool) return <section className="panel empty-state"><p className="muted">Loading pool…</p></section>
+  if (!pool) {
+    return (
+      <section className="panel empty-state">
+        <p className="muted" role="status">{needToken ? 'Enter the access token above to see the pool.' : 'Loading pool…'}</p>
+      </section>
+    )
+  }
 
   async function refresh() {
     setErr('')
@@ -36,7 +43,7 @@ export default function PoolView({ pool, onRefreshed }: Props) {
           <div title="Caught intercepting HTTPS with a fake certificate — never used again"><dt>Banned</dt><dd>{pool.banned}</dd></div>
           <div><dt>Progress</dt><dd>{pool.refreshing ? `${pool.progress.checked}/${pool.progress.total}` : 'idle'}</dd></div>
         </dl>
-        {err && <p className="error">{err}</p>}
+        {err && <p className="error" role="alert">{err}</p>}
         <h3 className="mini">Sources</h3>
         <table className="table">
           <tbody>

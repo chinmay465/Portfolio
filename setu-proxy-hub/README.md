@@ -44,10 +44,14 @@ Free proxies are run by strangers. Setu is built around that:
 - **No rendering of fetched pages.** The UI shows a reader view (text and links only),
   so nothing on a fetched page runs or loads resources from your real IP. `format=raw`
   responses carry `Content-Security-Policy: sandbox`.
-- **No relaying into private networks.** localhost, RFC 1918, link-local and `.local` targets are blocked.
+- **No relaying into private networks.** Targets that name localhost, `.local`/`.internal`-style or
+  single-label hosts, or a loopback, private, link-local, carrier-grade NAT or other reserved IP
+  (IPv4 or IPv6, in any spelling such as `2130706433`) are refused before any proxy is contacted,
+  on every redirect hop too. Names are resolved by the upstream proxy, never by Setu itself.
 - **Tunnel is loopback-only.** It binds `127.0.0.1` and only allows ports 443/8443 (80 with `SETU_ALLOW_HTTP`).
 - **Public deploys are locked by default.** On Render, `/api/fetch` and `/api/search`
-  only work with `SETU_TOKEN`. Without it Setu won't act as an open relay.
+  only work with `SETU_TOKEN`. Without it Setu won't act as an open relay. Relay calls are
+  rate-limited to 60 a minute per client.
 
 Don't sign in to anything important (banking, email, work) through a free proxy.
 For real privacy, use a proper VPN.
@@ -90,7 +94,9 @@ curl -X POST http://localhost:3001/api/fetch -H 'Content-Type: application/json'
 ```
 
 Response headers `X-Setu-Proxy`, `X-Setu-Exit-Ip` and `X-Setu-Final-Url` say which
-proxy served it. `format=json` returns `{ meta, body }`, and `format=reader` returns
+proxy served it. `method` is `GET` or `POST` (a `body` is only sent with `POST`), `headers`
+must be valid HTTP header names and values (hop-by-hop ones like `Host` are dropped), and
+`sticky` takes `1`/`true`. `format=json` returns `{ meta, body }`, and `format=reader` returns
 `{ meta, page: { title, blocks, links } }`.
 
 **Search API**: `GET /api/search?q=…&engine=google|duckduckgo|ddg-lite|bing|yahoo|mojeek` returns
@@ -153,7 +159,7 @@ server/
   httpClient.ts   one HTTP(S) request over a tunnel (TLS verified, gzip/br)
   pool.ts         validation, scoring, rotation, sticky sessions, eviction
   fetcher.ts      rotating fetch with retries + guarded redirects
-  search.ts       DuckDuckGo / Mojeek HTML search + parsers
+  search.ts       search over six engines (Startpage for Google) + parsers
   reader.ts       HTML → script-free reader view
   tunnelServer.ts local VPN-like proxy (CONNECT + plain HTTP + PAC)
   guard.ts        URL / host checks

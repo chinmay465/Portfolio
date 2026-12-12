@@ -35,7 +35,7 @@ export function unwrapDdg(href: string): string | null {
     const u = new URL(href, 'https://duckduckgo.com')
     const real = u.searchParams.get('uddg')
     if (real) return isWeb(real) ? real : null
-    return u.hostname.endsWith('duckduckgo.com') ? null : u.toString()
+    return u.hostname.endsWith('duckduckgo.com') || !isWeb(u.href) ? null : u.href
   } catch {
     return null
   }
@@ -49,7 +49,7 @@ export function unwrapBing(href: string): string | null {
       const real = enc.startsWith('a1') ? Buffer.from(enc.slice(2), 'base64url').toString('utf8') : ''
       return isWeb(real) ? real : null
     }
-    return u.hostname.endsWith('bing.com') ? null : u.toString()
+    return u.hostname.endsWith('bing.com') || !isWeb(u.href) ? null : u.href
   } catch {
     return null
   }
