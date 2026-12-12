@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../api";
 import { longDay, runDays, todayIST } from "../format";
 import type { StationHit, WindowsResponse } from "../types";
 import { BookingWindows } from "./BookingWindows";
+import { SlowNote } from "./SlowNote";
 import { SourceNote } from "./SourceNote";
 import { StationInput } from "./StationInput";
 
@@ -12,14 +13,27 @@ export function BookingCalendar() {
   const [board, setBoard] = useState<StationHit | null>(null);
   const [data, setData] = useState<WindowsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const ctrl = useRef<AbortController | null>(null);
 
   const run = async () => {
+    if (!date) {
+      setError("Pick a journey date.");
+      return;
+    }
+    ctrl.current?.abort();
+    const c = new AbortController();
+    ctrl.current = c;
+    setLoading(true);
     setError(null);
     try {
-      setData(await api.windows(date, train.trim() || undefined, train.trim() ? board?.code : undefined));
+      setData(await api.windows(date, train.trim() || undefined, train.trim() ? board?.code : undefined, c.signal));
     } catch (e) {
+      if ((e as Error).name === "AbortError") return;
       setData(null);
       setError((e as Error).message);
+    } finally {
+      if (ctrl.current === c) setLoading(false);
     }
   };
 
@@ -42,8 +56,8 @@ export function BookingCalendar() {
             <input id="cal-train" inputMode="numeric" placeholder="e.g. 12627" value={train} onChange={(e) => setTrain(e.target.value)} />
           </div>
           <StationInput label="Boarding station (optional)" value={board} onChange={setBoard} placeholder="Where you get on" />
-          <button type="submit" className="primary">
-            Show windows
+          <button type="submit" className="primary" disabled={loading}>
+            {loading ? "Loading…" : "Show windows"}
           </button>
         </div>
         <p className="muted small">
@@ -52,6 +66,7 @@ export function BookingCalendar() {
         </p>
       </form>
 
+      <SlowNote busy={loading} />
       {error && <p className="error" role="alert">{error}</p>}
 
       {data && (

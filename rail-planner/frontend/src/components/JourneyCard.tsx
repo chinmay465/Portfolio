@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { clock, day, dayDiff, duration, runDays, todayIST } from "../format";
+import { clock, day, dayDiff, duration, quotaName, runDays, todayIST } from "../format";
 import { classOptions, journeyPicks, journeySeat, legClass, type LegPick, type SeatState } from "../seats";
 import type { ClassChoice, Journey, Leg, RouteResponse, SeatResult } from "../types";
 import { BookingWindows } from "./BookingWindows";
@@ -301,7 +301,7 @@ function CheckedAt({ picks, seats, quota, onRefresh }: { picks: LegPick[]; seats
   if (!times.length) return null;
   return (
     <span className="muted small">
-      {quota} quota · checked {clock(times[0])} ·{" "}
+      {quotaName(quota)} quota · checked {clock(times[0])} ·{" "}
       <button type="button" className="link" onClick={onRefresh}>
         Refresh
       </button>

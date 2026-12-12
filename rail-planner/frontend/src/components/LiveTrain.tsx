@@ -6,7 +6,8 @@ import { LiveStatus } from "./LiveStatus";
 export function LiveTrain() {
   const [text, setText] = useState("");
   const [run, setRun] = useState("");
-  const [query, setQuery] = useState<{ train: string; date?: string } | null>(null);
+  // n changes on every submit, so asking again for the same train re-checks it (free within 2 minutes: cached).
+  const [query, setQuery] = useState<{ train: string; date?: string; n: number } | null>(null);
 
   return (
     <div className="calendar">
@@ -15,13 +16,13 @@ export function LiveTrain() {
         onSubmit={(e) => {
           e.preventDefault();
           const train = text.trim();
-          if (train) setQuery({ train, date: run || undefined });
+          if (train) setQuery((q) => ({ train, date: run || undefined, n: (q?.n ?? 0) + 1 }));
         }}
       >
         <div className="row">
           <div className="field">
             <label htmlFor="live-train">Train number</label>
-            <input id="live-train" inputMode="numeric" placeholder="e.g. 12627" value={text} onChange={(e) => setText(e.target.value)} />
+            <input id="live-train" inputMode="numeric" placeholder="e.g. 12627" required value={text} onChange={(e) => setText(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="live-run">Run</label>
@@ -45,7 +46,7 @@ export function LiveTrain() {
       {query && (
         <section className="card">
           <h2>Train {query.train}</h2>
-          <LiveStatus key={query.train + (query.date ?? "")} train={query.train} date={query.date} />
+          <LiveStatus key={query.n} train={query.train} date={query.date} />
         </section>
       )}
     </div>

@@ -35,7 +35,7 @@ export function countdown(targetIso: string, now: number): string {
   if (d > 0) return `in ${d}d ${h}h`;
   if (h > 0) return `in ${h}h ${m}m`;
   if (m > 0) return `in ${m}m`;
-  return `in ${s}s`;
+  return "in under 1m"; // the page re-renders every 30 s, so a seconds count would be stale
 }
 
 export function todayIST(offsetDays = 0): string {
@@ -43,17 +43,15 @@ export function todayIST(offsetDays = 0): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d);
 }
 
-export const CLASS_LABELS: Record<string, string> = {
-  "1A": "First AC",
-  "2A": "AC 2 Tier",
-  "3A": "AC 3 Tier",
-  "3E": "AC 3 Economy",
-  CC: "AC Chair Car",
-  EC: "Executive Chair",
-  SL: "Sleeper",
-  "2S": "Second Sitting",
-  FC: "First Class",
-};
+/** RailRadar / IRCTC quota codes the seat check supports, with their names. */
+export const QUOTAS: [string, string][] = [
+  ["GN", "General"],
+  ["TQ", "Tatkal"],
+  ["PT", "Premium Tatkal"],
+  ["LD", "Ladies"],
+  ["SS", "Senior citizen"],
+];
+export const quotaName = (code: string) => QUOTAS.find(([c]) => c === code)?.[1] ?? code;
 
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 

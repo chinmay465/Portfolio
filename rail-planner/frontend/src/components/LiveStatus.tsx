@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { clock, day } from "../format";
 import type { LiveResponse, LiveStop } from "../types";
+import { SlowNote } from "./SlowNote";
 
 type Props = {
   train: string;
@@ -13,8 +14,10 @@ type Props = {
 
 function delayText(min: number | null): string {
   if (min === null) return "Delay unknown";
-  if (min <= 0) return min < 0 ? `${-min} min early` : "On time";
-  return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min late` : `${min} min late`;
+  if (min === 0) return "On time";
+  const a = Math.abs(min);
+  const span = a < 60 ? `${a} min` : `${Math.floor(a / 60)} h${a % 60 ? ` ${a % 60} min` : ""}`;
+  return `${span} ${min < 0 ? "early" : "late"}`;
 }
 
 function mapsLink(lat: number, lng: number): string {
@@ -32,24 +35,45 @@ export function LiveStatus({ train, date, compact = false }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [all, setAll] = useState(!compact);
+  const ctrl = useRef<AbortController | null>(null);
 
   const load = useCallback(
     (fresh: boolean) => {
+      ctrl.current?.abort();
+      const c = new AbortController();
+      ctrl.current = c;
       setLoading(true);
       setError(null);
       api
-        .live(train, date, fresh)
+        .live(train, date, fresh, c.signal)
         .then(setData)
-        .catch((e: Error) => setError(e.message))
-        .finally(() => setLoading(false));
+        .catch((e: Error) => e.name !== "AbortError" && setError(e.message))
+        .finally(() => ctrl.current === c && setLoading(false));
     },
     [train, date],
   );
 
-  useEffect(() => load(false), [load]);
+  useEffect(() => {
+    load(false);
+    return () => ctrl.current?.abort();
+  }, [load]);
 
-  if (error) return <p className="error small">{error}</p>;
-  if (!data) return <p className="muted small">Checking where {train} is…</p>;
+  if (error)
+    return (
+      <p className="error small" role="alert">
+        {error}{" "}
+        <button type="button" className="link" onClick={() => load(false)}>
+          Try again
+        </button>
+      </p>
+    );
+  if (!data)
+    return (
+      <>
+        <p className="muted small">Checking where {train} is…</p>
+        <SlowNote busy={loading} />
+      </>
+    );
   if (!data.source) return <p className="muted small">{data.message}</p>;
   if (data.error || !data.live)
     return (
@@ -151,6 +175,7 @@ export function LiveStatus({ train, date, compact = false }: Props) {
 function StopRow({ s }: { s: LiveStop }) {
   const sched = s.sched_arr ?? s.sched_dep;
   const actual = s.actual_dep ?? s.actual_arr;
+  const verb = s.actual_dep ? "left" : "arrived";
   return (
     <li className={`${s.passed ? "passed" : ""} ${s.current ? "current" : ""}`}>
       <span className="code">{s.code}</span>
@@ -158,7 +183,10 @@ function StopRow({ s }: { s: LiveStop }) {
       <span className="times">
         {sched && clock(sched)}
         {actual ? (
-          <span className={(s.delay_minutes ?? 0) > 0 ? "late" : "ok"}> · left {clock(actual)}</span>
+          <span className={(s.delay_minutes ?? 0) > 0 ? "late" : "ok"}>
+            {" "}
+            · {verb} {clock(actual)}
+          </span>
         ) : (
           s.expected && s.expected !== sched && <span className="late"> · exp {clock(s.expected)}</span>
         )}

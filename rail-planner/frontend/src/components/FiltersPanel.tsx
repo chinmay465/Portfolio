@@ -1,15 +1,8 @@
+import { QUOTAS, quotaName } from "../format";
 import { DEFAULT_SEATS, DEFAULT_TOLERANCE, type SeatPrefs, type Tolerance, type TrainRef, type ViaStop } from "../types";
 import { TrainPicker } from "./TrainPicker";
 import { NumberField, Slider } from "./controls";
 import { ViaPicker } from "./ViaPicker";
-
-const QUOTAS: [string, string][] = [
-  ["GN", "General"],
-  ["TQ", "Tatkal"],
-  ["PT", "Premium Tatkal"],
-  ["LD", "Ladies"],
-  ["SS", "Senior citizen"],
-];
 
 export type Draft = { tol: Tolerance; via: ViaStop[]; trains: TrainRef[]; seats: SeatPrefs };
 
@@ -150,7 +143,7 @@ export function FiltersPanel({ draft, onChange, onCancel, live, month }: Props) 
         </div>
         <p className="hint small">
           {live === false
-            ? "Seat availability needs live data (RailRadar key)."
+            ? "Seat availability isn't set up on this server (it needs a RailRadar API key)."
             : `Each train leg is one RailRadar request (cached 15 min). 0 turns auto-check off; you can still check any route by hand.${
                 month != null ? ` ${month} requests used this month.` : ""
               }`}
@@ -199,7 +192,7 @@ export function filterSummary(tol: Tolerance, via: ViaStop[], seats: SeatPrefs):
     chips.push(`Reach by ${d} ${tol.arrive_by_time || "23:59"}`);
   }
   if (tol.sleep_on) chips.push(`Sleep ${tol.sleep_hours} h`);
-  if (seats.quota !== "GN") chips.push(QUOTAS.find(([c]) => c === seats.quota)?.[1] ?? seats.quota);
+  if (seats.quota !== "GN") chips.push(`${quotaName(seats.quota)} quota`);
   if (seats.hide_unavailable) chips.push(seats.rac_ok ? "Seats/RAC only" : "Confirmed seats only");
   if (tol.nearby_km !== DEFAULT_TOLERANCE.nearby_km) chips.push(`Nearby ${tol.nearby_km} km`);
   if (tol.min_transfer_min !== DEFAULT_TOLERANCE.min_transfer_min) chips.push(`Change ≥ ${tol.min_transfer_min} min`);
