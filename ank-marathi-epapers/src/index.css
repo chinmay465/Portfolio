@@ -189,6 +189,13 @@ select {
   letter-spacing: -0.01em;
 }
 
+.hero__zone {
+  margin-top: 0.35rem;
+  font-family: var(--font-ui);
+  font-size: var(--step-0);
+  color: var(--muted);
+}
+
 .progress {
   display: flex;
   flex-direction: column;

@@ -8,10 +8,10 @@ A bilingual (Marathi / English) hub for today's Marathi epapers. Pick a paper an
 
 ## Features
 
-- Today's date in Marathi, with Devanagari numerals and Marathi month and weekday names
-- **Read today:** a paper is marked as read when you open it, and the marks reset at midnight. A progress row in the header tracks what you've read
+- Today's date in Marathi, with Devanagari numerals and Marathi month and weekday names. It's the date in India (labelled IST), so it matches the issue the links open wherever you are
+- **Read today:** a paper is marked as read when you open it, and the marks reset at midnight IST. A progress row in the header tracks what you've read
 - **Favourites:** pinned to the top and saved across visits
-- **City and date links:** pick a city and an issue date, and each paper opens straight to that city's edition for that date. Sakal, Lokmat and Pudhari support this. Tarun Bharat, Loksatta and Maharashtra Times open the city's latest issue (their links can't pick a date). The others open their epaper home, because their sites didn't expose edition links
+- **City and date links:** pick a city and an issue date, and each paper opens straight to that city's edition for that date. Sakal, Lokmat and Pudhari support this. Tarun Bharat, Loksatta and Maharashtra Times open the city's latest issue (their links can't pick a date). The others open their epaper home, because their sites didn't expose edition links. Publishers date their issues in IST, so "today" (the default date and the picker's latest date) is today in India, not on your device: in New York on the evening of 9 December you get the 10 December issue, and in Sydney early on 10 December you still get the 9th
 - **City filter:** Pune by default. Papers with no edition in your city are greyed out, with a "Not available for Pune" tooltip, and open their main epaper if clicked
 - Search in either script (`लोक` or `lok` both work); press `/` to focus search
 - Light and dark themes, a Marathi/English UI toggle, and an installable PWA manifest
@@ -27,7 +27,7 @@ src/
   data/papers.ts        paper + city catalogue (add a paper here)
   data/papers.test.ts   every paper's deep links, pinned to the publisher URLs
   i18n.ts               typed Marathi/English strings
-  lib/format.ts         Devanagari numerals, Marathi dates, search matching (+ tests)
+  lib/format.ts         Devanagari numerals, Marathi dates, IST day, search matching (+ tests)
   lib/storage.ts        localStorage-backed state with validators and in-memory fallback
   lib/online.ts         online/offline status hook
   lib/precache.ts       service worker precache list (+ tests)
@@ -35,6 +35,7 @@ src/
   components/PaperCard.tsx
   App.tsx
   App.storage.test.tsx  App renders with defaults when stored values are bad
+  App.ist.test.tsx      header, picker, links and read marks follow IST in US and Australian time zones
 ```
 
 ## Run

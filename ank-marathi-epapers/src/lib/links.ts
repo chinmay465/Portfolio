@@ -1,4 +1,5 @@
 import type { CityId, IssueDate, Paper } from '../data/papers'
+import { istDate } from './format'
 
 /**
  * - `dated`: opens the chosen city's edition for the chosen date
@@ -26,8 +27,9 @@ export function resolveLink(paper: Paper, city: CityId | null, date: IssueDate):
   }
 }
 
+/** Today's issue at instant `d`: the IST calendar date, since publishers date issues in IST. */
 export function toIssueDate(d: Date): IssueDate {
-  return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() }
+  return istDate(d)
 }
 
 /** Parses an <input type="date"> value (YYYY-MM-DD). Returns null for anything else. */

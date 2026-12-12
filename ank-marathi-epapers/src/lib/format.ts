@@ -20,16 +20,17 @@ export interface DateParts {
   date: string
 }
 
-export function formatDate(d: Date, lang: Lang): DateParts {
-  const day = d.getDate()
-  const year = d.getFullYear()
+/** Weekday and long date for a calendar date (the header passes today's IST date). */
+export function formatDate({ y: year, m, d: day }: IssueDate, lang: Lang): DateParts {
+  // Weekday from the calendar date itself, so the device's time zone can't shift it.
+  const weekday = new Date(Date.UTC(year, m - 1, day)).getUTCDay()
   if (lang === 'mr') {
     return {
-      weekday: DAYS_MR[d.getDay()],
-      date: `${toDevanagari(day)} ${MONTHS_MR[d.getMonth()]} ${toDevanagari(year)}`,
+      weekday: DAYS_MR[weekday],
+      date: `${toDevanagari(day)} ${MONTHS_MR[m - 1]} ${toDevanagari(year)}`,
     }
   }
-  return { weekday: DAYS_EN[d.getDay()], date: `${day} ${MONTHS_EN[d.getMonth()]} ${year}` }
+  return { weekday: DAYS_EN[weekday], date: `${day} ${MONTHS_EN[m - 1]} ${year}` }
 }
 
 const MONTHS_EN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -39,11 +40,26 @@ export function formatShortDate({ m, d }: IssueDate, lang: Lang): string {
   return lang === 'mr' ? `${toDevanagari(d)} ${MONTHS_MR[m - 1]}` : `${d} ${MONTHS_EN_SHORT[m - 1]}`
 }
 
-/** Local calendar day key, e.g. 2026-11-17. Used to reset "read today" at midnight. */
+/** Publishers date their issues in Indian Standard Time, wherever the reader is. */
+export const ISSUE_TIME_ZONE = 'Asia/Kolkata'
+
+const istFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: ISSUE_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+/** The calendar date in India at instant `d`, whatever the device's time zone. */
+export function istDate(d: Date): IssueDate {
+  const parts = Object.fromEntries(istFormat.formatToParts(d).map((p) => [p.type, p.value]))
+  return { y: Number(parts.year), m: Number(parts.month), d: Number(parts.day) }
+}
+
+/** IST calendar day key, e.g. 2026-11-17. The picker's max, and resets "read today" at IST midnight. */
 export function dayKey(d: Date): string {
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${day}`
+  const { y, m, d: day } = istDate(d)
+  return `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
 /** Case- and script-insensitive match against both names. */
