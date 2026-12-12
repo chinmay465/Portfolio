@@ -33,10 +33,10 @@ export default function App() {
   }, [])
 
   const handleStart = useCallback(
-    async (body: StartBody) => {
+    async (body: StartBody, accessToken?: string) => {
       setNotice('')
       try {
-        await startMonitor(body)
+        await startMonitor(body, accessToken)
       } catch (e) {
         setNotice(e instanceof Error ? e.message : 'Failed to start.')
         return

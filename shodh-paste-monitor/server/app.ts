@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,6 +28,25 @@ export interface AppOptions {
   distDir?: string | null
   /** Rejects URLs the server must not fetch. Tests swap in a fake resolver here. */
   checkUrl?: (url: string) => Promise<unknown>
+  /**
+   * Token that unlocks html sources and Setu routing (SHODH_TOKEN by default).
+   * Without one those sources are turned off, since they make this server fetch
+   * arbitrary URLs and can spend its SETU_TOKEN. Pass null to turn them off.
+   */
+  accessToken?: string | null
+}
+
+/** html sources and anything routed through Setu need the access token. */
+function needsToken(sources: SourceSpec[]): boolean {
+  return sources.some((s) => s.type === 'html' || Boolean((s.options as { viaSetu?: unknown } | undefined)?.viaSetu))
+}
+
+function hasToken(req: Request, token: string): boolean {
+  const m = /^Bearer\s+(.+)$/i.exec(req.get('authorization') ?? '')
+  if (!m) return false
+  // Compare digests so the check takes the same time whatever the input.
+  const digest = (v: string) => crypto.createHash('sha256').update(v).digest()
+  return crypto.timingSafeEqual(digest(m[1].trim()), digest(token))
 }
 
 /** Check every html source's archive URL up front, so a bad one is a 400 instead of a feed error. */
@@ -51,6 +71,7 @@ export function createApp({
   buildProviders = defaultBuildProviders,
   distDir = defaultDistDir,
   checkUrl = assertPublicUrl,
+  accessToken = process.env.SHODH_TOKEN?.trim() || null,
 }: AppOptions = {}): { app: Express; monitor: Monitor } {
   const app = express()
   app.use(express.json())
@@ -111,6 +132,17 @@ export function createApp({
     const interval = Math.max(2000, Number(body.intervalMs) || 10000)
     const sources: SourceSpec[] = Array.isArray(body.sources) && body.sources.length ? body.sources : [{ type: 'mock' }]
 
+    if (needsToken(sources)) {
+      if (!accessToken) {
+        return res.status(403).json({
+          error: 'Custom HTML sources and Setu routing are turned off on this server. Set SHODH_TOKEN to enable them.',
+        })
+      }
+      if (!hasToken(req, accessToken)) {
+        return res.status(401).json({ error: 'Custom HTML sources and Setu routing need the access token.' })
+      }
+    }
+
     try {
       await checkSourceUrls(sources, checkUrl)
     } catch (e) {
@@ -148,9 +180,10 @@ export function createApp({
     res.json(monitor.snapshot())
   })
 
-  // Lets the UI know whether "Route through Setu" can work on this server.
+  // Lets the UI know whether "Route through Setu" can work on this server, and
+  // whether custom HTML sources are enabled (they need the access token).
   app.get('/api/capabilities', (_req: Request, res: Response) => {
-    res.json({ setu: setuConfigured() })
+    res.json({ setu: setuConfigured(), htmlSources: Boolean(accessToken) })
   })
 
   // ---- static frontend (production build) ----

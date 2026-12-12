@@ -1,9 +1,11 @@
 import type { MatchRecord, StartBody, Stats } from './types.ts'
 
-export async function startMonitor(body: StartBody): Promise<void> {
+export async function startMonitor(body: StartBody, accessToken?: string): Promise<void> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`
   const res = await fetch('/api/start', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(body),
   })
   if (!res.ok) {
@@ -12,10 +14,18 @@ export async function startMonitor(body: StartBody): Promise<void> {
   }
 }
 
-export async function getCapabilities(): Promise<{ setu: boolean }> {
+export interface Capabilities {
+  /** "Route through Setu" can work on this server. */
+  setu: boolean
+  /** Custom HTML sources are enabled (they need the server's access token). */
+  htmlSources: boolean
+}
+
+export async function getCapabilities(): Promise<Capabilities> {
   const res = await fetch('/api/capabilities')
-  if (!res.ok) return { setu: false }
-  return (await res.json()) as { setu: boolean }
+  if (!res.ok) return { setu: false, htmlSources: false }
+  const caps = (await res.json()) as Partial<Capabilities>
+  return { setu: Boolean(caps.setu), htmlSources: Boolean(caps.htmlSources) }
 }
 
 export async function stopMonitor(): Promise<void> {

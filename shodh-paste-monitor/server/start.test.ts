@@ -10,12 +10,14 @@ import { createFakeSource } from './testing/fakeSource.ts'
 // /api/start must refuse html sources that point the server at internal hosts,
 // before any provider is built or any request is made.
 
+const TOKEN = 'test-token'
 const servers: http.Server[] = []
 let built: SourceSpec[][] = []
 
 async function startApp(options: Partial<AppOptions> = {}): Promise<string> {
   const { app, monitor } = createApp({
     distDir: null,
+    accessToken: TOKEN,
     buildProviders: (sources) => {
       built.push(sources)
       return [createFakeSource().provider]
@@ -30,12 +32,10 @@ async function startApp(options: Partial<AppOptions> = {}): Promise<string> {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 }
 
-function post(base: string, body: unknown): Promise<Response> {
-  return fetch(`${base}/api/start`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+function post(base: string, body: unknown, token: string | null = TOKEN): Promise<Response> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (token) headers.Authorization = `Bearer ${token}`
+  return fetch(`${base}/api/start`, { method: 'POST', headers, body: JSON.stringify(body) })
 }
 
 const html = (options: Record<string, unknown>): SourceSpec => ({
@@ -107,5 +107,56 @@ describe('POST /api/start with html sources', () => {
     const base = await startApp()
     const res = await post(base, { keywords: ['acme'] })
     expect(res.status).toBe(200)
+  })
+})
+
+describe('access token for html sources and Setu routing', () => {
+  const publicSource = html({ archiveUrl: 'https://paste.test/recent' })
+  const publicDns = { checkUrl: (u: string) => assertPublicUrl(u, { resolve: async () => ['93.184.216.34'] }) }
+
+  it('turns html sources off when no token is configured', async () => {
+    const base = await startApp({ ...publicDns, accessToken: null })
+    const res = await post(base, { keywords: ['acme'], sources: [publicSource] })
+    expect(res.status).toBe(403)
+    expect(((await res.json()) as { error: string }).error).toMatch(/SHODH_TOKEN/)
+    expect(built).toEqual([])
+
+    const caps = (await (await fetch(`${base}/api/capabilities`)).json()) as { htmlSources: boolean }
+    expect(caps.htmlSources).toBe(false)
+  })
+
+  it.each([
+    ['no token', null],
+    ['a wrong token', 'nope'],
+  ])('returns 401 for an html source with %s', async (_label, token) => {
+    const base = await startApp(publicDns)
+    const res = await post(base, { keywords: ['acme'], sources: [publicSource] }, token)
+    expect(res.status).toBe(401)
+    expect(built).toEqual([])
+  })
+
+  it('returns 401 for viaSetu without the token, whatever the source type', async () => {
+    const base = await startApp(publicDns)
+    const res = await post(base, { keywords: ['acme'], sources: [{ type: 'mock', options: { viaSetu: true } }] }, null)
+    expect(res.status).toBe(401)
+  })
+
+  it('checks the token before looking at the URL', async () => {
+    const base = await startApp()
+    const res = await post(base, { keywords: ['acme'], sources: [html({ archiveUrl: internalUrl })] }, null)
+    expect(res.status).toBe(401)
+    expect(internalHits).toBe(0)
+  })
+
+  it('still lets anyone start mock and pastebin sources', async () => {
+    const base = await startApp({ accessToken: null })
+    const res = await post(base, { keywords: ['acme'], sources: [{ type: 'mock' }, { type: 'pastebin' }] }, null)
+    expect(res.status).toBe(200)
+  })
+
+  it('reports htmlSources in /api/capabilities when a token is set', async () => {
+    const base = await startApp()
+    const caps = (await (await fetch(`${base}/api/capabilities`)).json()) as { htmlSources: boolean }
+    expect(caps.htmlSources).toBe(true)
   })
 })
