@@ -14,7 +14,7 @@ Kavach blocks ads and trackers in every app on the phone by running a local VPN.
 - `VpnService` creates a tun interface whose **DNS server is a virtual address** (`10.111.222.53`) that exists only inside the tunnel. Only that one address is routed into the tunnel.
 - Android sends every app's DNS lookups to the VPN's DNS server, so Kavach sees all of them. Video, downloads and the rest of the traffic go straight to the network, so the phone keeps full speed and the battery cost is close to zero.
 - Each query's domain is checked against the blocklist, and a listed domain also covers its subdomains. Blocked domains get an NXDOMAIN reply. Allowed queries are forwarded over **DNS-over-HTTPS** to Cloudflare, with Quad9 as the fallback, and the answer is sent back to the app. Kavach's own traffic is excluded from the VPN, so these requests can't loop back into it.
-- The blocklist is a bundled starter list merged with [StevenBlack/hosts](https://github.com/StevenBlack/hosts) (about 76k ad and malware domains). The full list downloads on first launch and again whenever you tap **Update blocklist**.
+- The blocklist is a bundled starter list merged with [StevenBlack/hosts](https://github.com/StevenBlack/hosts) (about 76k ad and malware domains). The full list downloads on first launch and again whenever you tap **Update list**. If a download fails, Kavach keeps using the list it already has.
 
 ## Features
 
@@ -48,7 +48,7 @@ Requirements: Android Studio (Ladybug or newer) or JDK 17 + Android SDK 35.
 
 ```bash
 ./gradlew assembleDebug        # APK → app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # packet + blocklist unit tests
+./gradlew testDebugUnitTest    # packet, blocklist, rule and DoH unit tests
 ```
 
 **From GitHub instead of a PC:** the repo's CI (`.github/workflows/ci.yml`, job `kavach`) runs the tests and builds the APK on every push and PR. Download `kavach-debug-apk` from the run's **Artifacts** section, unzip it and install `app-debug.apk` (allow installing from unknown sources).
@@ -59,11 +59,14 @@ Requirements: Android Studio (Ladybug or newer) or JDK 17 + Android SDK 35.
 |---|---|
 | `vpn/AdBlockVpnService.kt` | Sets up the VPN, the foreground notification and start/stop |
 | `vpn/DnsTunnel.kt` | poll() loop on the tun fd; blocks or forwards each query |
+| `vpn/DohClient.kt` | DNS-over-HTTPS upstream (Cloudflare, then Quad9), no plaintext fallback |
 | `vpn/Packets.kt` | IPv4/UDP/DNS parsing and reply building, including checksums |
 | `vpn/DomainSet.kt` | Hosts-file parser and subdomain-aware matching |
-| `vpn/Blocklist.kt` | Loads, downloads and allowlists domains |
+| `vpn/DomainRules.kt` | How your blocks and allows combine with the list; checks typed domains and patterns |
+| `vpn/Blocklist.kt` | Loads and downloads the list; stores your blocks and allows |
 | `vpn/AdBlockState.kt` | StateFlows shared by the service and the UI |
 | `MainActivity.kt` | The single screen |
+| `QuickToggleActivity.kt` | The invisible **Kavach On** / **Kavach Off** launcher entries |
 
 ## Turn on automatically when an app opens
 
