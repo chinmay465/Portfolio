@@ -5,7 +5,7 @@ import express from 'express'
 import type { Express, Request, Response } from 'express'
 import { Monitor } from './monitor.ts'
 import type { MatchRecord, Stats } from './monitor.ts'
-import { setuConfigured } from './net.ts'
+import { BlockedUrlError, assertPublicUrl, setuConfigured } from './net.ts'
 import { buildProviders as defaultBuildProviders } from './providers/index.ts'
 import type { SourceSpec } from './providers/index.ts'
 
@@ -25,6 +25,22 @@ export interface AppOptions {
   buildProviders?: typeof defaultBuildProviders
   /** Where the built front end lives; null serves the API only. */
   distDir?: string | null
+  /** Rejects URLs the server must not fetch. Tests swap in a fake resolver here. */
+  checkUrl?: (url: string) => Promise<unknown>
+}
+
+/** Check every html source's archive URL up front, so a bad one is a 400 instead of a feed error. */
+async function checkSourceUrls(sources: SourceSpec[], checkUrl: (url: string) => Promise<unknown>): Promise<void> {
+  for (const spec of sources) {
+    if (spec.type !== 'html') continue
+    const opts = (spec.options ?? {}) as { archiveUrl?: unknown; baseUrl?: unknown }
+    if (typeof opts.archiveUrl !== 'string') throw new BlockedUrlError('html source needs an archiveUrl.')
+    await checkUrl(opts.archiveUrl)
+    if (opts.baseUrl !== undefined && opts.baseUrl !== '') {
+      if (typeof opts.baseUrl !== 'string') throw new BlockedUrlError('baseUrl must be a URL.')
+      await checkUrl(opts.baseUrl)
+    }
+  }
 }
 
 /**
@@ -34,6 +50,7 @@ export interface AppOptions {
 export function createApp({
   buildProviders = defaultBuildProviders,
   distDir = defaultDistDir,
+  checkUrl = assertPublicUrl,
 }: AppOptions = {}): { app: Express; monitor: Monitor } {
   const app = express()
   app.use(express.json())
@@ -84,7 +101,7 @@ export function createApp({
     })
   })
 
-  app.post('/api/start', (req: Request, res: Response) => {
+  app.post('/api/start', async (req: Request, res: Response) => {
     const body = (req.body ?? {}) as StartRequest
     const keywords = (body.keywords ?? []).map((k) => String(k).trim()).filter(Boolean)
     if (!keywords.length) {
@@ -92,7 +109,14 @@ export function createApp({
     }
 
     const interval = Math.max(2000, Number(body.intervalMs) || 10000)
-    const sources: SourceSpec[] = body.sources?.length ? body.sources : [{ type: 'mock' }]
+    const sources: SourceSpec[] = Array.isArray(body.sources) && body.sources.length ? body.sources : [{ type: 'mock' }]
+
+    try {
+      await checkSourceUrls(sources, checkUrl)
+    } catch (e) {
+      if (e instanceof BlockedUrlError) return res.status(400).json({ error: e.message })
+      return res.status(500).json({ error: 'Could not check the source URLs.' })
+    }
 
     let providers
     try {
