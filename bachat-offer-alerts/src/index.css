@@ -166,7 +166,8 @@ html, body { overflow-x: clip; }
 
 .empty { text-align: center; padding: 48px 16px; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); }
 .empty strong { display: block; color: var(--text); font-size: 16px; margin-bottom: 6px; }
-.empty .btn { margin-top: 8px; }
+/* The empty state's muted grey made this button read as disabled; use the normal button text. */
+.empty .btn { margin-top: 8px; color: var(--text); }
 .error { padding: 12px 14px; border-radius: 14px; background: rgba(255, 61, 127, 0.12); border: 1px solid rgba(255, 61, 127, 0.4); font-size: 14px; margin-bottom: 12px; }
 
 /* ---- settings ---- */
