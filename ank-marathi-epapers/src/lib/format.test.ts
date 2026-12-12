@@ -26,7 +26,7 @@ describe('num', () => {
 })
 
 describe('formatDate', () => {
-  const d = new Date(2026, 10, 17)
+  const d = { y: 2026, m: 11, d: 17 }
   it('formats Marathi with Devanagari numerals', () => {
     expect(formatDate(d, 'mr')).toEqual({ weekday: 'मंगळवार', date: '१७ नोव्हेंबर २०२६' })
   })
@@ -35,7 +35,7 @@ describe('formatDate', () => {
   })
 
   it('names every Marathi month', () => {
-    const months = Array.from({ length: 12 }, (_, m) => formatDate(new Date(2026, m, 1), 'mr').date)
+    const months = Array.from({ length: 12 }, (_, m) => formatDate({ y: 2026, m: m + 1, d: 1 }, 'mr').date)
     expect(months).toEqual([
       '१ जानेवारी २०२६',
       '१ फेब्रुवारी २०२६',
@@ -54,17 +54,17 @@ describe('formatDate', () => {
 
   it('names every Marathi weekday', () => {
     // 15–21 November 2026 runs Sunday to Saturday.
-    const days = Array.from({ length: 7 }, (_, i) => formatDate(new Date(2026, 10, 15 + i), 'mr').weekday)
+    const days = Array.from({ length: 7 }, (_, i) => formatDate({ y: 2026, m: 11, d: 15 + i }, 'mr').weekday)
     expect(days).toEqual(['रविवार', 'सोमवार', 'मंगळवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'])
   })
 
   it('names every English weekday', () => {
-    const days = Array.from({ length: 7 }, (_, i) => formatDate(new Date(2026, 10, 15 + i), 'en').weekday)
+    const days = Array.from({ length: 7 }, (_, i) => formatDate({ y: 2026, m: 11, d: 15 + i }, 'en').weekday)
     expect(days).toEqual(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
   })
 
   it('writes two-digit days and the year in Devanagari', () => {
-    expect(formatDate(new Date(2027, 0, 31), 'mr')).toEqual({ weekday: 'रविवार', date: '३१ जानेवारी २०२७' })
+    expect(formatDate({ y: 2027, m: 1, d: 31 }, 'mr')).toEqual({ weekday: 'रविवार', date: '३१ जानेवारी २०२७' })
   })
 })
 

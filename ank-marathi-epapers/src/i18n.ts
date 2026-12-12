@@ -39,6 +39,7 @@ const strings = {
   },
   opensHome: { mr: 'मुख्य ई-पेपर उघडेल', en: 'Opens the main epaper' },
   issueDate: { mr: 'अंकाची तारीख', en: 'Issue date' },
+  istLabel: { mr: 'भारतीय प्रमाणवेळेनुसार', en: 'India time (IST)' },
   today: { mr: 'आज', en: 'Today' },
   addFav: { mr: 'आवडत्यांमध्ये जोडा', en: 'Add to favourites' },
   removeFav: { mr: 'आवडत्यांमधून काढा', en: 'Remove from favourites' },

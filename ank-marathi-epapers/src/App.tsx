@@ -53,12 +53,15 @@ export default function App() {
 
   const online = useOnline()
   const now = useToday()
+  // Publishers date issues in IST, so "today" (header, picker max, read marks, links)
+  // is the date in India, not on the device.
   const today = dayKey(now)
+  const todayIssue = toIssueDate(now)
   const readIds = log.day === today ? log.ids : []
-  const { weekday, date } = formatDate(now, lang)
+  const { weekday, date } = formatDate(todayIssue, lang)
   // Empty or invalid input (or a future date) means "today's issue".
   const picked = parseIssueDate(issueValue)
-  const issueDate = picked && issueValue <= today ? picked : toIssueDate(now)
+  const issueDate = picked && issueValue <= today ? picked : todayIssue
   const isToday = !picked || issueValue >= today
 
   useEffect(() => {
@@ -172,6 +175,7 @@ export default function App() {
           <h1 id="today" className="hero__date">
             <span className="hero__weekday">{weekday}</span>
             <span className="hero__day">{date}</span>
+            <span className="hero__zone">{t('istLabel', lang)}</span>
           </h1>
 
           <div className="progress" role="status">
