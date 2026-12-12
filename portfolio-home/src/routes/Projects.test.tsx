@@ -13,14 +13,14 @@ const names = (ids: ProjectId[]) => ids.map((id) => projects.find((p) => p.id ==
 async function open(url: string) {
   const router = createMemoryRouter([{ path: '/projects', Component: Projects }], { initialEntries: [url] })
   render(<RouterProvider router={router} />)
-  await screen.findByRole('tablist', { name: 'Filter projects' })
+  await screen.findByRole('group', { name: 'Filter projects' })
   return router
 }
 
 const cards = () =>
   [...document.querySelectorAll('article.pcx')].map((card) => within(card as HTMLElement).getByRole('heading').textContent)
 
-const selected = () => screen.getByRole('tab', { selected: true }).firstChild?.textContent
+const selected = () => screen.getByRole('button', { pressed: true }).firstChild?.textContent
 
 describe('/projects filter', () => {
   it('shows every app by default', async () => {
@@ -48,20 +48,27 @@ describe('/projects filter', () => {
     expect(selected()).toBe('All')
   })
 
-  it('counts each filter on its tab', async () => {
+  it('counts each filter on its button', async () => {
     await open('/projects')
-    const count = (label: string) => screen.getByRole('tab', { name: new RegExp(`^${label}`) }).querySelector('span')?.textContent
+    const count = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}`) }).querySelector('span')?.textContent
     expect(count('All')).toBe(String(projects.length))
     expect(count('Web apps')).toBe('6')
     expect(count('Android apps')).toBe('3')
   })
 
-  it('updates the URL and the cards when a tab is pressed', async () => {
+  it('says which code is private and how many apps share the repository', async () => {
+    await open('/projects')
+    const coded = projects.filter((p) => p.code).length
+    expect(document.body.textContent).toContain(`${coded} of them share`)
+    expect(document.body.textContent).toContain("Swar's code is private")
+  })
+
+  it('updates the URL and the cards when a filter is pressed', async () => {
     const router = await open('/projects')
-    fireEvent.click(screen.getByRole('tab', { name: /^Android apps/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Android apps/ }))
     expect(router.state.location.search).toBe('?type=android')
     expect(cards()).toEqual(names(['bachat', 'kavach', 'swar']))
-    fireEvent.click(screen.getByRole('tab', { name: /^All/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^All/ }))
     expect(router.state.location.search).toBe('')
     expect(cards()).toHaveLength(projects.length)
   })

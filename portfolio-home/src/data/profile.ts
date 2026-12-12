@@ -235,7 +235,7 @@ export const journey: Stage[] = [
     org: 'KredX and eight side projects',
     points: [
       'Mentoring and reviewing code across the frontend team',
-      'Ships side projects end to end with AI pair-programming: five web apps live on Render, two Android apps built and privacy-checked in CI',
+      'Ships side projects end to end with AI pair-programming: six web apps live on Render and three Android apps, each built and tested in CI',
     ],
     route: 1,
   },

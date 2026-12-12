@@ -8,6 +8,7 @@ import ProjectCard from '../components/ProjectCard'
 import ImpactRow from '../components/ImpactRow'
 import RevealHeading from '../components/RevealHeading'
 import ContactCard from '../components/ContactCard'
+import PreviewHint from '../components/PreviewHint'
 import AllProjectsCta from '../components/AllProjectsCta'
 
 const FEATURED = ['rail', 'kavach', 'swar', 'ekatra'] as const
@@ -28,7 +29,9 @@ export default function Home() {
       <section className="sec" aria-labelledby="work-title">
         <div className="section-head">
           <RevealHeading id="work-title" text="Selected work" />
-          <p>Side projects I designed and built end to end. Hover a card to play its preview.</p>
+          <p>
+            Side projects I designed and built end to end. <PreviewHint />
+          </p>
         </div>
         <div className="pgrid pgrid-4 rail-mobile">
           {featured.map((p, i) => (

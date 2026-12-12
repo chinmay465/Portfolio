@@ -29,7 +29,7 @@ export default function AllProjectsCta() {
       <span className="all-text">
         <strong>Explore all {projects.length} projects</strong>
         <span>
-          {web} web apps and {android} Android apps, each with a live demo or download, its code and the story behind it
+          {web} web apps you can try live and {android} Android apps, each with the story of how it was built
         </span>
       </span>
       <span ref={arrow} className="all-arrow" aria-hidden="true">
