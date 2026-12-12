@@ -22,11 +22,13 @@ export default function SourcesView({ status, settings, now, onSave }: Props) {
     ...settings.channels.map((c) => ({ id: `tg:${c.toLowerCase()}`, name: `@${c}`, note: `t.me/${c}`, own: true })),
   ]
 
-  async function saveChannels(channels: string[]) {
+  async function saveChannels(channels: string[]): Promise<boolean> {
     try {
       await onSave({ ...settings, channels })
+      return true
     } catch (e) {
       setErr(errorText(e))
+      return false
     }
   }
 
@@ -45,8 +47,8 @@ export default function SourcesView({ status, settings, now, onSave }: Props) {
       return
     }
     setErr(null)
-    setInput('')
-    await saveChannels([...settings.channels, ch])
+    // Keep what they typed if the save fails, so they can retry.
+    if (await saveChannels([...settings.channels, ch])) setInput('')
   }
 
   return (

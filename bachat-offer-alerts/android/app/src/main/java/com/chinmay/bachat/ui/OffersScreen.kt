@@ -273,7 +273,7 @@ private fun DealCard(deal: Deal, m: Match, threshold: Int, now: Long) {
                     colors = ButtonDefaults.buttonColors(containerColor = if (wow) B.hot else B.lime, contentColor = B.onLime),
                     shape = RoundedCornerShape(12.dp),
                 ) { Text("Open deal") }
-                if (deal.url != deal.postUrl) OutlinedButton(onClick = { go(deal.postUrl) }, shape = RoundedCornerShape(12.dp)) { Text("Post", color = B.text) }
+                if (deal.url != deal.postUrl) OutlinedButton(onClick = { go(deal.postUrl) }, shape = RoundedCornerShape(12.dp)) { Text("View post", color = B.text) }
             }
             if (!m.matches) Text("No alert: ${m.reason}", fontSize = 12.sp, color = B.muted)
         }

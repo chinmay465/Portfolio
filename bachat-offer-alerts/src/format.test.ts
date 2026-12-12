@@ -25,10 +25,17 @@ describe('deal card labels', () => {
 
 describe('error messages', () => {
   it('explains a sleeping server, no connection and rate limits in plain words', () => {
-    expect(errorText(new ApiError(503, { error: 'Database not ready' }))).toMatch(/waking up/)
+    expect(errorText(new ApiError(503, { error: 'Database not ready', state: 'connecting' }))).toMatch(/waking up/)
+    expect(errorText(new ApiError(503))).toMatch(/waking up/)
+    expect(errorText(new ApiError(502))).toMatch(/waking up/)
     expect(errorText(new ApiError(0))).toMatch(/Check your connection/)
     expect(errorText(new ApiError(429, { error: 'Too many requests' }))).toMatch(/Wait a minute/)
     expect(errorText(new ApiError(500, { error: 'Error: boom' }))).toBe('Bachat’s server had a problem: Error: boom')
     expect(errorText(new Error('Turn on alerts first.'))).toBe('Turn on alerts first.')
+  })
+  it('shows our own server’s reason for a 503 that isn’t a cold start', () => {
+    const failed = errorText(new ApiError(503, { error: 'Database not ready', state: 'error', detail: 'ECONNREFUSED: refused' }))
+    expect(failed).toBe('Bachat’s server had a problem: ECONNREFUSED: refused')
+    expect(errorText(new ApiError(503, { error: 'Push alerts are not ready yet' }))).toBe('Bachat’s server had a problem: Push alerts are not ready yet')
   })
 })

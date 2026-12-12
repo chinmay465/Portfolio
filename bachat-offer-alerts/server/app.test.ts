@@ -189,7 +189,9 @@ describe('Bachat server when things go wrong', () => {
     try {
       const res = await fetch(url + '/api/deals')
       expect(res.status).toBe(500)
-      expect((await j(res)).error).toMatch(/connection terminated/)
+      const { error } = await j(res)
+      expect(error).toBe('Something went wrong on the server. Try again.')
+      expect(error).not.toMatch(/connection terminated/)
       // Still serving.
       expect((await fetch(url + '/api/health')).status).toBe(200)
     } finally {

@@ -12,7 +12,7 @@ export interface Feed {
 /** A failed call to Bachat's server. `status` is 0 when the server couldn't be reached at all. */
 export class ApiError extends Error {
   readonly status: number
-  readonly body: { error?: string; detail?: string; result?: string }
+  readonly body: { error?: string; detail?: string; result?: string; state?: string }
   constructor(status: number, body: ApiError['body'] = {}) {
     super(body.detail ?? body.error ?? (status ? `HTTP ${status}` : 'Network error'))
     this.name = 'ApiError'
@@ -37,6 +37,9 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 export function errorText(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 0) return 'Can’t reach Bachat’s server. Check your connection.'
+    // A 503 that our own server explains (database failed for good, push alerts not set up) isn't a cold start.
+    const explained = err.body.state === 'error' || (err.body.state === undefined && !!(err.body.error || err.body.detail))
+    if (err.status === 503 && explained) return `Bachat’s server had a problem: ${err.message}`
     if (err.status === 503 || err.status === 502 || err.status === 504) return 'Bachat’s server is waking up. This can take up to a minute after a quiet spell.'
     if (err.status === 429) return 'Too many requests from this device. Wait a minute and try again.'
     return `Bachat’s server had a problem: ${err.message}`

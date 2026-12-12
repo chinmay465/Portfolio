@@ -135,8 +135,8 @@ html, body { overflow-x: clip; }
 }
 .tag::before { content: ''; position: absolute; top: 8px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--panel); }
 .tag strong { font-size: 24px; font-weight: 800; letter-spacing: -0.8px; line-height: 1; font-variant-numeric: tabular-nums; margin-top: 6px; }
-.tag span { font-size: 10px; text-transform: uppercase; letter-spacing: 0.9px; color: color-mix(in oklab, var(--muted) 70%, var(--text)); margin-top: 4px; }
-.tag .upto { font-size: 9px; color: var(--amber); letter-spacing: 0.6px; margin: 0 0 2px; }
+.tag > span:not(.sr-only) { font-size: 10px; text-transform: uppercase; letter-spacing: 0.9px; color: color-mix(in oklab, var(--muted) 70%, var(--text)); margin-top: 4px; }
+.tag > span.upto { font-size: 9px; color: var(--amber); letter-spacing: 0.6px; margin: 0 0 2px; }
 .wow-deal .tag { background: linear-gradient(160deg, rgba(255, 61, 127, 0.35), rgba(255, 176, 32, 0.22)); }
 .wow-deal .tag strong { color: #fff; text-shadow: 0 0 18px rgba(255, 61, 127, 0.8); }
 

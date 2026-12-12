@@ -143,6 +143,9 @@ data class Settings(
     )
 
     companion object {
+        /** Most Telegram channels a person can add (MAX_CHANNELS in shared/types.ts). */
+        const val MAX_CHANNELS = 10
+
         private fun clamp(v: Double?, lo: Int, hi: Int, d: Int) = v?.let { Math.round(it).toInt().coerceIn(lo, hi) } ?: d
         private fun words(v: Any?) = v.list().filterIsInstance<String>().map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct().take(30)
 
@@ -168,7 +171,7 @@ data class Settings(
                 keywords = words(m["keywords"]),
                 muted = words(m["muted"]),
                 quiet = Quiet(q.bool("enabled") ?: false, clamp(q.num("from"), 0, 23, 23), clamp(q.num("to"), 0, 23, 7)),
-                channels = m["channels"].list().filterIsInstance<String>().mapNotNull { cleanChannel(it) }.distinct().take(10),
+                channels = m["channels"].list().filterIsInstance<String>().mapNotNull { cleanChannel(it) }.distinct().take(MAX_CHANNELS),
                 intervalMinutes = clamp(m.num("intervalMinutes"), 15, 360, 15),
             )
         }

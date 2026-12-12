@@ -57,7 +57,7 @@ export default function FeedView({ deals, settings, now, loading, checking }: Pr
           : { title: 'No earlier offers', hint: 'Offers from the last three days show here.' }
 
   return (
-    <section aria-label="Offers">
+    <section>
       {wowNow > 0 && (
         <div className="wow" role="status">
           <span className="siren" aria-hidden="true">🚨</span>

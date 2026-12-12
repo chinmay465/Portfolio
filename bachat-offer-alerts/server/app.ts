@@ -148,7 +148,8 @@ export function createApp(opts: AppOptions): express.Express {
       })
       res.json({ fresh: true, summary: await scanning })
     } catch (err) {
-      res.status(500).json({ error: describeError(err) })
+      console.error('scan failed:', describeError(err))
+      res.status(500).json({ error: 'The check didn’t finish. Try again in a few minutes.' })
     }
   }))
 
@@ -225,7 +226,7 @@ export function createApp(opts: AppOptions): express.Express {
       return
     }
     console.error('api error:', describeError(err))
-    res.status(500).json({ error: describeError(err) })
+    res.status(500).json({ error: 'Something went wrong on the server. Try again.' })
   })
 
   // ---- the PWA ----
