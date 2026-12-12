@@ -108,6 +108,7 @@ jobs:
           cache: npm
           cache-dependency-path: ank-marathi-epapers/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm test
       - run: npm run build
       - name: Smoke test

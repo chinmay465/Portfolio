@@ -56,7 +56,7 @@ const strings = {
   theme: { mr: 'रंगसंगती बदला', en: 'Switch theme' },
   language: { mr: 'Switch to English', en: 'मराठीत पाहा' },
   footer: {
-    mr: 'प्रत्येक दुवा प्रकाशकाच्या अधिकृत ई-पेपरवर जातो. काही वृत्तपत्रांचा पूर्ण अंक वाचण्यासाठी मोफत नोंदणी किंवा सदस्यत्व लागते — त्यातूनच पत्रकारितेला आधार मिळतो.',
+    mr: 'प्रत्येक दुवा प्रकाशकाच्या अधिकृत ई-पेपरवर जातो. काही वृत्तपत्रांचे पूर्ण अंक वाचण्यासाठी मोफत नोंदणी किंवा सदस्यत्व लागते — त्यातूनच पत्रकारितेला आधार मिळतो.',
     en: "Every link opens the publisher's official epaper. Some papers ask for a free sign-up or a subscription to read the full issue — that's what keeps the journalism going.",
   },
   shortcut: { mr: 'शोधण्यासाठी / दाबा', en: 'Press / to search' },
