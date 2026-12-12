@@ -48,3 +48,23 @@ describe('VisitorStore', () => {
     ])
   })
 })
+
+describe('VisitorStore windows', () => {
+  it('uses the same IST calendar days for totals, the chart and the lists', async () => {
+    const own = await openDb(undefined, 'memory://')
+    const s = new VisitorStore(own)
+    await s.migrate()
+    // 23:30 IST on 19 Nov: outside a 7-day window ending 26 Nov, though under 7×24 h before "now".
+    await s.record({ id: A, path: '/old', referrer: null, device: 'desktop' }, new Date('2026-11-19T18:00:00Z'))
+    // 00:30 IST on 20 Nov: the first day of that window.
+    await s.record({ id: B, path: '/new', referrer: null, device: 'desktop' }, new Date('2026-11-19T19:00:00Z'))
+
+    const stats = await s.stats(7, new Date('2026-11-26T04:00:00Z'))
+    expect(stats.daily[0]).toEqual({ date: '2026-11-20', visitors: 1 })
+    expect(stats.daily.reduce((n, d) => n + d.visitors, 0)).toBe(1)
+    expect(stats.last7).toBe(1)
+    expect(stats.last30).toBe(2)
+    expect(stats.pages).toEqual([{ label: '/new', visitors: 1 }])
+    await own.close()
+  })
+})

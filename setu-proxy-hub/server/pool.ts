@@ -179,7 +179,9 @@ export class ProxyPool extends EventEmitter {
 
   private async doRefresh(): Promise<void> {
     const load = this.opts.loadList ?? ((s: ProxySource) => fetchSource(s))
-    if (this.directIp === undefined) this.directIp = await this.lookupDirectIp()
+    // Looked up until it succeeds once; a failed lookup only skips the
+    // transparent-proxy check for this round instead of disabling it for good.
+    if (this.directIp === undefined) this.directIp = (await this.lookupDirectIp()) ?? undefined
 
     const results = await Promise.allSettled(this.opts.sources.map((s) => load(s)))
     const found = new Map<string, { addr: ProxyAddress; sources: string[] }>()
@@ -234,8 +236,11 @@ export class ProxyPool extends EventEmitter {
       }
     }
     await Promise.all(Array.from({ length: Math.min(this.opts.concurrency, queue.length) }, worker))
-    for (const e of this.entries.values()) if (e.pinned) alive.set(e.id, e)
-    this.entries = alive
+    // Proxies evicted or banned while the refresh ran stay out, even if they passed their check.
+    const kept = new Map<string, PoolEntry>()
+    for (const [id, e] of alive) if (this.entries.has(id) && !this.banned.has(id)) kept.set(id, e)
+    for (const e of this.entries.values()) if (e.pinned) kept.set(e.id, e)
+    this.entries = kept
   }
 
   /** Validate one proxy: it must tunnel HTTPS, return a sane judge response and hide our IP. */
@@ -284,12 +289,15 @@ export class ProxyPool extends EventEmitter {
       }
     }
     const e = this.pick(exclude)
-    if (e) this.stickies.set(key, { id: e.id, until: Date.now() + ttlMs })
+    if (e) this.bindSticky(key, e.id, ttlMs)
     return e
   }
 
   bindSticky(key: string, id: string, ttlMs = 10 * 60 * 1000): void {
-    this.stickies.set(key, { id, until: Date.now() + ttlMs })
+    const now = Date.now()
+    // One entry per hostname ever visited would grow forever; drop the expired ones now and then.
+    if (this.stickies.size >= 1000) for (const [k, s] of this.stickies) if (s.until <= now) this.stickies.delete(k)
+    this.stickies.set(key, { id, until: now + ttlMs })
   }
 
   reportSuccess(id: string, ms: number): void {
@@ -330,7 +338,8 @@ export class ProxyPool extends EventEmitter {
     return this.banned.has(id)
   }
 
-  private maybeRefill(): void {
+  /** Start a refresh in the background when the pool is low and nothing is refreshing it already. */
+  maybeRefill(): void {
     if (!this.refreshing && this.entries.size < this.opts.minAlive && this.opts.sources.length) void this.refresh()
   }
 

@@ -20,6 +20,12 @@ export function DailyChart({ daily }: Props) {
   const ticks = daily.length <= 7 ? daily.map((_, i) => i) : [0, Math.floor((daily.length - 1) / 2), daily.length - 1]
   const shown = active ?? daily.length - 1
   const focus = daily[shown]
+  const total = daily.reduce((n, d) => n + d.visitors, 0)
+  const peak = daily.reduce<Props['daily'][number] | null>((best, d) => (d.visitors > (best?.visitors ?? 0) ? d : best), null)
+  const summary = daily.length
+    ? `New visitors per day, ${dayLabel(daily[0].date)} to ${dayLabel(daily[daily.length - 1].date)}: ${total} in all` +
+      (peak ? `, most on ${dayLabel(peak.date)} with ${peak.visitors}.` : '.')
+    : 'New visitors per day: no data.'
 
   return (
     <figure className="chart">
@@ -31,7 +37,7 @@ export function DailyChart({ daily }: Props) {
           </span>
         )}
       </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="New visitors per day" onMouseLeave={() => setActive(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary} onMouseLeave={() => setActive(null)}>
         <line className="baseline" x1={PAD.left} x2={W - PAD.right} y1={PAD.top + innerH} y2={PAD.top + innerH} />
         {daily.map((d, i) => {
           const h = d.visitors ? Math.max(3, (d.visitors / max) * innerH) : 0

@@ -30,6 +30,15 @@ beforeAll(async () => {
       res.writeHead(302, { Location: '/page' })
       return res.end()
     }
+    if (req.url === '/echo') {
+      let body = ''
+      req.on('data', (c) => (body += c))
+      req.on('end', () => {
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ method: req.method, body, test: req.headers['x-test'] ?? null }))
+      })
+      return
+    }
     if (req.url === '/blocked') {
       res.writeHead(429)
       return res.end('slow down')
@@ -172,6 +181,48 @@ describe('proxy chain', () => {
     await tunnel.close()
   })
 
+  it('refresh does not bring back a proxy banned while the refresh ran', async () => {
+    const pool = new ProxyPool({
+      ...makePool().opts,
+      concurrency: 1,
+      loadList: async () => [{ host: '127.0.0.1', port: port(upstream) }, { host: '127.0.0.1', port: deadPort }],
+    })
+    const good = `127.0.0.1:${port(upstream)}`
+    const check = pool.check.bind(pool)
+    pool.check = async (addr) => {
+      const r = await check(addr)
+      // The second check runs after the first proxy joined the pool: ban it meanwhile.
+      if (addr.port === deadPort) pool.ban(good)
+      return r
+    }
+    await pool.refresh()
+    expect(pool.isBanned(good)).toBe(true)
+    expect(pool.size).toBe(0)
+  })
+
+  it('tunnel refuses private targets in any spelling', async () => {
+    const pool = makePool()
+    pool.seed([{ host: '127.0.0.1', port: port(upstream) }])
+    const tunnel = new TunnelServer(pool, { port: 0, guard: { allowHttp: false, allowPrivate: false } })
+    const tport = await tunnel.listen()
+    const connect = (target: string) =>
+      new Promise<number>((resolve) => {
+        const req = http.request({ host: '127.0.0.1', port: tport, method: 'CONNECT', path: target })
+        req.on('connect', (res, s) => {
+          s.destroy()
+          resolve(res.statusCode ?? 0)
+        })
+        req.on('error', () => resolve(0))
+        req.end()
+      })
+    const before = connects
+    for (const t of ['2130706433:443', '0x7f.1:443', 'localhost.:443', '[::ffff:127.0.0.1]:443', '169.254.169.254:443', 'intranet-box:443', '[::127.0.0.1]:443', '[2002:7f00:1::]:443']) {
+      expect(await connect(t), t).toBe(403)
+    }
+    expect(connects).toBe(before)
+    await tunnel.close()
+  })
+
   it('tunnel blocks plain http by default', async () => {
     const pool = makePool()
     const tunnel = new TunnelServer(pool, { port: 0, guard: { allowHttp: false, allowPrivate: true } })
@@ -254,6 +305,8 @@ describe('HTTP API', () => {
 
   it('requires the token', async () => {
     expect((await fetch(`${base}/api/pool`)).status).toBe(401)
+    expect((await fetch(`${base}/api/pool`, { headers: { Authorization: 'Bearer s3cre' } })).status).toBe(401)
+    expect((await fetch(`${base}/api/pool`, { headers: { Authorization: 'Bearer s3cret' } })).status).toBe(200)
     expect((await fetch(`${base}/api/config`)).status).toBe(200)
   })
 
@@ -272,6 +325,72 @@ describe('HTTP API', () => {
     expect(raw.headers.get('content-security-policy')).toContain('sandbox')
     expect(raw.headers.get('x-setu-proxy')).toBe(`127.0.0.1:${port(upstream)}`)
     expect(await raw.text()).toContain('<title>Target</title>')
+  })
+
+  it('rejects bad request headers without blaming the proxies', async () => {
+    const pool = makePool()
+    pool.seed([{ host: '127.0.0.1', port: port(upstream) }])
+    const s = createApp({ pool, guard: open, tunnel: null, token: null, locked: false }).listen(0, '127.0.0.1')
+    await new Promise((r) => s.once('listening', r))
+    const post = (body: unknown) =>
+      fetch(`http://127.0.0.1:${port(s)}/api/fetch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const url = `http://127.0.0.1:${port(target)}/echo`
+
+    for (const headers of [{ 'bad name': 'x' }, { 'X-Test': 'line\r\nInjected: 1' }, { 'X-Test': { nested: true } }, ['X-Test']]) {
+      const r = await post({ url, headers })
+      expect(r.status).toBe(400)
+    }
+    expect(pool.snapshot().proxies[0]).toMatchObject({ failures: 0, successes: 0 })
+
+    // Valid headers go through; a body is only sent with POST.
+    const get = (await (await post({ url, method: 'GET', body: 'ignored', headers: { 'X-Test': 'yes' } })).json()) as { body: string }
+    expect(JSON.parse(get.body)).toEqual({ method: 'GET', body: '', test: 'yes' })
+    const sent = (await (await post({ url, method: 'post', body: 'q=1' })).json()) as { body: string }
+    expect(JSON.parse(sent.body)).toMatchObject({ method: 'POST', body: 'q=1' })
+
+    // Not JSON, and not GET or POST.
+    expect((await fetch(`http://127.0.0.1:${port(s)}/api/fetch`, { method: 'POST', body: 'url=x' })).status).toBe(400)
+    expect((await fetch(`http://127.0.0.1:${port(s)}/api/fetch?url=${encodeURIComponent(url)}`, { method: 'DELETE' })).status).toBe(405)
+    s.close()
+  })
+
+  it('search answers 503 while the pool is empty', async () => {
+    const s = createApp({ pool: makePool(), guard: open, tunnel: null, token: null, locked: false }).listen(0, '127.0.0.1')
+    await new Promise((r) => s.once('listening', r))
+    const r = await fetch(`http://127.0.0.1:${port(s)}/api/search?q=hello`)
+    expect(r.status).toBe(503)
+    expect(((await r.json()) as { error: string }).error).toMatch(/No working proxies/)
+    s.close()
+  })
+
+  it('search with an empty pool starts a refill before answering 503', async () => {
+    let loads = 0
+    const pool = new ProxyPool({
+      sources: [{ name: 'test', url: 'https://unused.test' }],
+      judgeUrl: `http://127.0.0.1:${port(judge)}/`,
+      directIp: null,
+      refreshMs: 0,
+      minAlive: 1,
+      loadList: async () => {
+        loads++
+        return []
+      },
+    })
+    const s = createApp({ pool, guard: open, tunnel: null, token: null, locked: false }).listen(0, '127.0.0.1')
+    await new Promise((r) => s.once('listening', r))
+    const r = await fetch(`http://127.0.0.1:${port(s)}/api/search?q=hello`)
+    expect(r.status).toBe(503)
+    expect(((await r.json()) as { error: string }).error).toMatch(/warming up/)
+    expect(loads).toBe(1)
+    s.close()
+  })
+
+  it('answers HEAD on /fetch like GET, without a body', async () => {
+    const url = encodeURIComponent(`http://127.0.0.1:${port(target)}/page`)
+    const r = await fetch(`${base}/api/fetch?format=raw&url=${url}`, { method: 'HEAD', headers: { Authorization: 'Bearer s3cret' } })
+    expect(r.status).toBe(200)
+    expect(r.headers.get('x-setu-proxy')).toBe(`127.0.0.1:${port(upstream)}`)
+    expect(await r.text()).toBe('')
   })
 
   it('locked public deploy refuses to relay', async () => {

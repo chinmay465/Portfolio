@@ -15,10 +15,22 @@ const isPublicHost = env.RENDER === 'true' || env.SETU_PUBLIC === '1'
 const token = env.SETU_TOKEN?.trim() || null
 const guard = defaultGuard()
 
+/** A positive whole number from the environment, or undefined (use the default) when unset or invalid. */
+function positiveInt(name: string): number | undefined {
+  const raw = env[name]?.trim()
+  if (!raw) return undefined
+  const n = Number(raw)
+  if (Number.isInteger(n) && n > 0) return n
+  console.warn(`${name}=${raw} is not a positive whole number; using the default.`)
+  return undefined
+}
+const targetSize = positiveInt('SETU_TARGET_SIZE')
+const maxCandidates = positiveInt('SETU_MAX_CANDIDATES')
+
 const pool = new ProxyPool({
   sources: sourcesFromEnv(),
-  ...(env.SETU_TARGET_SIZE ? { targetSize: Number(env.SETU_TARGET_SIZE) } : {}),
-  ...(env.SETU_MAX_CANDIDATES ? { maxCandidates: Number(env.SETU_MAX_CANDIDATES) } : {}),
+  ...(targetSize ? { targetSize } : {}),
+  ...(maxCandidates ? { maxCandidates } : {}),
   ...(env.SETU_JUDGE_URL ? { judgeUrl: env.SETU_JUDGE_URL } : {}),
 })
 // Bring your own proxies (e.g. a paid one): SETU_SEED="1.2.3.4:8080,5.6.7.8:3128"

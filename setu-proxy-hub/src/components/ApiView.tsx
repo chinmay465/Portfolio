@@ -1,6 +1,13 @@
-export default function ApiView({ authRequired }: { authRequired: boolean }) {
+interface Props {
+  authRequired: boolean
+  /** Where this server's tunnel listens; null when it's off here, undefined while unknown. */
+  tunnelAddress: string | null | undefined
+}
+
+export default function ApiView({ authRequired, tunnelAddress }: Props) {
   const base = typeof window === 'undefined' ? 'http://localhost:3001' : window.location.origin
   const auth = authRequired ? ` -H "Authorization: Bearer $SETU_TOKEN"` : ''
+  const tunnel = tunnelAddress ?? '127.0.0.1:8899'
   return (
     <section className="panel prose">
       <h2>Use Setu from any app</h2>
@@ -8,13 +15,16 @@ export default function ApiView({ authRequired }: { authRequired: boolean }) {
 
       <h3>1. As a normal HTTP proxy (local tunnel)</h3>
       <p>Anything that supports a proxy setting works unchanged — curl, Python, Node, Playwright, your browser.</p>
-      <pre>{`curl -x http://127.0.0.1:8899 https://api.ipify.org
+      {tunnelAddress === null && (
+        <p className="muted">The tunnel is off on this server. It runs when you start Setu on your own computer, which is what these examples assume.</p>
+      )}
+      <pre>{`curl -x http://${tunnel} https://api.ipify.org
 
 # Python requests
-requests.get(url, proxies={"https": "http://127.0.0.1:8899"})
+requests.get(url, proxies={"https": "http://${tunnel}"})
 
 # Playwright
-chromium.launch({ proxy: { server: "http://127.0.0.1:8899" } })`}</pre>
+chromium.launch({ proxy: { server: "http://${tunnel}" } })`}</pre>
 
       <h3>2. Fetch API — drop-in for fetch()</h3>
       <p>

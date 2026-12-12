@@ -1,14 +1,17 @@
 import { useEffect, useRef } from 'react'
-import type { MatchRecord } from '../lib/types.ts'
+import type { MatchRecord, RunConfig } from '../lib/types.ts'
 import FeedRow from './FeedRow.tsx'
 
 interface Props {
   matches: MatchRecord[]
-  keywords: string[]
+  runConfig: RunConfig | null
   running: boolean
 }
 
-export default function Feed({ matches, keywords, running }: Props) {
+/** Rows kept on screen. Older matches stay in memory for the CSV export. */
+export const MAX_ROWS = 500
+
+export default function Feed({ matches, runConfig, running }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const atBottom = useRef(true)
 
@@ -25,23 +28,32 @@ export default function Feed({ matches, keywords, running }: Props) {
     if (el && atBottom.current) el.scrollTop = el.scrollHeight
   }, [matches])
 
-  if (!matches.length) {
-    return (
-      <div className="feed" ref={ref} onScroll={onScroll}>
-        <p className="empty">
-          {running
-            ? 'Watching… matches will appear here, newest at the bottom.'
-            : 'Add keywords and press Start. Matches append here, newest at the bottom.'}
-        </p>
-      </div>
-    )
-  }
+  const hidden = Math.max(0, matches.length - MAX_ROWS)
+  const shown = hidden ? matches.slice(hidden) : matches
 
   return (
-    <div className="feed" ref={ref} onScroll={onScroll}>
-      {matches.map((m) => (
-        <FeedRow key={m.id} match={m} keywords={keywords} />
-      ))}
+    // Focusable so keyboard users can scroll it; matches are announced separately (MatchAnnouncer).
+    <div className="feed" ref={ref} onScroll={onScroll} tabIndex={0} role="region" aria-label="Matches">
+      {matches.length === 0 ? (
+        <p className="empty">
+          {running
+            ? 'Watching… matches appear here as they’re found, newest at the bottom.'
+            : 'Add keywords and press Start. Matches appear here, newest at the bottom.'}
+        </p>
+      ) : (
+        <>
+          {hidden > 0 && (
+            <p className="trimmed">
+              Showing the latest {MAX_ROWS.toLocaleString()} of {matches.length.toLocaleString()} matches. Export CSV has them all.
+            </p>
+          )}
+          <ol className="rows">
+            {shown.map((m) => (
+              <FeedRow key={m.id} match={m} runConfig={runConfig} />
+            ))}
+          </ol>
+        </>
+      )}
     </div>
   )
 }

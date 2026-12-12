@@ -1,7 +1,7 @@
 import type http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from './app.ts'
+import { createApp, parseStart } from './app.ts'
 import type { MatchRecord, Paste, Stats } from './monitor.ts'
 import type { SourceSpec } from './providers/index.ts'
 import { createFakeSource } from './testing/fakeSource.ts'
@@ -43,12 +43,15 @@ afterAll(async () => {
 /** A minimal SSE reader over fetch: parses `data:` frames, skips `: ping` comments. */
 class Stream {
   events: StreamEvent[] = []
+  /** The server ended the stream. */
+  ended = false
   private controller = new AbortController()
   private waiters: Array<() => void> = []
 
-  static async open(): Promise<Stream> {
+  static async open(session?: string, at = base): Promise<Stream> {
     const s = new Stream()
-    const res = await fetch(`${base}/api/stream`, { signal: s.controller.signal })
+    const query = session ? `?session=${session}` : ''
+    const res = await fetch(`${at}/api/stream${query}`, { signal: s.controller.signal })
     expect(res.headers.get('content-type')).toMatch(/^text\/event-stream/)
     void s.read(res.body!)
     await s.waitFor((e) => e.type === 'status')
@@ -75,6 +78,7 @@ class Stream {
           for (const wake of this.waiters.splice(0)) wake()
         }
       }
+      this.ended = true
     } catch {
       /* aborted by close() */
     }
@@ -115,8 +119,8 @@ afterEach(async () => {
   open = []
 })
 
-async function post(pathname: string, body: unknown): Promise<Response> {
-  return fetch(`${base}${pathname}`, {
+async function post(pathname: string, body: unknown, at = base): Promise<Response> {
+  return fetch(`${at}${pathname}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -288,5 +292,192 @@ describe('SSE stream with a fake paste source', () => {
 
     expect(a.matches(fromA).map((m) => m.id)).toEqual(['fake:f1'])
     expect(b.matches(fromB).map((m) => m.id)).toEqual(['fake:f1'])
+  })
+})
+
+describe('/api/start validation', () => {
+  it.each([
+    [{ keywords: 'acme' }, /list of strings/],
+    [{ keywords: [{ toString: 'acme' }] }, /list of strings/],
+    [{ keywords: ['acme', 42] }, /list of strings/],
+    [{ keywords: ['  '] }, /At least one keyword/],
+    [{ keywords: Array.from({ length: 21 }, (_, i) => `k${i}`) }, /at most 20 keywords/],
+    [{ keywords: ['x'.repeat(101)] }, /at most 100 characters/],
+    [{ keywords: ['acme'], sources: Array.from({ length: 6 }, () => ({ type: 'mock' })) }, /at most 5 sources/],
+    [{ keywords: ['acme'], session: 'bad id!' }, /Invalid session id/],
+  ])('rejects %j', async (body, message) => {
+    const res = await post('/api/start', body)
+    expect(res.status).toBe(400)
+    expect(((await res.json()) as { error: string }).error).toMatch(message)
+  })
+
+  it('answers malformed JSON with a JSON error', async () => {
+    const res = await fetch(`${base}/api/start`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{nope' })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'The request body must be valid JSON under 32 KB.' })
+  })
+
+  it('clamps the poll interval', async () => {
+    source = createFakeSource()
+    const fast = (await (await post('/api/start', { keywords: ['acme'], intervalMs: 5 })).json()) as { config: { intervalMs: number } }
+    expect(fast.config.intervalMs).toBe(2000)
+    const slow = (await (await post('/api/start', { keywords: ['acme'], intervalMs: 1e12 })).json()) as { config: { intervalMs: number } }
+    expect(slow.config.intervalMs).toBe(3_600_000)
+  })
+
+  // Checked on parseStart directly: through /api/start an html source also needs
+  // the access token and a public URL, which start.test.ts covers.
+  it('polls a custom HTML source no faster than every 30 seconds', () => {
+    const html = { type: 'html', options: { name: 'site', archiveUrl: 'https://paste.test/', linkSelector: 'a' } }
+    expect(parseStart({ keywords: ['acme'], intervalMs: 5000, sources: [{ type: 'mock' }, html] })).toMatchObject({ intervalMs: 30_000 })
+    expect(parseStart({ keywords: ['acme'], sources: [html] })).toMatchObject({ intervalMs: 30_000 })
+    expect(parseStart({ keywords: ['acme'], intervalMs: 5000 })).toMatchObject({ intervalMs: 5000 })
+  })
+
+  it('reports its limits on /api/capabilities', async () => {
+    const caps = (await (await fetch(`${base}/api/capabilities`)).json()) as { limits: Record<string, number> }
+    expect(caps.limits).toMatchObject({ keywords: 20, minIntervalMs: 2000, minHtmlIntervalMs: 30_000, htmlItemsPerPollViaSetu: 10 })
+  })
+})
+
+describe('sessions', () => {
+  let app2: http.Server
+  let base2: string
+  const sources = new Map<string, FakeSource>()
+  // Streams for tabs A and B stay open across these tests, so neither gets reaped.
+  const tabs: Stream[] = []
+
+  beforeAll(async () => {
+    const { app } = createApp({
+      distDir: null,
+      reapAfterMs: 150,
+      maxRunning: 2,
+      // Each session's first keyword names its fake source, so tests can feed them separately.
+      buildProviders: (_specs, { keywords }) => {
+        const src = createFakeSource([], keywords[0])
+        sources.set(keywords[0], src)
+        return [src.provider]
+      },
+    })
+    await new Promise<void>((resolve) => {
+      app2 = app.listen(0, '127.0.0.1', () => resolve())
+    })
+    base2 = `http://127.0.0.1:${(app2.address() as AddressInfo).port}`
+  })
+
+  afterAll(async () => {
+    for (const id of ['tab-aaaaaaaa', 'tab-bbbbbbbb', 'tab-cccccccc']) await post('/api/stop', { session: id }, base2)
+    for (const t of tabs) t.close()
+    app2.closeAllConnections()
+    await new Promise<void>((resolve) => app2.close(() => resolve()))
+  })
+
+  it('keeps each tab’s keywords, matches and stop button to itself', async () => {
+    const a = await Stream.open('tab-aaaaaaaa', base2)
+    const b = await Stream.open('tab-bbbbbbbb', base2)
+    tabs.push(a, b)
+
+    await post('/api/start', { session: 'tab-aaaaaaaa', keywords: ['alpha'], intervalMs: 60_000 }, base2)
+    await post('/api/start', { session: 'tab-bbbbbbbb', keywords: ['bravo'], intervalMs: 60_000 }, base2)
+    await a.waitFor((e) => e.type === 'scan')
+    await b.waitFor((e) => e.type === 'scan')
+
+    // B's status never reaches A, so A never learns B's keywords.
+    const seenByA = a.events.flatMap((e) => (e.type === 'status' ? [JSON.stringify(e)] : []))
+    expect(seenByA.some((t) => t.includes('bravo'))).toBe(false)
+
+    // Stopping A leaves B running.
+    const stopped = (await (await post('/api/stop', { session: 'tab-aaaaaaaa' }, base2)).json()) as { running: boolean }
+    expect(stopped.running).toBe(false)
+    const status = (await (await fetch(`${base2}/api/status?session=tab-bbbbbbbb`)).json()) as { running: boolean; config: { keywords: string[] } }
+    expect(status).toMatchObject({ running: true, config: { keywords: ['bravo'] } })
+  })
+
+  it('caps how many monitors run at once', async () => {
+    // tab-bbbbbbbb is still running from the test above; one more fits, a third doesn't.
+    expect((await post('/api/start', { session: 'tab-aaaaaaaa', keywords: ['alpha'], intervalMs: 60_000 }, base2)).status).toBe(200)
+    const third = await post('/api/start', { session: 'tab-cccccccc', keywords: ['charlie'], intervalMs: 60_000 }, base2)
+    expect(third.status).toBe(503)
+    expect(((await third.json()) as { error: string }).error).toMatch(/capacity/)
+    // A tab that's already running can always restart with new settings.
+    expect((await post('/api/start', { session: 'tab-bbbbbbbb', keywords: ['bravo2'], intervalMs: 60_000 }, base2)).status).toBe(200)
+  })
+
+  it('stops a tab’s monitor once its stream has been gone a while', async () => {
+    const s = await Stream.open('tab-cccccccc', base2)
+    await post('/api/stop', { session: 'tab-aaaaaaaa' }, base2)
+    await post('/api/start', { session: 'tab-cccccccc', keywords: ['charlie'], intervalMs: 20 }, base2)
+    await s.waitFor((e) => e.type === 'scan')
+    s.close()
+
+    await new Promise((r) => setTimeout(r, 400))
+    const polls = sources.get('charlie')!.polls
+    await new Promise((r) => setTimeout(r, 100))
+    expect(sources.get('charlie')!.polls).toBe(polls) // no more polling
+    const status = (await (await fetch(`${base2}/api/status?session=tab-cccccccc`)).json()) as { running: boolean }
+    expect(status.running).toBe(false)
+  })
+})
+
+describe('a full server', () => {
+  let app3: http.Server
+  let base3: string
+  const streams: Stream[] = []
+  const ids = ['full-oldwatch', 'full-unwatched', 'full-running', 'full-new-one', 'full-new-two', 'full-new-three']
+  const [oldWatched, unwatched, running, newOne, newTwo, newThree] = ids
+
+  beforeAll(async () => {
+    const { app } = createApp({
+      distDir: null,
+      maxSessions: 3,
+      reapAfterMs: 60_000,
+      buildProviders: () => [createFakeSource().provider],
+    })
+    await new Promise<void>((resolve) => {
+      app3 = app.listen(0, '127.0.0.1', () => resolve())
+    })
+    base3 = `http://127.0.0.1:${(app3.address() as AddressInfo).port}`
+  })
+
+  afterAll(async () => {
+    for (const id of ids) await post('/api/stop', { session: id }, base3)
+    for (const t of streams) t.close()
+    app3.closeAllConnections()
+    await new Promise<void>((resolve) => app3.close(() => resolve()))
+  })
+
+  const openTab = async (id: string) => {
+    const s = await Stream.open(id, base3)
+    streams.push(s)
+    return s
+  }
+  const start = (id: string) => post('/api/start', { session: id, keywords: ['acme'], intervalMs: 60_000 }, base3)
+
+  it('makes room by evicting idle sessions, never a running one', async () => {
+    const watchedTab = await openTab(oldWatched)
+    const goneTab = await openTab(unwatched)
+    goneTab.close() // tab closed; the session waits to be reaped
+    await openTab(running)
+    expect((await start(running)).status).toBe(200)
+    await new Promise((r) => setTimeout(r, 100))
+
+    // Full. The idle session nobody watches goes first, even though another is older.
+    const tabOne = await openTab(newOne)
+    expect(watchedTab.ended).toBe(false)
+
+    // Next the least recently used idle one, whose open stream is ended (its tab reconnects).
+    await openTab(newTwo)
+    await new Promise((r) => setTimeout(r, 100))
+    expect(watchedTab.ended).toBe(true)
+    expect(tabOne.ended).toBe(false)
+
+    // Once every session is monitoring there is nothing to evict.
+    expect((await start(newOne)).status).toBe(200)
+    expect((await start(newTwo)).status).toBe(200)
+    const refused = await fetch(`${base3}/api/stream?session=${newThree}`)
+    expect(refused.status).toBe(503)
+    expect(((await refused.json()) as { error: string }).error).toMatch(/capacity/)
+    const status = (await (await fetch(`${base3}/api/status?session=${running}`)).json()) as { running: boolean }
+    expect(status.running).toBe(true)
   })
 })

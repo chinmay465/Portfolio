@@ -22,6 +22,8 @@ describe('visit parsing', () => {
   it('cleans paths and referrers', () => {
     expect(cleanPath('https://x.com/')).toBe('/')
     expect(cleanPath('/')).toBe('/')
+    expect(cleanPath('//')).toBe('/')
+    expect(cleanPath('/projects/')).toBe('/projects')
     expect(cleanReferrer('javascript:alert(1)')).toBeNull()
     expect(cleanReferrer('')).toBeNull()
   })

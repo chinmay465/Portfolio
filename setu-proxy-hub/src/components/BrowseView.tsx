@@ -34,8 +34,20 @@ export default function BrowseView({ state, onOpen }: Props) {
       </section>
     )
   }
-  if (state.kind === 'loading') return <section className="panel empty-state"><p className="spinner">{state.label}…</p></section>
-  if (state.kind === 'error') return <section className="panel empty-state"><p className="error">{state.message}</p></section>
+  if (state.kind === 'loading') {
+    return (
+      <section className="panel empty-state">
+        <p className="spinner" role="status">{state.label}…</p>
+      </section>
+    )
+  }
+  if (state.kind === 'error') {
+    return (
+      <section className="panel empty-state">
+        <p className="error" role="alert">{state.message}</p>
+      </section>
+    )
+  }
 
   if (state.kind === 'results') {
     const d = state.data
@@ -43,8 +55,8 @@ export default function BrowseView({ state, onOpen }: Props) {
       <section className="panel">
         <Via proxy={d.proxy} exitIp={d.exitIp} ms={d.ms} extra={`${d.engine === 'google' ? 'Google results via Startpage' : d.engine}${d.tried.length ? ` (after ${d.tried.map((t) => t.engine).join(', ')} failed)` : ''}`} />
         <ol className="results">
-          {d.results.map((r) => (
-            <li key={r.url}>
+          {d.results.map((r, i) => (
+            <li key={`${i}-${r.url}`}>
               <button type="button" className="link-title" onClick={() => onOpen(r.url)}>
                 {r.title || r.url}
               </button>
@@ -57,18 +69,21 @@ export default function BrowseView({ state, onOpen }: Props) {
     )
   }
 
-  const { meta, page, url } = state
+  const { meta, page } = state
   return (
     <section className="panel reader">
       <Via proxy={meta.proxy} exitIp={meta.exitIp} ms={meta.ms} extra={`HTTP ${meta.status}${meta.attempts > 1 ? ` · ${meta.attempts} tries` : ''}`} />
       <h1>{page.title || hostOf(meta.finalUrl)}</h1>
       <p className="host">
         {meta.finalUrl}{' '}
-        <a href={url} target="_blank" rel="noreferrer noopener" title="Opens directly in your browser — NOT through the proxy">
-          open directly ↗
+        <a href={meta.finalUrl} target="_blank" rel="noreferrer noopener" title="Opens directly in your browser — NOT through the proxy">
+          open directly<span className="sr-only"> in a new tab, not through the proxy</span> <span aria-hidden="true">↗</span>
         </a>
       </p>
       {page.description && <p className="lede">{page.description}</p>}
+      {page.blocks.length === 0 && (
+        <p className="muted">No readable text on this page{page.links.length ? '; its links are below' : ''}.</p>
+      )}
       <article>
         {page.blocks.map((b, i) =>
           b.kind === 'h' ? <h3 key={i}>{b.text}</h3> : b.kind === 'pre' ? <pre key={i}>{b.text}</pre> : b.kind === 'li' ? <p key={i} className="li">• {b.text}</p> : <p key={i}>{b.text}</p>,

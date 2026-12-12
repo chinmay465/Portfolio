@@ -112,11 +112,12 @@ export class TunnelServer {
       client.end(`HTTP/1.1 ${code} ${msg}\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n${msg}\n`)
     }
     if (!m) return deny(400, 'Bad CONNECT target')
-    const host = m[1]
     const port = Number(m[2])
     if (!this.opts.allowedPorts.includes(port)) return deny(403, `Port ${port} not allowed through Setu`)
+    let host: string
     try {
-      checkHost(host, this.opts.guard)
+      // Dial the canonical form, so the proxy connects to exactly what was checked.
+      host = checkHost(m[1], this.opts.guard)
     } catch (e) {
       return deny(403, e instanceof GuardError ? e.message : 'Blocked')
     }
@@ -176,24 +177,28 @@ export class TunnelServer {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
       return void res.end('Setu blocks plain http:// through free proxies (they can read and modify it). Use https://, or start Setu with SETU_ALLOW_HTTP=1.\n')
     }
+    const port = Number(url.port) || 80
+    let host: string
     try {
-      checkHost(url.hostname, this.opts.guard)
+      if (!this.opts.allowedPorts.includes(port)) throw new GuardError(`Port ${port} not allowed through Setu`)
+      host = checkHost(url.hostname, this.opts.guard)
     } catch (e) {
-      res.writeHead(403)
-      return void res.end(e instanceof Error ? e.message : 'Blocked')
+      this.stats.failed++
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
+      return void res.end(e instanceof GuardError ? e.message : 'Blocked')
     }
 
     this.stats.total++
     let upstream: net.Socket
     let proxy: PoolEntry
     try {
-      ;({ socket: upstream, proxy } = await this.dial(url.hostname, Number(url.port) || 80))
+      ;({ socket: upstream, proxy } = await this.dial(host, port))
     } catch (e) {
-      this.log(url.hostname, '-', false)
-      res.writeHead(502)
-      return void res.end(`Setu could not reach ${url.hostname}: ${e instanceof Error ? e.message : 'error'}`)
+      this.log(host, '-', false)
+      res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' })
+      return void res.end(`Setu could not reach ${host}: ${e instanceof Error ? e.message : 'error'}`)
     }
-    this.log(url.hostname, proxy.id, true)
+    this.log(host, proxy.id, true)
     this.stats.active++
 
     const headers = { ...req.headers }

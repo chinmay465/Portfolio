@@ -10,7 +10,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const databaseUrl = process.env.DATABASE_URL?.trim() || undefined
 const dataDir = process.env.DARSHAK_DATA_DIR ?? path.join(__dirname, '..', 'data')
-const statsToken = process.env.DASHBOARD_TOKEN ?? ''
+// Trimmed like the token typed into the dashboard, so a stray newline in the setting can't lock everyone out.
+const statsToken = process.env.DASHBOARD_TOKEN?.trim() ?? ''
 const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? '')
   .split(',')
   .map((o) => o.trim().replace(/\/$/, ''))

@@ -10,31 +10,37 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+const WORD_CHAR = /[\p{L}\p{M}\p{N}_]/u
+
+/**
+ * Regex source for one keyword. With `wholeWord`, a keyword that starts (or
+ * ends) with a word character (letter, combining mark, digit or underscore) may
+ * not have another one right before (or after) it. Unlike `\b` this works in
+ * any script, Devanagari included, and for keywords with punctuation at an
+ * edge: `c++` matches in "c++ code" and `@acme.com` in "ops@acme.com", while
+ * `acme` doesn't match inside "acmecorp". The client's highlighter
+ * (src/lib/format.ts) follows the same rule.
+ */
+export function keywordSource(keyword: string, wholeWord: boolean): string {
+  const body = escapeRegExp(keyword)
+  if (!wholeWord) return body
+  const chars = Array.from(keyword)
+  const before = WORD_CHAR.test(chars[0] ?? '') ? '(?<![\\p{L}\\p{M}\\p{N}_])' : ''
+  const after = WORD_CHAR.test(chars.at(-1) ?? '') ? '(?![\\p{L}\\p{M}\\p{N}_])' : ''
+  return `${before}${body}${after}`
+}
+
+export function keywordPattern(keyword: string, { wholeWord = false, caseSensitive = false }: MatchOptions = {}): RegExp {
+  return new RegExp(keywordSource(keyword, wholeWord), caseSensitive ? 'u' : 'iu')
+}
+
 /**
  * Return the subset of `keywords` that appear in `content`.
  * All keywords are always checked.
  */
-export function matchKeywords(
-  content: string,
-  keywords: string[],
-  { wholeWord = false, caseSensitive = false }: MatchOptions = {},
-): string[] {
+export function matchKeywords(content: string, keywords: string[], options: MatchOptions = {}): string[] {
   if (!content) return []
-  const hay = caseSensitive ? content : content.toLowerCase()
-  const found: string[] = []
-  for (const kw of keywords) {
-    const needle = caseSensitive ? kw : kw.toLowerCase()
-    if (!needle) continue
-    let hit: boolean
-    if (wholeWord) {
-      const re = new RegExp(`\\b${escapeRegExp(needle)}\\b`, caseSensitive ? '' : 'i')
-      hit = re.test(content)
-    } else {
-      hit = hay.includes(needle)
-    }
-    if (hit) found.push(kw)
-  }
-  return found
+  return keywords.filter((kw) => kw && keywordPattern(kw, options).test(content))
 }
 
 /**
@@ -48,21 +54,12 @@ export function qualifies(found: string[], totalKeywords: number, mode: 'any' | 
 }
 
 /** A short excerpt around the first matched keyword, for the feed. */
-export function makeSnippet(
-  content = '',
-  found: string[] = [],
-  { caseSensitive = false }: MatchOptions = {},
-  radius = 70,
-): string {
+export function makeSnippet(content = '', found: string[] = [], options: MatchOptions = {}, radius = 70): string {
   if (!content) return ''
   const collapse = (s: string) => s.replace(/\s+/g, ' ').trim()
-  if (!found.length) return collapse(content.slice(0, 2 * radius))
-  const kw = found[0]
-  const hay = caseSensitive ? content : content.toLowerCase()
-  const needle = caseSensitive ? kw : kw.toLowerCase()
-  const idx = hay.indexOf(needle)
-  if (idx === -1) return collapse(content.slice(0, 2 * radius))
-  const start = Math.max(0, idx - radius)
-  const end = Math.min(content.length, idx + needle.length + radius)
+  const hit = found.length ? keywordPattern(found[0], options).exec(content) : null
+  if (!hit) return collapse(content.slice(0, 2 * radius))
+  const start = Math.max(0, hit.index - radius)
+  const end = Math.min(content.length, hit.index + hit[0].length + radius)
   return (start > 0 ? '…' : '') + collapse(content.slice(start, end)) + (end < content.length ? '…' : '')
 }
