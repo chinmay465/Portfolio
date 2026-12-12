@@ -14,7 +14,7 @@ import os
 import sqlite3
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -95,7 +95,6 @@ def legs_from_boards(a: dict[str, BoardStop], b: dict[str, BoardStop]) -> list[L
 class Usage:
     requests: int = 0
     cache_hits: int = 0
-    errors: list[str] = field(default_factory=list)
 
 
 def _error_message(res: httpx.Response) -> str:
@@ -183,7 +182,12 @@ class RailRadar:
         if res.status_code == 404:
             body = {"success": False, "data": None}
         else:
-            body = res.json()
+            try:
+                body = res.json()
+            except ValueError as e:  # an HTML error page from a proxy, a truncated body...
+                raise LiveError(f"RailRadar sent an unreadable response (HTTP {res.status_code})") from e
+            if not isinstance(body, dict):
+                raise LiveError(f"RailRadar sent an unexpected response (HTTP {res.status_code})")
         with self._lock:
             self._db.execute("INSERT OR REPLACE INTO cache VALUES (?, ?, ?)", (key, json.dumps(body), time.time()))
             self._db.commit()

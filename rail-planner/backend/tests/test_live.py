@@ -420,3 +420,24 @@ def test_seat_class_per_leg(api_with_live):
     r = api_with_live.post("/api/seats", json={"quota": "GN", "legs": legs}).json()["results"]
     assert [x["cls"] for x in r] == ["SL", "2S"] and [x["checked_cls"] for x in r] == ["SL", "2S"]
     assert [c["classCode"] for c in SEAT_CALLS] == ["SL", "2S"] or sorted(c["classCode"] for c in SEAT_CALLS) == ["2S", "SL"]
+
+
+def test_unreadable_response_is_a_live_error_and_not_cached(tmp_path):
+    from app.railradar import LiveError
+
+    calls = []
+
+    def html_page(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, text="<html>Bad gateway</html>")
+
+    rr = client_for(html_page, tmp_path)
+    with pytest.raises(LiveError, match="unreadable response"):
+        rr.seats("17307", "SBC", "SUR", "2026-10-20", "3A")
+    with pytest.raises(LiveError):
+        rr.seats("17307", "SBC", "SUR", "2026-10-20", "3A")
+    assert len(calls) == 2  # the bad body was not cached
+
+    rr = client_for(lambda request: httpx.Response(200, json=["not", "an", "object"]), tmp_path / "other")
+    with pytest.raises(LiveError, match="unexpected response"):
+        rr.station_board("SBC")

@@ -83,7 +83,7 @@ def status() -> dict:
 
 
 @app.get("/api/stations")
-def stations(q: str = Query(..., min_length=1), limit: int = Query(10, le=25)) -> list[dict]:
+def stations(q: str = Query(..., min_length=1), limit: int = Query(10, ge=1, le=25)) -> list[dict]:
     return [
         {"code": s.code, "name": s.name, "state": s.state}
         for s in timetable().search_stations(q, limit)
@@ -91,7 +91,7 @@ def stations(q: str = Query(..., min_length=1), limit: int = Query(10, le=25)) -
 
 
 @app.get("/api/trains")
-def trains_search(q: str = Query(..., min_length=1), limit: int = Query(10, le=25)) -> list[dict]:
+def trains_search(q: str = Query(..., min_length=1), limit: int = Query(10, ge=1, le=25)) -> list[dict]:
     """Train lookup by number or name, for the Trains filter."""
     return [{"number": t.number, "name": t.name, "from": t.stops[0].code, "to": t.stops[-1].code}
             for t in timetable().search_trains(q, limit)]
@@ -292,7 +292,7 @@ def seats(req: SeatRequest) -> dict:
     """Seat availability per leg. One RailRadar request per uncached (train, segment, class, quota, date)."""
     client = live()
     if not client:
-        return {"source": None, "results": [], "message": "Seat availability needs RAILRADAR_API_KEY (live data)."}
+        return {"source": None, "results": [], "message": "Seat availability isn't set up on this server (it needs a RailRadar API key, RAILRADAR_API_KEY)."}
     if req.quota not in QUOTAS:
         raise HTTPException(400, f"Unknown quota {req.quota}")
     usage = Usage()
@@ -334,7 +334,7 @@ def live_train(
     """
     client = live()
     if not client:
-        return {"source": None, "message": "Live train status needs RAILRADAR_API_KEY."}
+        return {"source": None, "message": "Live train status isn't set up on this server (it needs a RailRadar API key, RAILRADAR_API_KEY)."}
     number = train.strip().upper()
     when = journey_date.isoformat() if journey_date else None
     usage = Usage()

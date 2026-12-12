@@ -20,7 +20,6 @@ Two data paths produce the same candidates:
 
 from __future__ import annotations
 
-from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
@@ -669,10 +668,6 @@ def _pinned_nodes(tt: StaticTimetable, pinned: set[str], ends: set[str], cap: in
     if cap is not None:
         codes = sorted(codes, key=tt.reserved_halts, reverse=True)[:cap]
     return codes
-
-
-SORTS = ("duration", "departure", "arrival", "distance", "changes")
-KINDS = ("all", "direct", "nearby", "connection")
 
 
 def _kind_matches(j: Journey, kind: str) -> bool:
