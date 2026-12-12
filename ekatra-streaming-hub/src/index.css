@@ -281,6 +281,11 @@ h3 {
   box-shadow: 0 0 0 3px color-mix(in oklab, #35d07f 30%, transparent);
 }
 
+.dot--error {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger) 30%, transparent);
+}
+
 /* ── Layout ─────────────────────────────────────────────── */
 .layout {
   display: grid;

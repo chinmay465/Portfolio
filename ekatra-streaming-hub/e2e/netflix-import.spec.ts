@@ -65,7 +65,7 @@ test('liking an imported show gives cards a "Because you liked" reason', async (
   await importHistory(page)
 
   await page.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: /History/ }).click()
-  await page.getByRole('button', { name: 'Black Mirror, details' }).click()
+  await page.getByRole('button', { name: 'Black Mirror', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: 'Black Mirror' })
   await sheet.getByRole('button', { name: '👍 Like' }).click()
   await expect(sheet.getByRole('button', { name: '👍 Liked' })).toHaveAttribute('aria-pressed', 'true')

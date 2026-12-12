@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { PROVIDER_BY_ID, tintStyle } from '../data/providers.ts'
 import { reasonText } from '../lib/reason.ts'
 import type { Reason } from '../lib/recommend.ts'
@@ -18,10 +19,22 @@ export function TitleCard({ title, services, reason, note, onOpen }: Props) {
   // A title streaming nowhere already says so in its meta line; this note is for titles on other services.
   const offServices =
     services.length > 0 && title.providers.length > 0 && !title.providers.some((p) => services.includes(p))
+  const titleButton = useRef<HTMLButtonElement>(null)
 
   return (
     <article className={`card${offServices ? ' card--off' : ''}`}>
-      <button type="button" className="card__hit" onClick={() => onOpen(title)} aria-label={`${title.name}, details`}>
+      {/* A bigger mouse and touch target for the title button below, which is the one keyboard and screen reader
+          users get. It hands focus to that button first, so closing the sheet returns focus to something they can use. */}
+      <button
+        type="button"
+        className="card__hit"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={() => {
+          titleButton.current?.focus()
+          onOpen(title)
+        }}
+      >
         <Thumb title={title} />
       </button>
       <div className="card__body">
@@ -30,7 +43,7 @@ export function TitleCard({ title, services, reason, note, onOpen }: Props) {
         </span>
         <div className="card__text">
           <h3 className="card__title">
-            <button type="button" onClick={() => onOpen(title)}>
+            <button type="button" ref={titleButton} onClick={() => onOpen(title)}>
               {title.name}
             </button>
           </h3>

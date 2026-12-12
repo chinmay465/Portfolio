@@ -7,11 +7,11 @@ import { Onboarding } from './components/Onboarding.tsx'
 import { Settings } from './components/Settings.tsx'
 import { TitleCard } from './components/TitleCard.tsx'
 import { TitleSheet } from './components/TitleSheet.tsx'
-import { isBoolean, isLibrary, isServices, isSignals, isSource, isTheme } from './lib/guards.ts'
+import { cleanLibrary, cleanServices, cleanSignals, isBoolean, isSource, isTheme } from './lib/guards.ts'
 import { matchHistory, readNetflixHistory } from './lib/netflixHistory.ts'
 import { plural, watchedNote } from './lib/reason.ts'
 import { recommend, similarTo, type Filter } from './lib/recommend.ts'
-import { useStoredState } from './lib/storage.ts'
+import { useStoredState, whole } from './lib/storage.ts'
 import { applyReaction } from './lib/signals.ts'
 import { normalize } from './lib/text.ts'
 import { loadPool, mergeTitles, searchTitles, TmdbError } from './lib/tmdb.ts'
@@ -29,12 +29,12 @@ const CHIPS: { label: string; filter: Filter }[] = [
 ]
 
 export default function App() {
-  const [theme, setTheme] = useStoredState<'dark' | 'light'>('ekatra:theme', 'dark', isTheme)
-  const [services, setServices] = useStoredState<ProviderId[]>('ekatra:services', [], isServices)
-  const [onboarded, setOnboarded] = useStoredState('ekatra:onboarded', false, isBoolean)
-  const [signals, setSignals] = useStoredState<Signals>('ekatra:signals', EMPTY_SIGNALS, isSignals)
-  const [library, setLibrary] = useStoredState<Record<string, Title>>('ekatra:library', {}, isLibrary)
-  const [source, setSource] = useStoredState<Source>('ekatra:source', { mode: 'demo' }, isSource)
+  const [theme, setTheme] = useStoredState<'dark' | 'light'>('ekatra:theme', 'dark', whole(isTheme))
+  const [services, setServices] = useStoredState<ProviderId[]>('ekatra:services', [], cleanServices)
+  const [onboarded, setOnboarded] = useStoredState('ekatra:onboarded', false, whole(isBoolean))
+  const [signals, setSignals] = useStoredState<Signals>('ekatra:signals', EMPTY_SIGNALS, cleanSignals)
+  const [library, setLibrary] = useStoredState<Record<string, Title>>('ekatra:library', {}, cleanLibrary)
+  const [source, setSource] = useStoredState<Source>('ekatra:source', { mode: 'demo' }, whole(isSource))
 
   const [live, setLive] = useState<{ sig: string; titles: Title[] } | null>(null)
   const [liveError, setLiveError] = useState<{ sig: string; message: string; badKey: boolean } | null>(null)
@@ -48,6 +48,8 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null)
   /** Bumped by "Try again" to reload the live catalog with the same key and services. */
   const [attempt, setAttempt] = useState(0)
+  /** Bumped by "Try again" under a failed search to run the same search again. */
+  const [searchAttempt, setSearchAttempt] = useState(0)
   const searchRef = useRef<HTMLInputElement>(null)
 
   const tmdbKey = source.mode === 'tmdb' ? source.key : undefined
@@ -119,7 +121,7 @@ export default function App() {
       cancelled = true
       clearTimeout(id)
     }
-  }, [q, tmdbKey])
+  }, [q, tmdbKey, searchAttempt])
 
   // Live search is in flight from the first keystroke past one letter until results for this exact query arrive.
   const searching = Boolean(tmdbKey) && q.length >= 2 && hits?.q !== q
@@ -247,8 +249,8 @@ export default function App() {
         </form>
         <div className="top__actions">
           <button type="button" className="source-pill" onClick={() => setSettingsOpen(true)}>
-            <span className={`dot${tmdbKey ? ' dot--live' : ''}`} aria-hidden="true" />
-            {tmdbKey ? 'Live · TMDB' : 'Demo catalog'}
+            <span className={`dot${tmdbKey ? (error ? ' dot--error' : ' dot--live') : ''}`} aria-hidden="true" />
+            {tmdbKey ? (error ? (error.badKey ? 'Live · key rejected' : 'Live · not reachable') : 'Live · TMDB') : 'Demo catalog'}
           </button>
           <button
             type="button"
@@ -339,6 +341,7 @@ export default function App() {
             </div>
           )}
 
+          {/* When the live catalog failed, home shows only the banner: an empty feed with filters would add nothing. */}
           {searchResults !== null ? (
             <section>
               {/* Only the heading is live, so a screen reader hears "Results for …", not every card. */}
@@ -350,9 +353,24 @@ export default function App() {
                     : q.length < 2 && tmdbKey
                       ? 'Keep typing…'
                       : tmdbKey && hits?.failed
-                        ? `Couldn’t search TMDB for “${q}”. Try again in a moment.`
+                        ? `Couldn’t search TMDB for “${q}”.`
                         : `Nothing for “${q}”`}
               </h2>
+              {!searching && tmdbKey && hits?.failed && (
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => {
+                    // Clearing the failed result shows the skeleton until the new search answers. This button
+                    // goes away with it, so focus goes back to the search box rather than the page.
+                    setHits(null)
+                    setSearchAttempt((n) => n + 1)
+                    searchRef.current?.focus()
+                  }}
+                >
+                  Try again
+                </button>
+              )}
               {searching ? (
                 <FeedSkeleton count={8} />
               ) : (
@@ -363,7 +381,7 @@ export default function App() {
                 </div>
               )}
             </section>
-          ) : view === 'home' ? (
+          ) : view === 'home' && error ? null : view === 'home' ? (
             <>
               <div className="chips" role="group" aria-label="Filter the feed">
                 {CHIPS.map((c, i) => (
@@ -500,7 +518,8 @@ export default function App() {
             if (same && !error) return
             if (same) setAttempt((n) => n + 1)
             else setSource(s)
-            setToast(s.mode === 'tmdb' ? 'Loading the live catalog from TMDB…' : 'Switched to the demo catalog.')
+            // Loading the live catalog is announced by the skeleton's own status, so only the demo switch gets a toast.
+            if (s.mode === 'demo') setToast('Switched to the demo catalog.')
           }}
           onImport={importHistory}
           onReset={() => {

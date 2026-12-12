@@ -59,7 +59,7 @@ describe('loading the live TMDB catalog', () => {
     await act(async () => pending.pool[0].resolve([first, second]))
 
     expect(screen.queryAllByTestId('skeleton-card')).toHaveLength(0)
-    expect(screen.getByRole('button', { name: `${first.name}, details` })).toBeTruthy()
+    expect(screen.getByRole('button', { name: first.name })).toBeTruthy()
   })
 
   it('keeps the skeleton cards out of the accessibility tree', () => {
@@ -76,6 +76,23 @@ describe('loading the live TMDB catalog', () => {
     expect(screen.getByRole('alert').textContent).toContain('Invalid API key.')
   })
 
+  it('shows only the banner under a failed catalog, and says so in the source pill', async () => {
+    render(<App />)
+    expect(screen.getByRole('button', { name: 'Live · TMDB' })).toBeTruthy()
+    await act(async () => pending.pool[0].reject(new TmdbError(0, 'Couldn’t reach TMDB. Check your connection.')))
+
+    expect(screen.queryByRole('group', { name: 'Filter the feed' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Popular on your services' })).toBeNull()
+    expect(screen.queryByText(/Nothing here yet/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Live · not reachable' })).toBeTruthy()
+  })
+
+  it('names a rejected key in the source pill', async () => {
+    render(<App />)
+    await act(async () => pending.pool[0].reject(new TmdbError(401, 'TMDB rejected the API key.')))
+    expect(screen.getByRole('button', { name: 'Live · key rejected' })).toBeTruthy()
+  })
+
   it('points at the key when TMDB rejects it, and offers the demo catalog', async () => {
     render(<App />)
     await act(async () => pending.pool[0].reject(new TmdbError(401, 'TMDB rejected the API key.')))
@@ -84,6 +101,30 @@ describe('loading the live TMDB catalog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use demo' }))
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('button', { name: 'Demo catalog' })).toBeTruthy()
+  })
+
+  it('announces loading once when switching to the live catalog', () => {
+    localStorage.setItem('ekatra:source', JSON.stringify({ mode: 'demo' }))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.change(screen.getByLabelText('TMDB API key'), { target: { value: 'test-key' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Use live data' }))
+
+    const said = screen.getAllByRole('status').map((s) => s.textContent)
+    expect(said.filter((t) => t?.includes('Loading the live catalog'))).toHaveLength(1)
+  })
+
+  it('gives keyboard and screen reader users one button per card, and returns focus to it', async () => {
+    render(<App />)
+    await act(async () => pending.pool[0].resolve([first]))
+
+    const hit = document.querySelector<HTMLButtonElement>('.card__hit')!
+    expect(hit.tabIndex).toBe(-1)
+    expect(hit.getAttribute('aria-hidden')).toBe('true')
+    fireEvent.click(hit)
+    expect(screen.getByRole('heading', { level: 2, name: first.name })).toBeTruthy()
+    fireEvent.keyDown(document.querySelector('dialog[open]')!, { key: 'Escape' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: first.name }))
   })
 
   it('shows the demo catalog straight away, with no skeleton', () => {
@@ -105,7 +146,7 @@ describe('retrying the live catalog', () => {
     expect(pending.pool).toHaveLength(2)
 
     await act(async () => pending.pool[1].resolve([first]))
-    expect(screen.getByRole('button', { name: `${first.name}, details` })).toBeTruthy()
+    expect(screen.getByRole('button', { name: first.name })).toBeTruthy()
   })
 
   it('has no Try again for a rejected key, since retrying the same key cannot help', async () => {
@@ -135,7 +176,7 @@ describe('live search', () => {
 
     expect(screen.queryAllByTestId('skeleton-card')).toHaveLength(0)
     expect(screen.getByRole('heading', { name: 'Results for “dark”' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: `${second.name}, details` })).toBeTruthy()
+    expect(screen.getByRole('button', { name: second.name })).toBeTruthy()
   })
 
   it('says the search failed instead of "Nothing for"', async () => {
@@ -147,7 +188,17 @@ describe('live search', () => {
     await act(async () => vi.advanceTimersByTime(400))
     await act(async () => pending.search[0].reject(new Error('offline')))
 
-    expect(screen.getByRole('heading', { name: 'Couldn’t search TMDB for “dark”. Try again in a moment.' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Couldn’t search TMDB for “dark”.' })).toBeTruthy()
+
+    // Try again runs the same search again, with the skeleton showing meanwhile.
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(screen.getByRole('heading', { name: 'Searching for “dark”…' })).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('searchbox'))
+    await act(async () => vi.advanceTimersByTime(400))
+    expect(pending.search).toHaveLength(2)
+    await act(async () => pending.search[1].resolve([second]))
+    expect(screen.getByRole('heading', { name: 'Results for “dark”' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: second.name })).toBeTruthy()
   })
 })
 
@@ -192,7 +243,7 @@ describe('importing Netflix history (demo catalog)', () => {
 describe('saved data from an older version or a hand edit', () => {
   it('falls back to defaults for each bad key instead of crashing', () => {
     localStorage.setItem('ekatra:source', JSON.stringify({ mode: 'tmdb' }))
-    localStorage.setItem('ekatra:services', JSON.stringify(['netflix', 'hbo']))
+    localStorage.setItem('ekatra:services', JSON.stringify('netflix'))
     localStorage.setItem('ekatra:signals', JSON.stringify({ liked: 'demo:dark' }))
     localStorage.setItem('ekatra:library', JSON.stringify({ 'demo:dark': { id: 'demo:dark' } }))
     localStorage.setItem('ekatra:theme', JSON.stringify('sepia'))
@@ -202,6 +253,28 @@ describe('saved data from an older version or a hand edit', () => {
     expect(screen.getByRole('button', { name: 'Demo catalog' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Popular across all services' })).toBeTruthy()
     expect(document.documentElement.dataset.theme).toBe('dark')
+  })
+
+  it('drops only the bad entries of a list and saves the rest back', () => {
+    const [kept, broken] = DEMO_CATALOG
+    localStorage.setItem('ekatra:source', JSON.stringify({ mode: 'demo' }))
+    localStorage.setItem('ekatra:services', JSON.stringify(['netflix', 'hbo']))
+    localStorage.setItem(
+      'ekatra:signals',
+      JSON.stringify({ liked: [kept.id], disliked: [], watchlist: [kept.id, 3], watched: { [kept.id]: 2, [broken.id]: 'x' } }),
+    )
+    localStorage.setItem('ekatra:library', JSON.stringify({ [kept.id]: kept, [broken.id]: { id: broken.id } }))
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'Recommended for you' })).toBeTruthy()
+    expect(JSON.parse(localStorage.getItem('ekatra:services')!)).toEqual(['netflix'])
+    expect(JSON.parse(localStorage.getItem('ekatra:signals')!)).toEqual({
+      liked: [kept.id],
+      disliked: [],
+      watchlist: [kept.id],
+      watched: { [kept.id]: 2 },
+    })
+    expect(Object.keys(JSON.parse(localStorage.getItem('ekatra:library')!))).toEqual([kept.id])
   })
 
   it('keeps the valid keys alongside a bad one', () => {

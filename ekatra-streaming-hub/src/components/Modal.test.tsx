@@ -138,8 +138,9 @@ describe('TitleSheet in a Modal', () => {
     const card = openWith(DEMO_CATALOG[0].name)
     expect(dialog().contains(document.activeElement)).toBe(true)
 
-    const similar = screen.getAllByRole('button', { name: /, details$/ })[0]
-    const next = similar.getAttribute('aria-label')!.replace(/, details$/, '')
+    // A similar title's own name button, the one keyboard users reach.
+    const similar = dialog().querySelector<HTMLButtonElement>('.card__title button')!
+    const next = similar.textContent!
     similar.focus()
     fireEvent.click(similar)
 
