@@ -52,9 +52,12 @@ object Blocklist {
         loaded = true
     }
 
+    /** One download at a time: two at once would write the same temp file. */
+    private val downloadLock = Any()
+
     /** Downloads the hosts list and reloads. Blocking — call off the main thread. */
     @Throws(IOException::class)
-    fun download(ctx: Context): Int {
+    fun download(ctx: Context): Int = synchronized(downloadLock) {
         val app = ctx.applicationContext
         val conn = URI(SOURCE_URL).toURL().openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000
@@ -90,7 +93,7 @@ object Blocklist {
             conn.disconnect()
         }
         reload(app)
-        return AdBlockState.blocklistSize.value
+        AdBlockState.blocklistSize.value
     }
 
     /** Your own block: always wins, covers subdomains. */

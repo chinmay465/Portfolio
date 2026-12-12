@@ -1,6 +1,7 @@
 package com.chinmay.kavach
 
 import android.Manifest
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.VpnService
@@ -189,7 +190,7 @@ class MainActivity : AppCompatActivity() {
             binding.updateList.setText(R.string.update_blocklist)
             val message = result.fold(
                 onSuccess = { getString(R.string.blocklist_updated, numbers.format(it)) },
-                onFailure = { getString(R.string.blocklist_failed, it.message ?: "") },
+                onFailure = { getString(R.string.blocklist_failed) },
             )
             Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
         }
@@ -232,19 +233,22 @@ class MainActivity : AppCompatActivity() {
             setPadding(pad, pad / 2, pad, 0)
             addView(input)
         }
-        MaterialAlertDialogBuilder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.block_domain)
             .setView(container)
-            .setPositiveButton(R.string.block) { _, _ ->
-                val domain = DomainRules.normalize(input.text.toString())
-                if (domain == null) {
-                    Toast.makeText(this, R.string.invalid_domain, Toast.LENGTH_LONG).show()
-                } else {
-                    block(domain)
-                }
-            }
+            .setPositiveButton(R.string.block, null)
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+        // Set after show() so an invalid entry keeps the dialog open with what was typed.
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val domain = DomainRules.normalize(input.text.toString())
+            if (domain == null) {
+                input.error = getString(R.string.invalid_domain)
+            } else {
+                dialog.dismiss()
+                block(domain)
+            }
+        }
     }
 
     private fun showRules() {

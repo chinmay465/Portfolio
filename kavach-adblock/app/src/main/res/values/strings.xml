@@ -14,7 +14,7 @@
     <string name="recent_empty">Blocked domains will show up here</string>
     <string name="updating">Updating…</string>
     <string name="blocklist_updated">Blocklist updated: %1$s domains</string>
-    <string name="blocklist_failed">Couldn\'t update blocklist. %1$s</string>
+    <string name="blocklist_failed">Couldn\'t update the blocklist, so Kavach keeps using the current one. Check your connection and try again.</string>
     <string name="allow_title">Allow this domain?</string>
     <string name="allow">Allow</string>
     <string name="vpn_permission_denied">Kavach needs the VPN permission to filter ads.</string>
@@ -34,7 +34,7 @@
     <string name="block">Block</string>
     <string name="block_hint">hesads.akamaized.net or rr*---sn-ccoa-*.googlevideo.com</string>
     <string name="invalid_domain">That isn\'t a valid domain or pattern. Use * only before the last two parts, e.g. ads*.example.com</string>
-    <string name="restart_app_hint">%1$s. Force-stop the app that uses it so it reconnects.</string>
+    <string name="restart_app_hint">%1$s. Force-stop the app that uses it so the change takes effect.</string>
     <string name="blocked_toast">Blocked %1$s</string>
     <string name="allowed_toast">Allowed %1$s</string>
     <string name="rules_empty">No rules yet. Block or allow a domain and it shows up here.</string>
