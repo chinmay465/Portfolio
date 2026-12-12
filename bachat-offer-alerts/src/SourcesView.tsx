@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { SourceStatus } from '../shared/api-types.ts'
-import { DEFAULT_SOURCES, cleanChannel } from '../shared/types.ts'
+import { DEFAULT_SOURCES, MAX_CHANNELS, cleanChannel } from '../shared/types.ts'
 import type { Settings } from '../shared/types.ts'
+import { errorText, loadSub } from './api.ts'
 import { ago } from './format.ts'
 
 interface Props {
@@ -14,11 +15,20 @@ interface Props {
 export default function SourcesView({ status, settings, now, onSave }: Props) {
   const [input, setInput] = useState('')
   const [err, setErr] = useState<string | null>(null)
+  const inputId = useId()
   const byId = new Map(status.map((s) => [s.id, s]))
   const rows = [
     ...DEFAULT_SOURCES.filter((s) => s.enabled).map((s) => ({ id: s.id, name: s.name, note: s.note ?? '', own: false })),
     ...settings.channels.map((c) => ({ id: `tg:${c.toLowerCase()}`, name: `@${c}`, note: `t.me/${c}`, own: true })),
   ]
+
+  async function saveChannels(channels: string[]) {
+    try {
+      await onSave({ ...settings, channels })
+    } catch (e) {
+      setErr(errorText(e))
+    }
+  }
 
   async function add() {
     const ch = cleanChannel(input)
@@ -26,16 +36,24 @@ export default function SourcesView({ status, settings, now, onSave }: Props) {
       setErr('That doesn’t look like a public channel name (like lootdeals or t.me/lootdeals).')
       return
     }
+    if (rows.some((r) => r.id === `tg:${ch.toLowerCase()}`)) {
+      setErr(`Bachat already reads @${ch}.`)
+      return
+    }
+    if (settings.channels.length >= MAX_CHANNELS) {
+      setErr(`You can add up to ${MAX_CHANNELS} channels. Remove one first.`)
+      return
+    }
     setErr(null)
     setInput('')
-    await onSave({ ...settings, channels: [...settings.channels, ch] })
+    await saveChannels([...settings.channels, ch])
   }
 
   return (
     <section className="panel" aria-label="Sources">
       <div className="card">
         <h2>Where offers come from</h2>
-        <p>Bachat reads these every 10 minutes and works out the store and the real discount from each post.</p>
+        <p>Bachat reads these about every 10 minutes and works out the store and the real discount from each post.</p>
         <div className="stack">
           {rows.map((r) => {
             const s = byId.get(r.id)
@@ -49,7 +67,7 @@ export default function SourcesView({ status, settings, now, onSave }: Props) {
                   {r.note && !r.own && <small style={{ display: 'block' }}>{r.note}</small>}
                 </div>
                 {r.own && (
-                  <button className="linkish" onClick={() => onSave({ ...settings, channels: settings.channels.filter((c) => `tg:${c.toLowerCase()}` !== r.id) })}>
+                  <button className="linkish" aria-label={`Remove ${r.name}`} onClick={() => void saveChannels(settings.channels.filter((c) => `tg:${c.toLowerCase()}` !== r.id))}>
                     Remove
                   </button>
                 )}
@@ -57,16 +75,31 @@ export default function SourcesView({ status, settings, now, onSave }: Props) {
             )
           })}
         </div>
-        <label className="field">
-          Add a public Telegram deals channel
+        <div className="field">
+          <label htmlFor={inputId}>Add a public Telegram deals channel</label>
           <span className="row" style={{ gap: 8 }}>
-            <input style={{ flex: 1 }} value={input} placeholder="t.me/channelname" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void add()} />
+            <input
+              id={inputId}
+              style={{ flex: 1, minWidth: 0 }}
+              value={input}
+              placeholder="t.me/channelname"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && void add()}
+            />
             <button className="btn go" onClick={() => void add()}>
               Add
             </button>
           </span>
-        </label>
-        {err && <p style={{ color: 'var(--hot)', fontSize: 13 }}>{err}</p>}
+        </div>
+        {err && (
+          <p role="alert" style={{ color: 'var(--hot)', fontSize: 13 }}>
+            {err}
+          </p>
+        )}
+        {!loadSub() && <p className="muted" style={{ fontSize: 13 }}>Bachat reads channels you add only while alerts are on in this browser.</p>}
       </div>
 
       <div className="card">

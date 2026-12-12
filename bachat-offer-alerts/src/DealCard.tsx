@@ -4,7 +4,7 @@ import type { MatchResult } from '../shared/deal.ts'
 import { isExtraordinary } from '../shared/discount.ts'
 import { platformById } from '../shared/types.ts'
 import type { FeedDeal } from './api.ts'
-import { ago, badge, rupees } from './format.ts'
+import { ago, badge, badgeLabel, rupees } from './format.ts'
 
 export default function DealCard({ deal, match, threshold, now }: { deal: FeedDeal; match: MatchResult; threshold: number; now: number }) {
   const [open, setOpen] = useState(false)
@@ -12,22 +12,29 @@ export default function DealCard({ deal, match, threshold, now }: { deal: FeedDe
   const wow = isExtraordinary(deal, threshold)
   const b = badge(deal)
   // The body without lines the card already shows: the title, the bare discount, and links.
+  // A long title is cut short with an ellipsis, so match on the part that is shown.
+  const shownTitle = deal.title.replace(/…$/, '')
   const rest = deal.text
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => {
       const bare = l.replace(/^[^\p{L}\p{N}₹[(]+/u, '')
-      return bare && !l.includes(deal.title) && !ONLY_DISCOUNT.test(bare) && !/^(?:https?:\/\/)?[\w.-]+\.[a-z]{2,}\/\S*$/i.test(bare)
+      return bare && !l.includes(shownTitle) && !ONLY_DISCOUNT.test(bare) && !/^(?:https?:\/\/)?[\w.-]+\.[a-z]{2,}\/\S*$/i.test(bare)
     })
     .join('\n')
   const style = { '--c': p.color } as React.CSSProperties
 
   return (
     <li className={`deal${wow ? ' wow-deal' : ''}`} style={style} data-testid="deal" data-platform={deal.platform}>
-      <div className="tag" aria-label={deal.percent === null ? 'No discount stated' : `${deal.upTo ? 'up to ' : ''}${deal.percent}% off`}>
-        {deal.upTo && <span className="upto">UP TO</span>}
-        <strong>{b.main}</strong>
-        <span>{b.sub}</span>
+      <div className="tag">
+        <span className="sr-only">{badgeLabel(deal)}</span>
+        {deal.upTo && (
+          <span className="upto" aria-hidden="true">
+            UP TO
+          </span>
+        )}
+        <strong aria-hidden="true">{b.main}</strong>
+        <span aria-hidden="true">{b.sub}</span>
       </div>
       <div className="body">
         <div className="meta">
@@ -45,7 +52,19 @@ export default function DealCard({ deal, match, threshold, now }: { deal: FeedDe
         </div>
         <p className="title">{deal.title}</p>
         {rest && (
-          <p className={`snippet${open ? ' open' : ''}`} onClick={() => setOpen((o) => !o)}>
+          <p
+            className={`snippet${open ? ' open' : ''}`}
+            role="button"
+            tabIndex={0}
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                setOpen((o) => !o)
+              }
+            }}
+          >
             {rest.replace(/~~(.*?)~~/g, '$1 (was)')}
           </p>
         )}
@@ -61,7 +80,7 @@ export default function DealCard({ deal, match, threshold, now }: { deal: FeedDe
           </a>
           {deal.url !== deal.postUrl && (
             <a className="btn" href={deal.postUrl} target="_blank" rel="noopener noreferrer">
-              Post
+              View post
             </a>
           )}
         </div>

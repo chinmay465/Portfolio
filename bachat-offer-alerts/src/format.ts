@@ -20,3 +20,11 @@ export function badge(d: Pick<Deal, 'percent' | 'kind' | 'price'>): { main: stri
   if (d.percent === null) return { main: '—', sub: 'offer' }
   return { main: `${d.percent}%`, sub: d.kind === 'flat' ? 'flat off' : 'off' }
 }
+
+/** The deal card's label in words, for screen readers. */
+export function badgeLabel(d: Pick<Deal, 'percent' | 'kind' | 'price' | 'upTo'>): string {
+  if (d.kind === 'free') return d.price !== undefined && d.price > 0 ? `${rupees(d.price)} deal` : 'Free'
+  if (d.percent === null) return 'No discount stated'
+  if (d.kind === 'bogo') return `${d.percent}% off as buy and get`
+  return `${d.upTo ? 'Up to ' : ''}${d.percent}% ${d.kind === 'flat' ? 'flat off' : 'off'}`
+}
