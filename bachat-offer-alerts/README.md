@@ -7,7 +7,7 @@ It comes in two forms that share one engine:
 | | Web app (PWA) | Android app |
 | --- | --- | --- |
 | Where | [bachat-offer-alerts.onrender.com](https://bachat-offer-alerts.onrender.com), installable from the browser | APK from CI (`bachat-debug-apk`) |
-| Checks | Every 10 minutes from GitHub Actions, plus **Check now** | Every 15, 30 or 60 minutes on the phone (WorkManager), plus **Check now** |
+| Checks | About every 10 minutes from GitHub Actions (scheduled runs can start late), plus **Check now** | Every 15, 30 or 60 minutes on the phone (WorkManager), plus **Check now** |
 | Alerts | Web push (Android Chrome, desktop; iPhone once added to the Home Screen) | Android notifications: an Offers channel and a high-priority Extraordinary channel |
 | Settings | Kept in the browser and on the server for that push subscription | Kept on the phone |
 
@@ -19,7 +19,7 @@ It comes in two forms that share one engine:
 - **Extraordinary deals**: on by default at 90%+, adjustable from 70% to 99%. Price errors always count. They can come from any store, even ones you switched off, and they skip quiet hours. "Up to 90% off" sale banners don't count.
 - "Up to X%" claims and coupons with no stated discount, each on or off.
 - Keywords to require, words to mute, and quiet hours.
-- Extra public Telegram deal channels.
+- Extra public Telegram deal channels (up to 10). On the web they're kept with the push subscription, so the server reads them only while alerts are on in that browser.
 
 At most five alerts go out per check; anything more becomes one "N more offers match" alert. A deal never alerts twice, and the same deal reposted by several channels (same store, discount, price and title) alerts once and shows once in the offer list, as its earliest post. Posts with no discount or price are never merged.
 
@@ -40,7 +40,7 @@ The **Under ₹50** tab lists every deal priced below ₹50, plus ₹1 and free 
 
 ## What it can and can't see
 
-- ✅ **Public deal channels**: 16 busy Telegram channels by default (DesiDime, GrabOn India, PowerLoot, EarnKaro, Loot Ping, IHD Broadcast and more, listed in `shared/data/sources.json`) (read through the public `t.me/s/` web preview, no login or API key), plus any public channel you add. CI's live source check (`npm run probe -- --show`) prints how every current post is read. RSS and Atom feeds are supported in code as well.
+- ✅ **Public deal channels**: 16 busy Telegram channels by default, listed in `shared/data/sources.json` (DesiDime, GrabOn India, PowerLoot, EarnKaro, Loot Ping, IHD Broadcast and more), plus any public channel you add. They're read through the public `t.me/s/` web preview, with no login or API key. CI's live source check (`npm run probe -- --show`) prints how every current post is read. RSS and Atom feeds are supported in code as well.
 - ➖ **Offers only inside your account**: personal coupons in the Swiggy, Zomato and Blinkit apps depend on your login and address, and no open feed exists. Swiggy's Builders Club API is invite-only and built for ordering. Zomato's MCP server is for ordering through an AI assistant.
 - ➖ **Amazon and PVR offer pages** block automated reading, and Amazon's product API (now the Creators API) is for its affiliates. Bachat relies on deal posts for them.
 
@@ -50,12 +50,12 @@ The **Under ₹50** tab lists every deal priced below ₹50, plus ₹1 and free 
 npm install
 npm run dev                      # web app on :5173, API on :3000
 BACHAT_FIXTURES=1 npm run dev    # the same, with offline sample deals
-npm test                         # shared engine, server and scanner
+npm test                         # shared engine, server, scanner and web helpers
 npm run build && npm run test:e2e
 npm run probe -- desidime somechannel   # check channels without a database
 ```
 
-Environment: `DATABASE_URL` (Postgres; without it an embedded PGlite database in `data/`), `BACHAT_SCAN_MINUTES` (checks while the service is awake, default 10, 0 for none), `BACHAT_FIXTURES=1` (offline sources), `BACHAT_CONTACT` (VAPID contact URL).
+Environment: `DATABASE_URL` (Postgres; without it an embedded PGlite database in `data/`), `BACHAT_DATA_DIR` (where PGlite keeps it, or `memory://`), `PORT` (default 3000), `BACHAT_SCAN_MINUTES` (checks while the service is awake, default 10, 0 for none), `BACHAT_FIXTURES=1` (offline sources), `BACHAT_CONTACT` (VAPID contact URL).
 
 ## Deploy
 
