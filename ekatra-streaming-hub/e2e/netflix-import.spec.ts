@@ -57,7 +57,7 @@ test('importing Netflix history re-ranks the feed and explains each pick', async
   // Episodes rolled up to their show: four rows of Dark count as four plays.
   await page.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: /History/ }).click()
   await expect(page.locator('.card__title')).toHaveText(['Dark', 'Stranger Things', 'Black Mirror', 'Glass Onion: A Knives Out Mystery'])
-  await expect(page.locator('.card__reason').first()).toHaveText('4 episodes or views')
+  await expect(page.locator('.card__reason').first()).toHaveText('4 episodes watched')
 })
 
 test('liking an imported show gives cards a "Because you liked" reason', async ({ page }) => {
@@ -80,7 +80,7 @@ test('liking an imported show gives cards a "Because you liked" reason', async (
   expect(await shelf.locator('.card').count()).toBeGreaterThan(0)
 
   // With a filter chip the shelf steps aside, and the cards themselves say which liked show they follow.
-  await page.getByRole('tab', { name: 'Series' }).click()
+  await page.getByRole('group', { name: 'Filter the feed' }).getByRole('button', { name: 'Series', exact: true }).click()
   await expect(shelf).toBeHidden()
   await expect(page.locator('.card__reason').first()).toHaveText('Because you liked Black Mirror')
 })

@@ -25,7 +25,9 @@ export function Onboarding({
       <div className="onboard">
         <p className="eyebrow">Step 1 of 2</p>
         <h2>Which services do you have?</h2>
-        <p className="muted">Your feed only shows what you can actually watch. You can change this later.</p>
+        <p className="muted">
+          Your feed only shows what you can watch. Pick none to see all five. You can change this later in settings.
+        </p>
         <ServicePicker value={services} onChange={onServices} />
         <div className="onboard__foot">
           <button type="button" className="primary" onClick={() => setStep(2)}>

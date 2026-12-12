@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DEMO_CATALOG } from './data/catalog.ts'
-import { PROVIDER_BY_ID } from './data/providers.ts'
+import { PROVIDER_BY_ID, tintStyle } from './data/providers.ts'
 import { FeedSkeleton } from './components/FeedSkeleton.tsx'
 import { Modal } from './components/Modal.tsx'
 import { Onboarding } from './components/Onboarding.tsx'
-import { Settings, type Source } from './components/Settings.tsx'
+import { Settings } from './components/Settings.tsx'
 import { TitleCard } from './components/TitleCard.tsx'
 import { TitleSheet } from './components/TitleSheet.tsx'
+import { isBoolean, isLibrary, isServices, isSignals, isSource, isTheme } from './lib/guards.ts'
 import { matchHistory, readNetflixHistory } from './lib/netflixHistory.ts'
+import { plural, watchedNote } from './lib/reason.ts'
 import { recommend, similarTo, type Filter } from './lib/recommend.ts'
 import { useStoredState } from './lib/storage.ts'
 import { applyReaction } from './lib/signals.ts'
 import { normalize } from './lib/text.ts'
-import { loadPool, mergeTitles, searchTitles } from './lib/tmdb.ts'
-import { EMPTY_SIGNALS, type ProviderId, type Reaction, type Signals, type Title } from './types.ts'
+import { loadPool, mergeTitles, searchTitles, TmdbError } from './lib/tmdb.ts'
+import { EMPTY_SIGNALS, type ProviderId, type Reaction, type Signals, type Source, type Title } from './types.ts'
 
 type View = 'home' | 'watchlist' | 'liked' | 'history'
 
@@ -27,28 +29,30 @@ const CHIPS: { label: string; filter: Filter }[] = [
 ]
 
 export default function App() {
-  const [theme, setTheme] = useStoredState<'dark' | 'light'>('ekatra:theme', 'dark')
-  const [services, setServices] = useStoredState<ProviderId[]>('ekatra:services', [])
-  const [onboarded, setOnboarded] = useStoredState('ekatra:onboarded', false)
-  const [signals, setSignals] = useStoredState<Signals>('ekatra:signals', EMPTY_SIGNALS)
-  const [library, setLibrary] = useStoredState<Record<string, Title>>('ekatra:library', {})
-  const [source, setSource] = useStoredState<Source>('ekatra:source', { mode: 'demo' })
+  const [theme, setTheme] = useStoredState<'dark' | 'light'>('ekatra:theme', 'dark', isTheme)
+  const [services, setServices] = useStoredState<ProviderId[]>('ekatra:services', [], isServices)
+  const [onboarded, setOnboarded] = useStoredState('ekatra:onboarded', false, isBoolean)
+  const [signals, setSignals] = useStoredState<Signals>('ekatra:signals', EMPTY_SIGNALS, isSignals)
+  const [library, setLibrary] = useStoredState<Record<string, Title>>('ekatra:library', {}, isLibrary)
+  const [source, setSource] = useStoredState<Source>('ekatra:source', { mode: 'demo' }, isSource)
 
   const [live, setLive] = useState<{ sig: string; titles: Title[] } | null>(null)
-  const [liveError, setLiveError] = useState<{ sig: string; message: string } | null>(null)
+  const [liveError, setLiveError] = useState<{ sig: string; message: string; badKey: boolean } | null>(null)
   const [view, setView] = useState<View>('home')
   const [chip, setChip] = useState(0)
   const [only, setOnly] = useState<ProviderId | null>(null)
   const [query, setQuery] = useState('')
-  const [hits, setHits] = useState<{ q: string; titles: Title[] } | null>(null)
+  const [hits, setHits] = useState<{ q: string; titles: Title[]; failed?: boolean } | null>(null)
   const [open, setOpen] = useState<Title | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  /** Bumped by "Try again" to reload the live catalog with the same key and services. */
+  const [attempt, setAttempt] = useState(0)
   const searchRef = useRef<HTMLInputElement>(null)
 
   const tmdbKey = source.mode === 'tmdb' ? source.key : undefined
   const prefix = tmdbKey ? 'tmdb:' : 'demo:'
-  const liveSig = `${tmdbKey}|${[...services].sort().join(',')}`
+  const liveSig = `${tmdbKey}|${[...services].sort().join(',')}|${attempt}`
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -56,11 +60,12 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement
-      if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) {
-        e.preventDefault()
-        searchRef.current?.focus()
-      }
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
+      const el = e.target instanceof HTMLElement ? e.target : null
+      // Leave "/" alone while typing, and inside a dialog (the search behind it can't take focus).
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable || el.closest('dialog'))) return
+      e.preventDefault()
+      searchRef.current?.focus()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -72,21 +77,24 @@ export default function App() {
     return () => clearTimeout(id)
   }, [toast])
 
-  // Live catalog: reload when the key or the chosen services change.
+  // Live catalog: reload when the key or the chosen services change, or on "Try again".
   useEffect(() => {
     if (!tmdbKey) return
     let cancelled = false
-    const sig = `${tmdbKey}|${[...services].sort().join(',')}`
+    const sig = `${tmdbKey}|${[...services].sort().join(',')}|${attempt}`
     loadPool(tmdbKey, services)
       .then((titles) => !cancelled && setLive({ sig, titles }))
-      .catch((e: Error) => !cancelled && setLiveError({ sig, message: e.message }))
+      .catch(
+        (e: Error) =>
+          !cancelled && setLiveError({ sig, message: e.message, badKey: e instanceof TmdbError && e.status === 401 }),
+      )
     return () => {
       cancelled = true
     }
-  }, [tmdbKey, services])
+  }, [tmdbKey, services, attempt])
 
   const liveReady = live?.sig === liveSig
-  const error = tmdbKey && liveError?.sig === liveSig ? liveError.message : null
+  const error = tmdbKey && liveError?.sig === liveSig ? liveError : null
   const loading = Boolean(tmdbKey) && !liveReady && !error
 
   const pool = useMemo(() => {
@@ -105,7 +113,7 @@ export default function App() {
     const id = setTimeout(() => {
       searchTitles(tmdbKey, q)
         .then((titles) => !cancelled && setHits({ q, titles }))
-        .catch(() => !cancelled && setHits({ q, titles: [] }))
+        .catch(() => !cancelled && setHits({ q, titles: [], failed: true }))
     }, 350)
     return () => {
       cancelled = true
@@ -146,7 +154,16 @@ export default function App() {
   }
 
   const importHistory = async (file: File) => {
-    const rows = readNetflixHistory(await file.text())
+    // Close settings first: the toast that reports the result sits behind an open dialog.
+    setSettingsOpen(false)
+    let text: string
+    try {
+      text = await file.text()
+    } catch {
+      setToast('Couldn’t read that file. Try downloading it from Netflix again.')
+      return
+    }
+    const rows = readNetflixHistory(text)
     if (rows.length === 0) {
       setToast('That file had no viewing history rows.')
       return
@@ -155,7 +172,8 @@ export default function App() {
     const found: Title[] = Object.keys(matched).map((id) => byId.get(id)!)
 
     // Live mode: look up the most-watched shows that weren't in the pool.
-    if (tmdbKey) {
+    if (tmdbKey && unmatched.length > 0) {
+      setToast('Looking up your shows on TMDB…')
       const lookups = await Promise.all(
         unmatched.slice(0, 15).map(async ({ name, plays }) => {
           const results = await searchTitles(tmdbKey, name, 3).catch(() => [])
@@ -176,13 +194,15 @@ export default function App() {
       return { ...s, watched }
     })
     setLibrary((lib) => ({ ...lib, ...Object.fromEntries(found.map((t) => [t.id, t])) }))
-    setSettingsOpen(false)
     setView('home')
+    setQuery('')
     const titles = new Set(found.map((t) => t.id)).size
     setToast(
       titles
-        ? `Imported ${rows.length} entries: matched ${titles} title${titles === 1 ? '' : 's'}. Your feed is updated.`
-        : `Read ${rows.length} entries but none are in this catalog. Try the live TMDB catalog.`,
+        ? `Imported ${plural(rows.length, 'entry', 'entries')}: matched ${plural(titles, 'title')}. Your feed is updated.`
+        : tmdbKey
+          ? `Read ${plural(rows.length, 'entry', 'entries')} but couldn’t match any of them on TMDB.`
+          : `Read ${plural(rows.length, 'entry', 'entries')} but none are in the demo catalog. Try the live TMDB catalog in settings.`,
     )
   }
 
@@ -198,7 +218,12 @@ export default function App() {
     liked: signals.liked.length,
     history: Object.keys(signals.watched).length,
   }
-  const feedTitle = signals.liked.length || counts.history ? 'Recommended for you' : 'Popular on your services'
+  const feedTitle =
+    signals.liked.length || counts.history
+      ? 'Recommended for you'
+      : services.length
+        ? 'Popular on your services'
+        : 'Popular across all services'
 
   return (
     <div className="app">
@@ -285,7 +310,7 @@ export default function App() {
                 setQuery('')
               }}
             >
-              <span className="avatar avatar--sm" style={{ '--tint': PROVIDER_BY_ID[id].color } as React.CSSProperties}>
+              <span className="avatar avatar--sm" style={tintStyle(id)} aria-hidden="true">
                 {PROVIDER_BY_ID[id].name[0]}
               </span>
               {PROVIDER_BY_ID[id].name}
@@ -296,23 +321,37 @@ export default function App() {
         <main className="main" id="main">
           {error && (
             <div className="banner banner--error" role="alert">
-              {error} Check the key in settings, or switch back to the demo catalog.
-              <button type="button" className="ghost" onClick={() => setSource({ mode: 'demo' })}>
-                Use demo
-              </button>
+              <span className="banner__text">
+                {error.badKey
+                  ? 'TMDB rejected the API key. Check it in settings, or switch back to the demo catalog.'
+                  : `${error.message} Try again, or switch back to the demo catalog.`}
+              </span>
+              <span className="banner__actions">
+                {!error.badKey && (
+                  <button type="button" className="ghost" onClick={() => setAttempt((n) => n + 1)}>
+                    Try again
+                  </button>
+                )}
+                <button type="button" className="ghost" onClick={() => setSource({ mode: 'demo' })}>
+                  Use demo
+                </button>
+              </span>
             </div>
           )}
 
           {searchResults !== null ? (
-            <section aria-live="polite">
-              <h2 className="section-title">
+            <section>
+              {/* Only the heading is live, so a screen reader hears "Results for …", not every card. */}
+              <h2 className="section-title" aria-live="polite">
                 {searching
                   ? `Searching for “${q}”…`
                   : searchResults.length
                     ? `Results for “${q}”`
                     : q.length < 2 && tmdbKey
                       ? 'Keep typing…'
-                      : `Nothing for “${q}”`}
+                      : tmdbKey && hits?.failed
+                        ? `Couldn’t search TMDB for “${q}”. Try again in a moment.`
+                        : `Nothing for “${q}”`}
               </h2>
               {searching ? (
                 <FeedSkeleton count={8} />
@@ -326,9 +365,9 @@ export default function App() {
             </section>
           ) : view === 'home' ? (
             <>
-              <div className="chips" role="tablist" aria-label="Filter">
+              <div className="chips" role="group" aria-label="Filter the feed">
                 {CHIPS.map((c, i) => (
-                  <button key={c.label} type="button" role="tab" aria-selected={chip === i} className="chip" onClick={() => setChip(i)}>
+                  <button key={c.label} type="button" aria-pressed={chip === i} className="chip" onClick={() => setChip(i)}>
                     {c.label}
                   </button>
                 ))}
@@ -418,11 +457,7 @@ export default function App() {
                         title={t}
                         services={services}
                         onOpen={openTitle}
-                        note={
-                          view === 'history'
-                            ? `${signals.watched[t.id]} ${signals.watched[t.id] === 1 ? 'view' : 'episodes or views'}`
-                            : undefined
-                        }
+                        note={view === 'history' ? watchedNote(t, signals.watched[t.id]) : undefined}
                       />
                     ))}
                   </div>
@@ -459,8 +494,12 @@ export default function App() {
           onServices={setServices}
           source={source}
           onSource={(s) => {
-            setSource(s)
             setSettingsOpen(false)
+            const same = s.mode === 'demo' ? source.mode === 'demo' : source.mode === 'tmdb' && source.key === s.key
+            // Picking the catalog already in use changes nothing, unless it failed to load: then it's a retry.
+            if (same && !error) return
+            if (same) setAttempt((n) => n + 1)
+            else setSource(s)
             setToast(s.mode === 'tmdb' ? 'Loading the live catalog from TMDB…' : 'Switched to the demo catalog.')
           }}
           onImport={importHistory}
@@ -486,11 +525,8 @@ export default function App() {
         />
       </Modal>
 
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
+      {/* The live region stays in the page; screen readers can miss one that's added along with its text. */}
+      <div role="status">{toast && <div className="toast">{toast}</div>}</div>
     </div>
   )
 }

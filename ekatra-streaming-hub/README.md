@@ -15,13 +15,15 @@ Netflix and Prime streams are DRM-protected and only play in their own apps and 
 - **Mixed across services:** the ranking avoids long runs from one service or genre, so the feed doesn't turn into a Netflix page
 - **Onboarding:** pick your services, then tap a few titles you enjoyed to seed the feed
 - **Like, dislike, watchlist and watched** on every title. Dislikes push similar titles down
-- **Import Netflix history:** load Netflix's viewing-activity CSV. It's parsed in the browser and never uploaded. Episode rows roll up to their show, and titles with colons, like *Glass Onion: A Knives Out Mystery*, still match
+- **Import Netflix history:** load Netflix's viewing-activity CSV. It's parsed in the browser and never uploaded. Episode rows roll up to their show, and titles with colons, like *Glass Onion: A Knives Out Mystery*, still match. In live mode, shows that aren't in the loaded catalog are looked up on TMDB
 - **Two catalogs**
-  - *Demo* (default, works offline): about 55 originals and exclusives across the five services
+  - *Demo* (default, works offline): 57 originals and exclusives across the five services
   - *Live from TMDB*: paste a free [TMDB API key](https://www.themoviedb.org/settings/api) in settings. The app then pulls the most popular subscription titles in India for each of your services, searches all of TMDB, and shows real posters, ratings and streaming availability. TMDB's streaming data comes from JustWatch. The key is stored in your browser and only sent to `api.themoviedb.org`
 - Library views (watchlist, liked, history), search on `/`, light and dark themes, a mobile bottom-sheet layout, and reduced-motion support
 - **Loading skeletons:** while the live catalog or a live search is loading from TMDB, the feed shows placeholder cards shaped like the real ones instead of an empty state. With reduced motion on, they don't shimmer
-- **Crash recovery:** a top-level error boundary replaces a white page with "Something went wrong", plus Reload and "Reset local data" (clears only the `ekatra:*` keys). Live titles with no streaming service are still ranked; their card says "Popular right now"
+- **Saved data that can't break the app:** every `ekatra:*` key in `localStorage` is shape-checked on load (`src/lib/guards.ts`). A value from an older version or a hand edit, such as a service that no longer exists or a missing list, falls back to the default for that key alone
+- **Crash recovery:** if something still throws, a top-level error boundary replaces a white page with "Something went wrong", plus Reload and "Reset local data" (clears only the `ekatra:*` keys)
+- **Clear failure states:** a rejected TMDB key, an unreachable TMDB and a failed live search each say what happened. The banner offers "Try again" (not for a rejected key, where retrying can't help) and a switch back to the demo catalog
 - **Keyboard-friendly dialogs:** the title sheet, settings and onboarding keep Tab inside, close on Escape and hand focus back to whatever opened them
 
 ## How the recommendations work
@@ -43,15 +45,16 @@ React 19, TypeScript, Vite, Vitest with React Testing Library, Playwright, and o
 ```
 src/
   data/catalog.ts          demo catalog (originals only)
-  data/providers.ts        services: colours, search/home links, TMDB name matching
+  data/providers.ts        services: colours (tested for 4.5:1 text contrast), search/home links, TMDB name matching
   lib/recommend.ts         vectors, taste profile, ranking, diversity (+ tests)
   lib/reason.ts            the line under a card that says why it's there (+ tests)
   lib/netflixHistory.ts    CSV parser and title matching (+ tests)
   lib/tmdb.ts              live catalog, search, providers for India (+ tests)
   lib/links.ts             hand-off links to each service (+ tests)
   lib/signals.ts           like/dislike/watchlist/watched rules (+ tests)
+  lib/storage.ts           localStorage-backed state; lib/guards.ts checks each saved key (+ tests)
   components/              cards, loading skeleton, thumbnails, modal, title sheet, onboarding, settings, error boundary (+ modal and boundary tests)
-  App.tsx                  (+ tests for the loading states, with TMDB mocked)
+  App.tsx                  (+ tests for loading and error states, Netflix import and bad saved data, with TMDB mocked)
 e2e/
   netflix-import.spec.ts   Playwright: import a Netflix CSV, check the feed and that nothing is uploaded
   data/                    NetflixViewingHistory.csv fixture

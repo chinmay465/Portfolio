@@ -57,4 +57,7 @@ export interface Signals {
 
 export type Reaction = 'like' | 'dislike' | 'save' | 'watched'
 
+/** Where the catalog comes from: the bundled demo, or TMDB with the user's own key. */
+export type Source = { mode: 'demo' } | { mode: 'tmdb'; key: string }
+
 export const EMPTY_SIGNALS: Signals = { liked: [], disliked: [], watchlist: [], watched: {} }

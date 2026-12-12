@@ -13,6 +13,7 @@
   --line: #2f2f38;
   --accent: #ff6a3d; /* ember */
   --accent-ink: #1a0a04;
+  --danger: #ff6b6b;
   --focus: #7cc4ff;
   --shadow: 0 20px 60px rgb(0 0 0 / 0.55);
   color-scheme: dark;
@@ -26,8 +27,9 @@
   --text: #121216;
   --muted: #5d5d68;
   --line: #dcdad4;
-  --accent: #e2481b;
+  --accent: #c43d12; /* darker ember: 4.8:1 on the page as text, 5.2:1 under white text */
   --accent-ink: #ffffff;
+  --danger: #b42318;
   --focus: #1769c2;
   --shadow: 0 20px 60px rgb(20 20 30 / 0.18);
   color-scheme: light;
@@ -133,7 +135,7 @@ h3 {
 }
 
 .danger {
-  color: #ff6b6b;
+  color: var(--danger);
 }
 
 .icon-btn {
@@ -234,6 +236,7 @@ h3 {
 .search input:focus {
   outline: none;
   border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 
 .search kbd {
@@ -377,7 +380,7 @@ h3 {
   background: var(--hover);
 }
 
-.chip[aria-selected='true'] {
+.chip[aria-pressed='true'] {
   background: var(--text);
   color: var(--bg);
 }
@@ -535,8 +538,8 @@ h3 {
   display: grid;
   place-items: center;
   font: 700 15px var(--display);
-  color: #fff;
-  background: var(--tint);
+  color: var(--on-tint, #fff);
+  background: var(--tint, #777);
 }
 
 .avatar--sm {
@@ -748,7 +751,7 @@ h3 {
   padding: 11px 20px;
   border-radius: 999px;
   background: var(--tint);
-  color: #fff;
+  color: var(--on-tint, #fff);
   font-weight: 700;
   text-decoration: none;
 }
@@ -760,7 +763,6 @@ h3 {
 .play-btn__via {
   font-size: 12px;
   font-weight: 500;
-  opacity: 0.8;
 }
 
 .sheet__actions {
@@ -962,12 +964,23 @@ h3 {
 /* ── Banners, toast, footer ────────────────────────────── */
 .banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   justify-content: space-between;
   margin: 12px 0;
   padding: 12px 16px;
   border-radius: var(--r);
+}
+
+.banner__text {
+  flex: 1 1 16rem;
+}
+
+.banner__actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
 }
 
 .banner--error {

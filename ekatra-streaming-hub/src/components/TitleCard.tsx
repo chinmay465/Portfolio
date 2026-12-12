@@ -1,4 +1,4 @@
-import { PROVIDER_BY_ID } from '../data/providers.ts'
+import { PROVIDER_BY_ID, tintStyle } from '../data/providers.ts'
 import { reasonText } from '../lib/reason.ts'
 import type { Reason } from '../lib/recommend.ts'
 import type { ProviderId, Title } from '../types.ts'
@@ -15,7 +15,9 @@ interface Props {
 export function TitleCard({ title, services, reason, note, onOpen }: Props) {
   const main = title.providers.find((p) => services.includes(p)) ?? title.providers[0]
   const provider = main ? PROVIDER_BY_ID[main] : undefined
-  const offServices = services.length > 0 && !title.providers.some((p) => services.includes(p))
+  // A title streaming nowhere already says so in its meta line; this note is for titles on other services.
+  const offServices =
+    services.length > 0 && title.providers.length > 0 && !title.providers.some((p) => services.includes(p))
 
   return (
     <article className={`card${offServices ? ' card--off' : ''}`}>
@@ -23,7 +25,7 @@ export function TitleCard({ title, services, reason, note, onOpen }: Props) {
         <Thumb title={title} />
       </button>
       <div className="card__body">
-        <span className="avatar" style={{ '--tint': provider?.color ?? '#777' } as React.CSSProperties} aria-hidden="true">
+        <span className="avatar" style={main ? tintStyle(main) : undefined} aria-hidden="true">
           {provider?.name[0] ?? '?'}
         </span>
         <div className="card__text">
