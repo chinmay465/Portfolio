@@ -66,6 +66,16 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.2; }
 .nav button.on, .tabs button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 .tabs button:disabled { opacity: 0.45; cursor: default; }
 .tabs .n { font-size: 12px; color: var(--muted); margin-left: 2px; }
+/* Phones: keep the three section tabs on one row, sharing the width. Below about 315px the
+   strip scrolls sideways; its 4px padding keeps focus outlines inside the scroll box. */
+@media (max-width: 480px) {
+  .nav { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav button { flex: 1 0 auto; padding: 8px; font-size: 14px; white-space: nowrap; }
+}
+@media (max-width: 360px) {
+  .nav button { padding: 8px 5px; font-size: 13px; }
+}
 
 main { max-width: 1040px; margin: 0 auto; padding: 8px 16px 32px; }
 footer { max-width: 1040px; margin: 0 auto; padding: 0 16px 32px; color: var(--muted); font-size: 12px; }
