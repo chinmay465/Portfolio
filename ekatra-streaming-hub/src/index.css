@@ -121,8 +121,11 @@ h3 {
   filter: brightness(1.08);
 }
 
+/* A flat grey pill instead of faded ember, so the label stays readable (over 4.5:1 in both themes). */
 .primary:disabled {
-  opacity: 0.45;
+  background: var(--surface-2);
+  color: var(--muted);
+  filter: none;
   cursor: not-allowed;
 }
 
