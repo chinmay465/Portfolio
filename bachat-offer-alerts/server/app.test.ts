@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { FIXTURE_SOURCES, fixtureFetch } from '../scanner/fetch.ts'
 import { runScan, sourcesFor } from '../scanner/scan.ts'
 import { DEFAULT_SETTINGS, DEFAULT_SOURCES, normalizeSettings } from '../shared/types.ts'
-import { createApp, isPushEndpoint } from './app.ts'
+import { cleanTzOffset, createApp, isPushEndpoint } from './app.ts'
 import type { AppState } from './app.ts'
 import { openDb } from './db.ts'
 import type { Db } from './db.ts'
@@ -121,6 +121,18 @@ describe('Bachat server', () => {
     expect(mine[5]).toMatchObject({ tier: 'summary', title: '2 more offers match your alerts' })
   })
 
+  it('words the summary for a single extra offer', async () => {
+    const res = await api('/api/subscriptions', {
+      method: 'POST',
+      body: JSON.stringify({ subscription: subscription('six'), settings: { minDiscount: 0, includeNoDiscount: true, platforms: { other: true }, muted: ['paytm'] } }),
+    })
+    const { id } = await j(res)
+    await api('/api/scan', { method: 'POST' })
+    const mine = sent.filter((s) => s.sub === id).map((s) => s.payload)
+    expect(mine).toHaveLength(6)
+    expect(mine[5]).toMatchObject({ tier: 'summary', title: '1 more offer matches your alerts' })
+  })
+
   it('drops subscriptions the push service says are gone', async () => {
     const res = await api('/api/subscriptions', { method: 'POST', body: JSON.stringify({ subscription: subscription('gone'), settings: {} }) })
     const { id } = await j(res)
@@ -134,9 +146,70 @@ describe('Bachat server', () => {
     expect(sourcesFor(subs, FIXTURE_SOURCES).map((s) => s.id)).toEqual(['tg:desidime', 'rss:dealsforindia', 'tg:lootchannel'])
   })
 
+  it('keeps the time zone offset in range', async () => {
+    expect(cleanTzOffset(-330)).toBe(-330)
+    expect(cleanTzOffset(1e12)).toBe(720)
+    expect(cleanTzOffset('-330')).toBeUndefined()
+    const res = await api('/api/subscriptions', { method: 'POST', body: JSON.stringify({ subscription: subscription('tz'), settings: {}, tzOffset: -1e12 }) })
+    expect(res.status).toBe(201)
+    expect((await store.subscriber((await j(res)).id))?.tzOffset).toBe(-840)
+  })
+
+  it('answers bad JSON with a JSON error, and sets safety headers', async () => {
+    const res = await api('/api/subscriptions', { method: 'POST', body: '{not json' })
+    expect(res.status).toBe(400)
+    expect(res.headers.get('content-type')).toMatch(/json/)
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(res.headers.get('x-frame-options')).toBe('DENY')
+  })
+
   it('reports a channel that is not public', async () => {
     const summary = await runScan(store, async () => '<html>nothing</html>', null)
     expect(summary.sources.every((s) => !s.ok)).toBe(true)
     expect(summary.sources[0].error).toMatch(/not a public channel|no title|nothing/)
+  })
+})
+
+describe('Bachat server when things go wrong', () => {
+  const start = async (status: AppState) => {
+    const srv = createApp({ status, fetchText: fixtureFetch, sources: FIXTURE_SOURCES, scanCooldown: 0 }).listen(0)
+    await new Promise((ok) => srv.once('listening', ok))
+    return { srv, url: `http://127.0.0.1:${(srv.address() as AddressInfo).port}` }
+  }
+
+  it('answers a database error with a 500 instead of crashing', async () => {
+    const broken = {
+      recentDeals: async () => {
+        throw new Error('connection terminated')
+      },
+      sourceStatus: async () => [],
+      getMeta: async () => null,
+    } as unknown as Store
+    const { srv, url } = await start({ state: 'ready', storage: 'postgres', store: broken, push: null })
+    try {
+      const res = await fetch(url + '/api/deals')
+      expect(res.status).toBe(500)
+      expect((await j(res)).error).toMatch(/connection terminated/)
+      // Still serving.
+      expect((await fetch(url + '/api/health')).status).toBe(200)
+    } finally {
+      srv.close()
+    }
+  })
+
+  it('says so when push is not ready, instead of leaving the test request hanging', async () => {
+    const { srv, url } = await start({ state: 'ready', storage: 'pglite', store, push: null })
+    try {
+      const res = await fetch(url + '/api/subscriptions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: subscription('nopush'), settings: {} }),
+      })
+      const { id, token } = await j(res)
+      const test = await fetch(`${url}/api/subscriptions/${id}/test`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+      expect(test.status).toBe(503)
+    } finally {
+      srv.close()
+    }
   })
 })

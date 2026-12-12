@@ -9,6 +9,7 @@ import type { FetchText } from '../scanner/fetch.ts'
 import type { ResolveLink } from '../shared/links.ts'
 import { runScan } from '../scanner/scan.ts'
 import type { ScanSummary } from '../scanner/scan.ts'
+import { describeError } from './db.ts'
 import type { PushSender } from './push.ts'
 import type { Store } from './store.ts'
 
@@ -44,6 +45,19 @@ export function isPushEndpoint(endpoint: unknown): endpoint is string {
   }
 }
 
+/** `Date#getTimezoneOffset` minutes: UTC+14 is -840, UTC-12 is 720. */
+export function cleanTzOffset(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.min(720, Math.max(-840, Math.round(value))) : undefined
+}
+
+/**
+ * Express 4 doesn't catch a rejected promise from a handler, and Node then exits on the
+ * unhandled rejection. This passes the error to the JSON error handler instead.
+ */
+const safe = (handler: (req: Request, res: Response) => Promise<void>) => (req: Request, res: Response, next: NextFunction) => {
+  handler(req, res).catch(next)
+}
+
 function limiter(max: number) {
   const hits = new Map<string, number>()
   setInterval(() => hits.clear(), 60_000).unref()
@@ -68,6 +82,10 @@ export function createApp(opts: AppOptions): express.Express {
   const app = express()
   app.set('trust proxy', true)
   app.disable('x-powered-by')
+  app.use((_req, res, next) => {
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY' })
+    next()
+  })
   app.use(express.json({ limit: '16kb' }))
 
   const ready = (res: Response): Store | null => {
@@ -88,7 +106,7 @@ export function createApp(opts: AppOptions): express.Express {
     return store
   }
 
-  app.get('/api/health', async (_req, res) => {
+  app.get('/api/health', safe(async (_req, res) => {
     const last = status.store ? await status.store.getMeta('lastScan').catch(() => null) : null
     res.status(status.state === 'error' ? 503 : 200).json({
       ok: status.state === 'ready',
@@ -97,13 +115,13 @@ export function createApp(opts: AppOptions): express.Express {
       error: status.error,
       lastScan: last ? (JSON.parse(last) as ScanSummary).at : null,
     })
-  })
+  }))
 
   app.get('/api/config', (_req, res) => {
     res.json({ publicKey: status.push?.publicKey ?? null, platforms: PLATFORMS, sources: DEFAULT_SOURCES, defaults: DEFAULT_SETTINGS, storage: status.storage })
   })
 
-  app.get('/api/deals', async (req, res) => {
+  app.get('/api/deals', safe(async (req, res) => {
     const store = ready(res)
     if (!store) return
     const hours = Math.min(168, Math.max(1, Number(req.query.hours) || 72))
@@ -113,9 +131,9 @@ export function createApp(opts: AppOptions): express.Express {
       store.getMeta('lastScan'),
     ])
     res.set('Cache-Control', 'no-store').json({ deals: dedupeDeals(deals), sources, lastScan: last ? JSON.parse(last) : null })
-  })
+  }))
 
-  app.post('/api/scan', limiter(6), async (_req, res) => {
+  app.post('/api/scan', limiter(6), safe(async (_req, res) => {
     const store = ready(res)
     if (!store) return
     if (!scanning && Date.now() - lastScanAt < cooldown) {
@@ -130,13 +148,13 @@ export function createApp(opts: AppOptions): express.Express {
       })
       res.json({ fresh: true, summary: await scanning })
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message })
+      res.status(500).json({ error: describeError(err) })
     }
-  })
+  }))
 
   // ---- push subscriptions ----
 
-  app.post('/api/subscriptions', limiter(10), async (req, res) => {
+  app.post('/api/subscriptions', limiter(10), safe(async (req, res) => {
     const store = ready(res)
     if (!store) return
     const sub = req.body?.subscription
@@ -144,38 +162,40 @@ export function createApp(opts: AppOptions): express.Express {
       res.status(400).json({ error: 'Not a browser push subscription' })
       return
     }
-    const tz = Number(req.body?.tzOffset)
     const settings = normalizeSettings(req.body?.settings)
-    const { id, token } = await store.subscribe(sub.endpoint, { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, settings, Number.isFinite(tz) ? tz : -330)
+    const { id, token } = await store.subscribe(sub.endpoint, { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, settings, cleanTzOffset(req.body?.tzOffset) ?? -330)
     res.status(201).json({ id, token, settings })
-  })
+  }))
 
-  app.get('/api/subscriptions/:id', async (req, res) => {
+  app.get('/api/subscriptions/:id', safe(async (req, res) => {
     const store = await owner(req, res)
     if (!store) return
     const sub = await store.subscriber(String(req.params.id))
     res.json({ settings: sub?.settings })
-  })
+  }))
 
-  app.put('/api/subscriptions/:id', async (req, res) => {
+  app.put('/api/subscriptions/:id', safe(async (req, res) => {
     const store = await owner(req, res)
     if (!store) return
     const settings = normalizeSettings(req.body?.settings)
-    const tz = Number(req.body?.tzOffset)
-    await store.updateSettings(String(req.params.id), settings, Number.isFinite(tz) ? tz : undefined)
+    await store.updateSettings(String(req.params.id), settings, cleanTzOffset(req.body?.tzOffset))
     res.json({ ok: true, settings })
-  })
+  }))
 
-  app.delete('/api/subscriptions/:id', async (req, res) => {
+  app.delete('/api/subscriptions/:id', safe(async (req, res) => {
     const store = await owner(req, res)
     if (!store) return
     await store.unsubscribe(String(req.params.id))
     res.json({ ok: true })
-  })
+  }))
 
-  app.post('/api/subscriptions/:id/test', limiter(5), async (req, res) => {
+  app.post('/api/subscriptions/:id/test', limiter(5), safe(async (req, res) => {
     const store = await owner(req, res)
-    if (!store || !status.push) return
+    if (!store) return
+    if (!status.push) {
+      res.status(503).json({ error: 'Push alerts are not ready yet' })
+      return
+    }
     const sub = await store.subscriber(String(req.params.id))
     if (!sub) {
       res.status(404).json({ error: 'Unknown subscription' })
@@ -190,10 +210,22 @@ export function createApp(opts: AppOptions): express.Express {
     })
     if (result === 'gone') await store.unsubscribe(sub.id)
     res.status(result === 'ok' ? 200 : 502).json({ result })
-  })
+  }))
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })
+  })
+
+  // Errors from the handlers above and from the JSON body parser, as JSON rather than an HTML page.
+  app.use('/api', (err: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) return next(err)
+    const e = err as { status?: unknown; expose?: unknown; message?: unknown }
+    if (typeof e?.status === 'number' && e.status >= 400 && e.status < 500) {
+      res.status(e.status).json({ error: e.expose && typeof e.message === 'string' ? e.message : 'Bad request' })
+      return
+    }
+    console.error('api error:', describeError(err))
+    res.status(500).json({ error: describeError(err) })
   })
 
   // ---- the PWA ----
