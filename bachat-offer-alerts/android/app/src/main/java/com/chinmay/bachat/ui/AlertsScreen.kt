@@ -115,7 +115,7 @@ fun AlertsScreen(
 
             Card(tint = B.hot) {
                 H("🚨 Extraordinary deals")
-                Sub("Real 90%+ discounts and price errors. They alert loudly on their own channel and skip quiet hours. “Up to 90%” sale banners don’t count.")
+                Sub("Real discounts of ${draft.extraordinary.threshold}% or more, and price errors. They alert loudly on their own channel and skip quiet hours. “Up to 90%” sale banners don’t count.")
                 Toggle("Alert me for extraordinary deals", draft.extraordinary.enabled) { draft = draft.copy(extraordinary = draft.extraordinary.copy(enabled = it)) }
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text("${draft.extraordinary.threshold}%", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = B.hot)

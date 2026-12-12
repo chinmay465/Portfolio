@@ -89,7 +89,7 @@ object Alerts {
         val n = NotificationCompat.Builder(ctx, OFFERS)
             .setSmallIcon(R.drawable.ic_stat_bachat)
             .setColor(0xFFD4FF3A.toInt())
-            .setContentTitle("${extra.size} more offers match your alerts")
+            .setContentTitle("${extra.size} more ${if (extra.size == 1) "offer matches" else "offers match"} your alerts")
             .setContentText("Best: ${Deals.notification(Repo.catalog, best, Tier.NORMAL).first}. Open Bachat to see them all.")
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx, 2))
