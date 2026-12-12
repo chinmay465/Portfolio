@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { DEMO_CATALOG } from './data/catalog.ts'
 import { PROVIDER_BY_ID, tintStyle } from './data/providers.ts'
 import { FeedSkeleton } from './components/FeedSkeleton.tsx'
@@ -28,6 +28,25 @@ const CHIPS: { label: string; filter: Filter }[] = [
   ),
 ]
 
+/**
+ * Widths where "Search every service" doesn't fit the header field: phones, and the band just
+ * above 640px where the source pill squeezes it. The field keeps its full accessible name.
+ */
+const NARROW_SEARCH = '(max-width: 480px), (min-width: 641px) and (max-width: 720px)'
+
+function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (typeof window.matchMedia !== 'function') return () => {}
+      const list = window.matchMedia(query)
+      list.addEventListener('change', onChange)
+      return () => list.removeEventListener('change', onChange)
+    },
+    () => typeof window.matchMedia === 'function' && window.matchMedia(query).matches,
+    () => false,
+  )
+}
+
 export default function App() {
   const [theme, setTheme] = useStoredState<'dark' | 'light'>('ekatra:theme', 'dark', whole(isTheme))
   const [services, setServices] = useStoredState<ProviderId[]>('ekatra:services', [], cleanServices)
@@ -35,6 +54,7 @@ export default function App() {
   const [signals, setSignals] = useStoredState<Signals>('ekatra:signals', EMPTY_SIGNALS, cleanSignals)
   const [library, setLibrary] = useStoredState<Record<string, Title>>('ekatra:library', {}, cleanLibrary)
   const [source, setSource] = useStoredState<Source>('ekatra:source', { mode: 'demo' }, whole(isSource))
+  const narrowSearch = useMediaQuery(NARROW_SEARCH)
 
   const [live, setLive] = useState<{ sig: string; titles: Title[] } | null>(null)
   const [liveError, setLiveError] = useState<{ sig: string; message: string; badKey: boolean } | null>(null)
@@ -240,7 +260,7 @@ export default function App() {
           <input
             ref={searchRef}
             type="search"
-            placeholder="Search every service"
+            placeholder={narrowSearch ? 'Search titles' : 'Search every service'}
             aria-label="Search every service"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

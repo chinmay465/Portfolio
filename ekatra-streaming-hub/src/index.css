@@ -1063,6 +1063,11 @@ h3 {
     display: none;
   }
 
+  /* No "/" hint here, so the text can use its space. */
+  .search input {
+    padding-right: 14px;
+  }
+
   .grid {
     grid-template-columns: 1fr;
     gap: 28px;
