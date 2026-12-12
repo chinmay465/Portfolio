@@ -1,17 +1,40 @@
-import type { MatchRecord, StartBody, Stats } from './types.ts'
+import type { MatchRecord, Snapshot, StartBody, Stats } from './types.ts'
 
-export async function startMonitor(body: StartBody, accessToken?: string): Promise<void> {
+/**
+ * A random id for this tab. The server runs one monitor per id, so other
+ * visitors never see or stop this tab's keywords.
+ */
+export function newSessionId(): string {
+  // randomUUID needs a secure context (https or localhost); getRandomValues doesn't.
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function post(path: string, body: unknown, fallback: string, accessToken?: string): Promise<Snapshot> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
-  const res = await fetch('/api/start', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-  })
-  if (!res.ok) {
-    const err = (await res.json().catch(() => ({}))) as { error?: string }
-    throw new Error(err.error || 'Failed to start.')
+  let res: Response
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    })
+  } catch {
+    throw new Error('Can’t reach the Shodh server. Check your connection and try again.')
   }
+  const data = (await res.json().catch(() => ({}))) as Snapshot & { error?: string }
+  if (!res.ok) throw new Error(data.error || fallback)
+  return data
+}
+
+/** `accessToken` unlocks custom HTML sources and Setu routing (the server's SHODH_TOKEN). */
+export function startMonitor(session: string, body: StartBody, accessToken?: string): Promise<Snapshot> {
+  return post('/api/start', { ...body, session }, 'Couldn’t start monitoring.', accessToken)
+}
+
+export function stopMonitor(session: string): Promise<Snapshot> {
+  return post('/api/stop', { session }, 'Couldn’t stop monitoring.')
 }
 
 export interface Capabilities {
@@ -28,18 +51,21 @@ export async function getCapabilities(): Promise<Capabilities> {
   return { setu: Boolean(caps.setu), htmlSources: Boolean(caps.htmlSources) }
 }
 
-export async function stopMonitor(): Promise<void> {
-  await fetch('/api/stop', { method: 'POST' })
-}
-
 export type StreamEvent =
   | { type: 'match'; match: MatchRecord }
   | { type: 'scan'; stats: Stats }
-  | { type: 'status'; stats?: Stats; running?: boolean }
+  | ({ type: 'status' } & Snapshot)
   | { type: 'provider_error'; provider: string; message: string }
 
-export function openStream(onEvent: (e: StreamEvent) => void): EventSource {
-  const es = new EventSource('/api/stream')
+export interface StreamHandlers {
+  onEvent: (e: StreamEvent) => void
+  /** `retrying` is true while the browser reconnects by itself, false once it has given up. */
+  onDisconnect: (retrying: boolean) => void
+}
+
+/** The live feed for one session. The server sends a status snapshot first, on every (re)connect. */
+export function openStream(session: string, { onEvent, onDisconnect }: StreamHandlers): EventSource {
+  const es = new EventSource(`/api/stream?session=${encodeURIComponent(session)}`)
   es.onmessage = (ev) => {
     try {
       onEvent(JSON.parse(ev.data) as StreamEvent)
@@ -47,5 +73,6 @@ export function openStream(onEvent: (e: StreamEvent) => void): EventSource {
       /* ignore malformed frames */
     }
   }
+  es.onerror = () => onDisconnect(es.readyState !== EventSource.CLOSED)
   return es
 }

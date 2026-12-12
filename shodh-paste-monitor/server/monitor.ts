@@ -53,6 +53,8 @@ export interface MonitorConfig {
 export class Monitor extends EventEmitter {
   running = false
   timer: ReturnType<typeof setTimeout> | null = null
+  /** Bumped on every start and stop, so a poll still in flight from an earlier run knows to bail out. */
+  private generation = 0
   seen = new Set<string>()
   seenOrder: string[] = []
   providers: Provider[] = []
@@ -78,7 +80,12 @@ export class Monitor extends EventEmitter {
       running: this.running,
       stats: this.stats,
       config: this.config
-        ? { keywords: this.config.keywords, mode: this.config.mode, intervalMs: this.config.intervalMs }
+        ? {
+            keywords: this.config.keywords,
+            mode: this.config.mode,
+            intervalMs: this.config.intervalMs,
+            matchOptions: this.config.matchOptions,
+          }
         : null,
       providers: this.providers.map((p) => p.name),
     }
@@ -86,6 +93,7 @@ export class Monitor extends EventEmitter {
 
   start(): void {
     if (this.running) this.stop()
+    this.generation++
     this.running = true
     this.seen.clear()
     this.seenOrder = []
@@ -96,6 +104,7 @@ export class Monitor extends EventEmitter {
   }
 
   stop(): void {
+    this.generation++
     this.running = false
     if (this.timer) {
       clearTimeout(this.timer)
@@ -115,14 +124,16 @@ export class Monitor extends EventEmitter {
 
   private async poll(): Promise<void> {
     if (!this.running || !this.config) return
-    const { keywords, mode, matchOptions } = this.config
+    const gen = this.generation
+    const { keywords, mode, matchOptions, intervalMs } = this.config
+    const providers = this.providers
 
-    for (const provider of this.providers) {
-      if (!this.running) break
+    for (const provider of providers) {
       let pastes: Paste[] = []
       try {
         pastes = await provider.fetchRecent()
       } catch (err) {
+        if (gen !== this.generation) return
         this.stats.errors++
         this.emit('provider_error', {
           provider: provider.name,
@@ -130,6 +141,8 @@ export class Monitor extends EventEmitter {
         })
         continue
       }
+      // Stopped (or restarted with new settings) while this source was answering.
+      if (gen !== this.generation) return
 
       for (const paste of pastes) {
         const key = `${provider.name}:${paste.id}`
@@ -137,7 +150,7 @@ export class Monitor extends EventEmitter {
         this.remember(key)
         this.stats.scanned++
 
-        const content = paste.content ?? ''
+        const content = typeof paste.content === 'string' ? paste.content : ''
         const found = matchKeywords(content, keywords, matchOptions)
         if (qualifies(found, keywords.length, mode)) {
           this.stats.matched++
@@ -160,8 +173,8 @@ export class Monitor extends EventEmitter {
     this.stats.lastPollAt = Date.now()
     this.emit('scan', { stats: this.stats })
 
-    if (this.running) {
-      this.timer = setTimeout(() => void this.poll(), this.config.intervalMs)
+    if (this.running && gen === this.generation) {
+      this.timer = setTimeout(() => void this.poll(), intervalMs)
     }
   }
 }

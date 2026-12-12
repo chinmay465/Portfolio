@@ -17,6 +17,7 @@ export interface SourceSpec {
 export function buildProviders(sources: SourceSpec[], { keywords }: { keywords: string[] }): Provider[] {
   const providers: Provider[] = []
   for (const spec of sources) {
+    if (!spec || typeof spec !== 'object') throw new Error('Each source must be an object with a type.')
     if (spec.type === 'mock') {
       providers.push(createMockProvider({ keywords }))
     } else if (spec.type === 'pastebin') {

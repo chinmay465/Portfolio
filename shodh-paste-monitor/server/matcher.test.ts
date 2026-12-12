@@ -44,3 +44,38 @@ describe('makeSnippet', () => {
     expect(makeSnippet('', ['x'])).toBe('')
   })
 })
+
+describe('whole word beyond ASCII letters', () => {
+  it('handles keywords that start or end with punctuation', () => {
+    expect(matchKeywords('we use c++ here', ['c++'], { wholeWord: true })).toEqual(['c++'])
+    expect(matchKeywords('mail ops@acme.com today', ['@acme.com'], { wholeWord: true })).toEqual(['@acme.com'])
+    expect(matchKeywords('mail ops@acme.community', ['@acme.com'], { wholeWord: true })).toEqual([])
+  })
+
+  it('treats letters in any script as word characters', () => {
+    expect(matchKeywords('आज शोध सुरू', ['शोध'], { wholeWord: true })).toEqual(['शोध'])
+    expect(matchKeywords('संशोधन', ['शोध'], { wholeWord: true })).toEqual([])
+    // A vowel sign (combining mark) after the keyword makes it part of a longer word.
+    expect(matchKeywords('शोधार्थी', ['शोध'], { wholeWord: true })).toEqual([])
+    expect(matchKeywords('naïveacme', ['acme'], { wholeWord: true })).toEqual([])
+  })
+
+  it('treats regex characters in keywords literally', () => {
+    expect(matchKeywords('price is $5.00 (net)', ['$5.00', '(net)'])).toEqual(['$5.00', '(net)'])
+    expect(matchKeywords('price is $5x00', ['$5.00'])).toEqual([])
+  })
+})
+
+describe('makeSnippet follows the match options', () => {
+  const filler = 'x '.repeat(100)
+  it('centres on the whole-word hit, not an earlier partial one', () => {
+    const snip = makeSnippet(`acmecorp ${filler} the acme team`, ['acme'], { wholeWord: true }, 10)
+    expect(snip).toContain('the acme team')
+    expect(snip).not.toContain('acmecorp')
+  })
+
+  it('centres on the exact-case hit when case sensitive', () => {
+    const snip = makeSnippet(`acme ${filler} Acme Corp`, ['Acme'], { caseSensitive: true }, 10)
+    expect(snip).toContain('Acme Corp')
+  })
+})

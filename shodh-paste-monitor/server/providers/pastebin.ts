@@ -28,36 +28,42 @@ export interface PastebinOptions {
   userAgent?: string
 }
 
-export function createPastebinProvider({
-  limit = 100,
-  maxItemsPerPoll = 25,
-  userAgent = 'shodh-paste-monitor',
-}: PastebinOptions = {}): Provider {
+/** Whole number within [min, max], or `fallback` when `value` isn't a number. */
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  const n = Math.floor(Number(value))
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
+}
+
+export function createPastebinProvider(opts: PastebinOptions = {}): Provider {
+  // The scraping API lists at most 250 pastes per call.
+  const limit = clampInt(opts.limit, 1, 250, 100)
+  const maxItemsPerPoll = clampInt(opts.maxItemsPerPoll, 1, 100, 25)
+  const userAgent = typeof opts.userAgent === 'string' && opts.userAgent.trim() ? opts.userAgent.trim().slice(0, 200) : 'shodh-paste-monitor'
+  const headers = { 'User-Agent': userAgent }
   return {
     name: 'pastebin',
     async fetchRecent(): Promise<Paste[]> {
-      const res = await fetch(`${SCRAPE_URL}?limit=${limit}`, { headers: { 'User-Agent': userAgent } })
+      const res = await fetch(`${SCRAPE_URL}?limit=${limit}`, { headers, signal: AbortSignal.timeout(20_000) })
       const text = await res.text()
       if (!res.ok || /does not have access|whitelist/i.test(text)) {
         throw new Error(
           'Pastebin scraping API not accessible — needs a PRO account with this server IP whitelisted (see README).',
         )
       }
-      let items: PastebinItem[]
+      let items: unknown
       try {
-        items = JSON.parse(text) as PastebinItem[]
+        items = JSON.parse(text)
       } catch {
-        throw new Error('Unexpected Pastebin response (expected JSON).')
+        items = null
       }
+      if (!Array.isArray(items)) throw new Error('Unexpected Pastebin response (expected a JSON list).')
 
       const out: Paste[] = []
-      for (const it of items.slice(0, maxItemsPerPoll)) {
+      for (const it of (items as PastebinItem[]).filter((i) => typeof i?.key === 'string').slice(0, maxItemsPerPoll)) {
         let content = ''
         try {
-          const r = await fetch(`${ITEM_URL}?i=${encodeURIComponent(it.key)}`, {
-            headers: { 'User-Agent': userAgent },
-          })
-          content = await r.text()
+          const r = await fetch(`${ITEM_URL}?i=${encodeURIComponent(it.key)}`, { headers, signal: AbortSignal.timeout(20_000) })
+          if (r.ok) content = await r.text()
         } catch {
           // keep the metadata even if the body fetch failed
         }
@@ -66,7 +72,7 @@ export function createPastebinProvider({
           title: it.title || '(untitled)',
           url: it.full_url ?? null,
           content,
-          timestamp: it.date ? Number(it.date) * 1000 : Date.now(),
+          timestamp: Number(it.date) > 0 ? Number(it.date) * 1000 : Date.now(),
         })
       }
       return out

@@ -11,9 +11,11 @@
 // connection can't slip through) and follow redirects by hand, checking each hop.
 
 import dns from 'node:dns'
+import type { LookupAddress } from 'node:dns'
 import http from 'node:http'
 import https from 'node:https'
 import net from 'node:net'
+import type { LookupFunction } from 'node:net'
 
 export interface FetchTextResult {
   ok: boolean
@@ -99,7 +101,7 @@ export async function assertPublicUrl(
   try {
     url = new URL(raw)
   } catch {
-    throw new BlockedUrlError(`Not a valid URL: ${raw}`)
+    throw new BlockedUrlError(`Not a valid URL: ${raw.slice(0, 200)}`)
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new BlockedUrlError(`Only http and https URLs are allowed (got ${url.protocol}).`)
@@ -126,69 +128,103 @@ export function setuConfigured(env = process.env): boolean {
   return Boolean(env.SETU_URL?.trim())
 }
 
-const MAX_REDIRECTS = 5
-
 /**
  * A DNS lookup for http(s).request that fails the connection if the name
  * resolves to a blocked address. This is the check that actually guards the
  * socket, so a rebinding DNS answer after assertPublicUrl can't get through.
  */
-function guardedLookup(isBlocked: (address: string) => boolean): net.LookupFunction {
+function guardedLookup(isBlocked: (address: string) => boolean): LookupFunction {
   return (hostname, options, callback) => {
-    dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
+    dns.lookup(hostname, { ...options, all: true }, (err, addresses: LookupAddress[]) => {
       if (err) return callback(err, '', 0)
-      const list = addresses as dns.LookupAddress[]
-      if (!list.length || list.some((a) => isBlocked(a.address))) {
+      if (!addresses.length || addresses.some((a) => isBlocked(a.address))) {
         return callback(new BlockedUrlError(`${hostname} resolves to a non-public address.`), '', 0)
       }
-      if (options.all) return (callback as unknown as (e: null, a: dns.LookupAddress[]) => void)(null, list)
-      return callback(null, list[0].address, list[0].family)
+      if (options.all) callback(null, addresses)
+      else callback(null, addresses[0].address, addresses[0].family)
     })
   }
 }
 
-interface RawResponse {
-  status: number
-  location: string | undefined
-  text: string
+export interface DirectFetchOptions extends UrlGuardOptions {
+  timeoutMs?: number
+  maxBytes?: number
+  maxRedirects?: number
 }
 
-function requestOnce(
-  url: URL,
-  headers: Record<string, string>,
-  lookup: net.LookupFunction,
-  signal: AbortSignal,
-): Promise<RawResponse> {
-  const mod = url.protocol === 'https:' ? https : http
-  return new Promise((resolve, reject) => {
-    const req = mod.request(url, { method: 'GET', headers, lookup, signal }, (res) => {
-      const chunks: Buffer[] = []
-      res.on('data', (c: Buffer) => chunks.push(c))
-      res.on('end', () =>
-        resolve({ status: res.statusCode ?? 0, location: res.headers.location, text: Buffer.concat(chunks).toString('utf8') }),
-      )
-      res.on('error', reject)
-    })
-    req.on('error', reject)
-    req.end()
-  })
+interface Hop {
+  status: number
+  location?: string
+  body: string
 }
 
 /**
- * Fetch from this server's own IP, refusing non-public targets on the first
- * request and on every redirect hop.
+ * Fetch from this server's own IP. Refuses non-public targets before the first
+ * request, on every redirect hop and again when the socket connects, caps the
+ * body size and puts one deadline on the whole request.
  */
-export function createDirectFetch(guard: UrlGuardOptions = {}): Fetcher {
-  const lookup = guardedLookup(guard.isBlocked ?? isBlockedAddress)
-  return async (rawUrl, init) => {
-    const signal = AbortSignal.timeout(20000)
-    let url = await assertPublicUrl(rawUrl, guard)
+export function createDirectFetch({
+  resolve,
+  isBlocked = isBlockedAddress,
+  timeoutMs = 20_000,
+  maxBytes = 2 * 1024 * 1024,
+  maxRedirects = 5,
+}: DirectFetchOptions = {}): Fetcher {
+  const guard: UrlGuardOptions = { resolve, isBlocked }
+  const lookup = guardedLookup(isBlocked)
+
+  function once(url: URL, headers: Record<string, string>, signal: AbortSignal): Promise<Hop> {
+    return new Promise((resolve, reject) => {
+      let settled = false
+      const finish = (err: Error | null, hop?: Hop) => {
+        if (settled) return
+        settled = true
+        if (err) reject(err)
+        else resolve(hop!)
+      }
+      const client = url.protocol === 'https:' ? https : http
+      const req = client.get(url, { headers, lookup, signal }, (res) => {
+        const status = res.statusCode ?? 0
+        if (status >= 300 && status < 400 && res.headers.location) {
+          res.resume()
+          return finish(null, { status, location: res.headers.location, body: '' })
+        }
+        const chunks: Buffer[] = []
+        let size = 0
+        res.on('data', (c: Buffer) => {
+          size += c.length
+          if (size > maxBytes) {
+            finish(new Error(`${url.host}: page larger than ${Math.round(maxBytes / 1024)} KB`))
+            res.destroy()
+            return
+          }
+          chunks.push(c)
+        })
+        res.on('end', () => finish(null, { status, body: Buffer.concat(chunks).toString('utf8') }))
+        res.on('error', (e) => finish(e))
+        res.on('close', () => finish(new Error(`${url.host}: connection closed mid-page`)))
+      })
+      req.on('error', (e) => finish(e))
+    })
+  }
+
+  return async (raw, init) => {
+    const signal = AbortSignal.timeout(timeoutMs)
+    const headers = init?.headers ?? {}
+    let url = await assertPublicUrl(raw, guard)
     for (let hop = 0; ; hop++) {
-      const res = await requestOnce(url, init?.headers ?? {}, lookup, signal)
-      const redirect = res.status >= 300 && res.status < 400 && res.location
-      if (!redirect) return { ok: res.status >= 200 && res.status < 300, status: res.status, text: res.text, via: null }
-      if (hop >= MAX_REDIRECTS) throw new Error(`Too many redirects fetching ${rawUrl}`)
-      url = await assertPublicUrl(new URL(res.location!, url).toString(), guard)
+      let res: Hop
+      try {
+        res = await once(url, headers, signal)
+      } catch (err) {
+        if (signal.aborted) throw new Error(`${url.host}: no answer within ${Math.round(timeoutMs / 1000)}s`)
+        throw err
+      }
+      if (res.location === undefined) {
+        return { ok: res.status >= 200 && res.status < 300, status: res.status, text: res.body, via: null }
+      }
+      if (hop >= maxRedirects) throw new Error(`${url.host}: too many redirects`)
+      url = await assertPublicUrl(new URL(res.location, url).toString(), guard)
     }
   }
 }

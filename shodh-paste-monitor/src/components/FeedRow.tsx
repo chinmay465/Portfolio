@@ -1,37 +1,43 @@
 import { splitHighlights } from '../lib/format.ts'
-import type { MatchRecord } from '../lib/types.ts'
+import type { MatchRecord, RunConfig } from '../lib/types.ts'
 
 interface Props {
   match: MatchRecord
-  keywords: string[]
+  runConfig: RunConfig | null
 }
 
-export default function FeedRow({ match, keywords }: Props) {
-  const time = new Date(match.foundAt).toLocaleTimeString()
-  const segments = splitHighlights(match.snippet, match.matchedKeywords.length ? match.matchedKeywords : keywords)
+/** Badge colours exist for the built-in sources; custom source names get the default. */
+const KNOWN_SOURCES = new Set(['mock', 'pastebin'])
+
+export default function FeedRow({ match, runConfig }: Props) {
+  const found = new Date(match.foundAt)
+  const keywords = match.matchedKeywords.length ? match.matchedKeywords : (runConfig?.keywords ?? [])
+  const segments = splitHighlights(match.snippet, keywords, runConfig?.matchOptions)
 
   return (
-    <div className="row">
+    <li className="row">
       <div className="row-head">
-        <span className={`src ${match.source}`}>{match.source}</span>
+        <span className={KNOWN_SOURCES.has(match.source) ? `src src-${match.source}` : 'src'}>{match.source}</span>
         <span className="row-title">{match.title}</span>
-        <span className="row-time">{time}</span>
+        <time className="row-time" dateTime={found.toISOString()}>
+          {found.toLocaleTimeString()}
+        </time>
       </div>
       <div className="row-head">
         {match.matchedKeywords.map((kw) => (
           <span className="kw" key={kw}>{kw}</span>
         ))}
       </div>
-      <div className="snippet">
+      <p className="snippet">
         {segments.map((seg, i) =>
           seg.hit ? <mark key={i}>{seg.text}</mark> : <span key={i}>{seg.text}</span>,
         )}
-      </div>
+      </p>
       {match.url && (
         <a href={match.url} target="_blank" rel="noopener noreferrer">
-          open ↗
+          open<span className="sr-only"> {match.title} in a new tab</span> <span aria-hidden="true">↗</span>
         </a>
       )}
-    </div>
+    </li>
   )
 }
