@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -5,7 +6,7 @@ import express from 'express'
 import type { Express, Request, Response } from 'express'
 import { Monitor } from './monitor.ts'
 import type { MatchRecord, Stats } from './monitor.ts'
-import { setuConfigured } from './net.ts'
+import { BlockedUrlError, assertPublicUrl, setuConfigured } from './net.ts'
 import { buildProviders as defaultBuildProviders } from './providers/index.ts'
 import type { SourceSpec } from './providers/index.ts'
 
@@ -25,6 +26,41 @@ export interface AppOptions {
   buildProviders?: typeof defaultBuildProviders
   /** Where the built front end lives; null serves the API only. */
   distDir?: string | null
+  /** Rejects URLs the server must not fetch. Tests swap in a fake resolver here. */
+  checkUrl?: (url: string) => Promise<unknown>
+  /**
+   * Token that unlocks html sources and Setu routing (SHODH_TOKEN by default).
+   * Without one those sources are turned off, since they make this server fetch
+   * arbitrary URLs and can spend its SETU_TOKEN. Pass null to turn them off.
+   */
+  accessToken?: string | null
+}
+
+/** html sources and anything routed through Setu need the access token. */
+function needsToken(sources: SourceSpec[]): boolean {
+  return sources.some((s) => s.type === 'html' || Boolean((s.options as { viaSetu?: unknown } | undefined)?.viaSetu))
+}
+
+function hasToken(req: Request, token: string): boolean {
+  const m = /^Bearer\s+(.+)$/i.exec(req.get('authorization') ?? '')
+  if (!m) return false
+  // Compare digests so the check takes the same time whatever the input.
+  const digest = (v: string) => crypto.createHash('sha256').update(v).digest()
+  return crypto.timingSafeEqual(digest(m[1].trim()), digest(token))
+}
+
+/** Check every html source's archive URL up front, so a bad one is a 400 instead of a feed error. */
+async function checkSourceUrls(sources: SourceSpec[], checkUrl: (url: string) => Promise<unknown>): Promise<void> {
+  for (const spec of sources) {
+    if (spec.type !== 'html') continue
+    const opts = (spec.options ?? {}) as { archiveUrl?: unknown; baseUrl?: unknown }
+    if (typeof opts.archiveUrl !== 'string') throw new BlockedUrlError('html source needs an archiveUrl.')
+    await checkUrl(opts.archiveUrl)
+    if (opts.baseUrl !== undefined && opts.baseUrl !== '') {
+      if (typeof opts.baseUrl !== 'string') throw new BlockedUrlError('baseUrl must be a URL.')
+      await checkUrl(opts.baseUrl)
+    }
+  }
 }
 
 /**
@@ -34,6 +70,8 @@ export interface AppOptions {
 export function createApp({
   buildProviders = defaultBuildProviders,
   distDir = defaultDistDir,
+  checkUrl = assertPublicUrl,
+  accessToken = process.env.SHODH_TOKEN?.trim() || null,
 }: AppOptions = {}): { app: Express; monitor: Monitor } {
   const app = express()
   app.use(express.json())
@@ -84,7 +122,7 @@ export function createApp({
     })
   })
 
-  app.post('/api/start', (req: Request, res: Response) => {
+  app.post('/api/start', async (req: Request, res: Response) => {
     const body = (req.body ?? {}) as StartRequest
     const keywords = (body.keywords ?? []).map((k) => String(k).trim()).filter(Boolean)
     if (!keywords.length) {
@@ -92,7 +130,25 @@ export function createApp({
     }
 
     const interval = Math.max(2000, Number(body.intervalMs) || 10000)
-    const sources: SourceSpec[] = body.sources?.length ? body.sources : [{ type: 'mock' }]
+    const sources: SourceSpec[] = Array.isArray(body.sources) && body.sources.length ? body.sources : [{ type: 'mock' }]
+
+    if (needsToken(sources)) {
+      if (!accessToken) {
+        return res.status(403).json({
+          error: 'Custom HTML sources and Setu routing are turned off on this server. Set SHODH_TOKEN to enable them.',
+        })
+      }
+      if (!hasToken(req, accessToken)) {
+        return res.status(401).json({ error: 'Custom HTML sources and Setu routing need the access token.' })
+      }
+    }
+
+    try {
+      await checkSourceUrls(sources, checkUrl)
+    } catch (e) {
+      if (e instanceof BlockedUrlError) return res.status(400).json({ error: e.message })
+      return res.status(500).json({ error: 'Could not check the source URLs.' })
+    }
 
     let providers
     try {
@@ -124,9 +180,10 @@ export function createApp({
     res.json(monitor.snapshot())
   })
 
-  // Lets the UI know whether "Route through Setu" can work on this server.
+  // Lets the UI know whether "Route through Setu" can work on this server, and
+  // whether custom HTML sources are enabled (they need the access token).
   app.get('/api/capabilities', (_req: Request, res: Response) => {
-    res.json({ setu: setuConfigured() })
+    res.json({ setu: setuConfigured(), htmlSources: Boolean(accessToken) })
   })
 
   // ---- static frontend (production build) ----

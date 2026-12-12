@@ -45,11 +45,12 @@ server/
   index.ts            starts the server on $PORT
   app.ts              Express app: /api/start, /api/stop, /api/stream (SSE), serves dist/
   sse.test.ts         integration test: fake source -> poller -> SSE
+  start.test.ts       /api/start: internal URLs get a 400, access token checks
   testing/            fakeSource.ts, a scripted paste source for tests
   monitor.ts          polling engine — dedup, stats, emits matches
   matcher.ts          keyword matching (all keywords; any/all mode) + tests
   providers/          mock.ts, pastebin.ts, htmlArchive.ts, index.ts (registry)
-  net.ts              direct vs. Setu-routed fetch for providers
+  net.ts              direct vs. Setu-routed fetch for providers + public-URL guard
 src/
   lib/api.ts          start/stop + EventSource client
   lib/format.ts       elapsed timer + snippet highlighting (+ tests)
@@ -81,7 +82,26 @@ npm start        # production: Express serves dist/ + the API on :3000 (or $PORT
   the item links and body. Use only on sites whose ToS and `robots.txt` permit
   it, with a polite poll interval. Tick **Route through Setu proxies** to fetch
   its pages from [Setu](../setu-proxy-hub)'s rotating free-proxy pool instead of
-  this server's IP.
+  this server's IP. Needs the server's access token (see below).
+
+### Access token for custom HTML sources
+
+A custom HTML source makes the server fetch URLs a visitor typed in, and Setu
+routing spends the server's `SETU_TOKEN`, so both are locked:
+
+- Set `SHODH_TOKEN` on the Shodh server and enter the same value in the
+  **Access token** field. The UI sends it as `Authorization: Bearer <token>` on
+  `/api/start`; a missing or wrong token gets a 401.
+- With no `SHODH_TOKEN` set, HTML sources and Setu routing are turned off (403)
+  and the fields are disabled. Mock and Pastebin sources work without a token.
+- On Render, `render.yaml` generates `SHODH_TOKEN`; copy it from the service's
+  Environment page. For local use, run e.g. `SHODH_TOKEN=dev npm run dev`.
+
+Whatever the token, the server only fetches `http://` and `https://` URLs whose
+host resolves to public addresses. Archive and base URLs on loopback, private,
+link-local (such as `169.254.169.254`), CGNAT or similar ranges get a 400 from
+`/api/start`, and the same check runs on every item link, on every redirect hop
+and again when the connection is opened, so DNS tricks can't get around it.
 
 ### Routing through Setu
 
@@ -101,6 +121,10 @@ is never proxied, because its API only answers your whitelisted IP.
 Unlike the static sites in this repo, this is a Node service — on Render's free
 tier it sleeps after inactivity, so the first request after idle has a cold
 start.
+
+`server/start.test.ts` checks that `/api/start` answers 400 for archive URLs on
+127.0.0.1, 169.254.169.254, `localhost`, `::1` or `file://` without ever
+reaching them, and that HTML sources and Setu routing need the access token.
 
 `server/sse.test.ts` runs the real Express app on a random port with a fake
 paste source in place of the providers. It reads `/api/stream` like the browser

@@ -77,6 +77,10 @@ services:
           type: web
           name: setu-proxy-hub
           envVarKey: SETU_TOKEN
+      # Unlocks custom HTML sources and Setu routing. Copy it from the Render
+      # dashboard into the "Access token" field; without it those are off.
+      - key: SHODH_TOKEN
+        generateValue: true
   # Setu: free-proxy pool + fetch/search API. On Render the relay only runs with
   # SETU_TOKEN (generated here), and the local VPN-like tunnel is off — run Setu
   # on your own machine for that.

@@ -6,7 +6,7 @@ import type { Mode, SourceSpec, StartBody } from '../lib/types.ts'
 interface Props {
   running: boolean
   notice: string
-  onStart: (body: StartBody) => void
+  onStart: (body: StartBody, accessToken?: string) => void
   onStop: () => void
 }
 
@@ -24,13 +24,21 @@ export default function Controls({ running, notice, onStart, onStop }: Props) {
   const [htmlLink, setHtmlLink] = useState('')
   const [htmlContent, setHtmlContent] = useState('')
   const [htmlViaSetu, setHtmlViaSetu] = useState(false)
+  const [htmlToken, setHtmlToken] = useState('')
   const [setuAvailable, setSetuAvailable] = useState(false)
+  const [htmlAvailable, setHtmlAvailable] = useState(false)
   const [localNotice, setLocalNotice] = useState('')
 
   useEffect(() => {
     getCapabilities()
-      .then((c) => setSetuAvailable(c.setu))
-      .catch(() => setSetuAvailable(false))
+      .then((c) => {
+        setSetuAvailable(c.setu)
+        setHtmlAvailable(c.htmlSources)
+      })
+      .catch(() => {
+        setSetuAvailable(false)
+        setHtmlAvailable(false)
+      })
   }, [])
 
   function addKeyword(raw: string) {
@@ -74,6 +82,8 @@ export default function Controls({ running, notice, onStart, onStop }: Props) {
     return sources
   }
 
+  const htmlOff = running || !htmlAvailable
+
   function start() {
     setLocalNotice('')
     const kw = [...keywords]
@@ -93,13 +103,14 @@ export default function Controls({ running, notice, onStart, onStop }: Props) {
       setLocalNotice('Select at least one source.')
       return
     }
-    onStart({
+    const body: StartBody = {
       keywords: kw,
       mode,
       intervalMs: Math.max(2, intervalSec) * 1000,
       sources,
       matchOptions: { wholeWord, caseSensitive },
-    })
+    }
+    onStart(body, htmlToken.trim() || undefined)
   }
 
   return (
@@ -190,27 +201,42 @@ export default function Controls({ running, notice, onStart, onStop }: Props) {
 
       <details className="field advanced">
         <summary>Custom HTML source</summary>
+        <small>
+          {htmlAvailable
+            ? 'Needs the access token set as SHODH_TOKEN on the Shodh server.'
+            : 'Turned off on this server. Set SHODH_TOKEN on the Shodh server to enable it.'}
+        </small>
+        <label className="field">
+          <span>Access token</span>
+          <input
+            type="password"
+            autoComplete="off"
+            value={htmlToken}
+            disabled={htmlOff}
+            onChange={(e) => setHtmlToken(e.target.value)}
+          />
+        </label>
         <label className="field">
           <span>Name</span>
-          <input type="text" placeholder="mysite" value={htmlName} disabled={running} onChange={(e) => setHtmlName(e.target.value)} />
+          <input type="text" placeholder="mysite" value={htmlName} disabled={htmlOff} onChange={(e) => setHtmlName(e.target.value)} />
         </label>
         <label className="field">
           <span>Archive URL</span>
-          <input type="text" placeholder="https://example.com/recent" value={htmlArchive} disabled={running} onChange={(e) => setHtmlArchive(e.target.value)} />
+          <input type="text" placeholder="https://example.com/recent" value={htmlArchive} disabled={htmlOff} onChange={(e) => setHtmlArchive(e.target.value)} />
         </label>
         <label className="field">
           <span>Link selector</span>
-          <input type="text" placeholder="a.paste-link" value={htmlLink} disabled={running} onChange={(e) => setHtmlLink(e.target.value)} />
+          <input type="text" placeholder="a.paste-link" value={htmlLink} disabled={htmlOff} onChange={(e) => setHtmlLink(e.target.value)} />
         </label>
         <label className="field">
           <span>Content selector</span>
-          <input type="text" placeholder="pre, body" value={htmlContent} disabled={running} onChange={(e) => setHtmlContent(e.target.value)} />
+          <input type="text" placeholder="pre, body" value={htmlContent} disabled={htmlOff} onChange={(e) => setHtmlContent(e.target.value)} />
         </label>
         <label className="check">
           <input
             type="checkbox"
             checked={htmlViaSetu}
-            disabled={running || !setuAvailable}
+            disabled={htmlOff || !setuAvailable}
             onChange={(e) => setHtmlViaSetu(e.target.checked)}
           />
           Route through Setu proxies
