@@ -20,6 +20,18 @@ export interface Stats {
 
 export class Unauthorized extends Error {}
 
+/** fetch() itself failed: the server didn't answer at all (asleep, restarting or offline). */
+export class NetworkError extends Error {}
+
+/** fetch(), with a failure to connect turned into a NetworkError. */
+async function request(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init)
+  } catch (err) {
+    throw new NetworkError(err instanceof Error ? err.message : String(err))
+  }
+}
+
 const TOKEN_KEY = 'darshak:token'
 
 export function savedToken(): string {
@@ -40,14 +52,14 @@ export function saveToken(token: string): void {
 }
 
 export async function needsToken(): Promise<boolean> {
-  const res = await fetch('./api/config')
+  const res = await request('./api/config')
   // A proxy error while the server wakes up isn't a request for a token.
   if (!res.ok) throw new Error(`The Darshak server isn't answering yet (HTTP ${res.status}). Try again in a minute.`)
   return ((await res.json()) as { needsToken: boolean }).needsToken
 }
 
 export async function fetchStats(days: number, token: string): Promise<Stats> {
-  const res = await fetch(`./api/stats?days=${days}`, {
+  const res = await request(`./api/stats?days=${days}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
   if (res.status === 401) throw new Unauthorized()

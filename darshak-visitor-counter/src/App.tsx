@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { fetchStats, needsToken, percent, savedToken, saveToken, Unauthorized } from './api.ts'
+import { fetchStats, needsToken, NetworkError, percent, savedToken, saveToken, Unauthorized } from './api.ts'
 import type { Ranked, Stats } from './api.ts'
 import { DailyChart } from './DailyChart.tsx'
 
@@ -17,8 +17,7 @@ async function loadView(days: number, token: string): Promise<View> {
       saveToken('')
       return { kind: 'token', wrong: Boolean(token) }
     }
-    // fetch() itself failing means the server didn't answer at all (asleep, restarting or offline).
-    if (err instanceof TypeError) return { kind: 'error', message: 'Can’t reach the Darshak server. It may still be waking up; try again in a minute.' }
+    if (err instanceof NetworkError) return { kind: 'error', message: 'Can’t reach the Darshak server. It may still be waking up; try again in a minute.' }
     return { kind: 'error', message: err instanceof Error ? err.message : 'Something went wrong' }
   }
 }
@@ -197,7 +196,7 @@ function List({ title, rows }: { title: string; rows: Ranked[] }) {
   const max = Math.max(1, ...rows.map((r) => r.visitors))
   return (
     <div className="card list">
-      <h3>{title}</h3>
+      <h2>{title}</h2>
       {rows.length === 0 ? (
         <p className="muted">No visitors in this range yet.</p>
       ) : (
