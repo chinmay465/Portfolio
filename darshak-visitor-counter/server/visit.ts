@@ -20,7 +20,7 @@ export function deviceOf(userAgent: string): Device {
 export function cleanPath(raw: unknown): string {
   if (typeof raw !== 'string' || !raw.startsWith('/')) return '/'
   const path = raw.split(/[?#]/)[0].slice(0, 200)
-  return path.length > 1 ? path.replace(/\/+$/, '') : '/'
+  return path.replace(/\/+$/, '') || '/'
 }
 
 /** Keeps only the referring site's host name, minus `www.`. */

@@ -41,7 +41,9 @@ export function saveToken(token: string): void {
 
 export async function needsToken(): Promise<boolean> {
   const res = await fetch('./api/config')
-  return res.ok ? ((await res.json()) as { needsToken: boolean }).needsToken : true
+  // A proxy error while the server wakes up isn't a request for a token.
+  if (!res.ok) throw new Error(`The Darshak server isn't answering yet (HTTP ${res.status}). Try again in a minute.`)
+  return ((await res.json()) as { needsToken: boolean }).needsToken
 }
 
 export async function fetchStats(days: number, token: string): Promise<Stats> {
