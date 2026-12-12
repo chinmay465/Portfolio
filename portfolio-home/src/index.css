@@ -3411,7 +3411,9 @@ body.menu-open {
 /* Filters */
 .filters {
   display: inline-flex;
-  flex-wrap: wrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: 4px;
   margin-top: 28px;
   padding: 4px;
@@ -3420,6 +3422,7 @@ body.menu-open {
   background: rgba(40, 10, 23, 0.55);
 }
 .filters button {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -3517,11 +3520,14 @@ body.menu-open {
 }
 .pcx-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
 }
+/* Keep the name on one line; a long status ("Waking the server") moves under it instead. */
 .pcx-head h3 {
+  white-space: nowrap;
   font: 700 22px/1.1 var(--display);
   letter-spacing: -0.02em;
 }
@@ -5720,4 +5726,9 @@ form.sd-dialog {
   .sd-sig.live i {
     animation: none;
   }
+}
+
+/* The filter strip scrolls on narrow screens, so keep the focus ring inside it. */
+.filters button:focus-visible {
+  outline-offset: -2px;
 }

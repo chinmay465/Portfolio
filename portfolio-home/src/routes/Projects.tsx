@@ -5,10 +5,11 @@ import PageHead from '../components/PageHead'
 import ProjectCard from '../components/ProjectCard'
 import PreviewHint from '../components/PreviewHint'
 
-const FILTERS: { id: string; label: string; test: (p: Project) => boolean }[] = [
-  { id: 'all', label: 'All', test: () => true },
-  { id: 'web', label: 'Web apps', test: (p) => Boolean(p.live) },
-  { id: 'android', label: 'Android apps', test: (p) => p.kind === 'Android app' || Boolean(p.download) },
+// Short button labels keep all three on one line on a phone; the list's name says it in full.
+const FILTERS: { id: string; label: string; region: string; test: (p: Project) => boolean }[] = [
+  { id: 'all', label: 'All', region: 'All projects', test: () => true },
+  { id: 'web', label: 'Web', region: 'Web apps', test: (p) => Boolean(p.live) },
+  { id: 'android', label: 'Android', region: 'Android apps', test: (p) => p.kind === 'Android app' || Boolean(p.download) },
 ]
 
 export default function Projects() {
@@ -56,7 +57,7 @@ export default function Projects() {
         </div>
       </PageHead>
 
-      <section className="sec sec-tight" aria-label={current.label}>
+      <section className="sec sec-tight" aria-label={current.region}>
         <div className="pgrid" key={current.id}>
           {list.map((p, i) => (
             <ProjectCard key={p.id} project={p} index={i} />

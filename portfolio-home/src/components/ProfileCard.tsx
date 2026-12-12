@@ -105,7 +105,7 @@ export default function ProfileCard({ health, onFocus }: Props) {
                 {'</>'}
               </span>
               <span className="pcard-repo-text">
-                <strong>github.com/chinmay465/Portfolio</strong>
+                <strong>chinmay465/Portfolio</strong>
                 <small>
                   Code for {projects.filter((p) => p.code).length} of the {projects.length} apps
                 </small>
