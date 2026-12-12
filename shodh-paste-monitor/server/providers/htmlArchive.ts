@@ -36,6 +36,8 @@ export function createHtmlArchiveProvider(opts: HtmlArchiveOptions): Provider {
   if (!name || !archiveUrl || !linkSelector) {
     throw new Error('html source needs: name, archiveUrl, linkSelector')
   }
+  // Both fetchers refuse non-http(s) and non-public targets, so the archive URL
+  // and every item link scraped from it are checked before anything is fetched.
   const get = pickFetcher(viaSetu)
   const headers = { 'User-Agent': userAgent }
 
