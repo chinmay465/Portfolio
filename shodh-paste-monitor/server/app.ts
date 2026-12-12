@@ -7,6 +7,7 @@ import type { Express, NextFunction, Request, Response } from 'express'
 import { Monitor } from './monitor.ts'
 import type { MatchRecord, MonitorConfig, Stats } from './monitor.ts'
 import { BlockedUrlError, assertPublicUrl, setuConfigured } from './net.ts'
+import { MAX_ITEMS_PER_POLL, MAX_ITEMS_PER_POLL_VIA_SETU } from './providers/htmlArchive.ts'
 import { buildProviders as defaultBuildProviders } from './providers/index.ts'
 import type { SourceSpec } from './providers/index.ts'
 
@@ -19,6 +20,10 @@ export const LIMITS = {
   sources: 5,
   minIntervalMs: 2_000,
   maxIntervalMs: 60 * 60 * 1000,
+  /** A custom HTML source downloads real pages, so it polls no faster than this. */
+  minHtmlIntervalMs: 30_000,
+  htmlItemsPerPoll: MAX_ITEMS_PER_POLL,
+  htmlItemsPerPollViaSetu: MAX_ITEMS_PER_POLL_VIA_SETU,
 } as const
 
 /** Requests that name no session share this one, as the API always did. */
@@ -78,6 +83,8 @@ interface Session {
   monitor: Monitor
   clients: Set<Response>
   reapTimer: ReturnType<typeof setTimeout> | null
+  /** Last time a call named this session; the least recently used one is evicted first. */
+  lastUsed: number
 }
 
 type StartInput = Omit<MonitorConfig, 'intervalMs'> & { intervalMs: number; sources: SourceSpec[] }
@@ -85,8 +92,8 @@ type StartInput = Omit<MonitorConfig, 'intervalMs'> & { intervalMs: number; sour
 /** Validate the /api/start body. Returns an error message for the client, or the parsed settings. */
 export function parseStart(body: unknown): StartInput | string {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
-  if (!Array.isArray(b.keywords)) return 'keywords must be a list of strings.'
-  const keywords = [...new Set(b.keywords.map((k) => String(k).trim()).filter(Boolean))]
+  if (!Array.isArray(b.keywords) || b.keywords.some((k) => typeof k !== 'string')) return 'keywords must be a list of strings.'
+  const keywords = [...new Set((b.keywords as string[]).map((k) => k.trim()).filter(Boolean))]
   if (!keywords.length) return 'At least one keyword is required.'
   if (keywords.length > LIMITS.keywords) return `Use at most ${LIMITS.keywords} keywords.`
   const long = keywords.find((k) => k.length > LIMITS.keywordLength)
@@ -99,10 +106,11 @@ export function parseStart(body: unknown): StartInput | string {
     if (b.sources.length) sources = b.sources as SourceSpec[]
   }
 
+  const minIntervalMs = sources.some((spec) => spec?.type === 'html') ? LIMITS.minHtmlIntervalMs : LIMITS.minIntervalMs
   const requested = Number(b.intervalMs)
   const intervalMs = Number.isFinite(requested) && requested > 0
-    ? Math.min(LIMITS.maxIntervalMs, Math.max(LIMITS.minIntervalMs, Math.round(requested)))
-    : 10_000
+    ? Math.min(LIMITS.maxIntervalMs, Math.max(minIntervalMs, Math.round(requested)))
+    : Math.max(minIntervalMs, 10_000)
   const options = (b.matchOptions && typeof b.matchOptions === 'object' ? b.matchOptions : {}) as Record<string, unknown>
 
   return {
@@ -145,11 +153,54 @@ export function createApp({
     return typeof raw === 'string' && SESSION_ID.test(raw) ? raw : null
   }
 
-  function createSession(id: string): Session | null {
+  /** Stop a session's monitor, end its streams and forget it. */
+  function dropSession(s: Session): void {
+    if (s.reapTimer) clearTimeout(s.reapTimer)
+    s.reapTimer = null
+    if (sessions.get(s.id) === s) sessions.delete(s.id)
+    s.monitor.stop()
+    s.monitor.removeAllListeners()
+    for (const res of s.clients) res.end()
+    s.clients.clear()
+  }
+
+  /**
+   * Make room for one more session. Rather than let one client fill every slot
+   * and lock everyone else out, evict the least recently used idle session:
+   * first one nobody is watching, then one that's open but not monitoring (its
+   * tab reconnects and gets a fresh session). Refuses only when every session
+   * is monitoring, which the running cap keeps rare.
+   */
+  function makeRoom(): boolean {
     // The shared session doesn't count against maxSessions.
-    if (id !== DEFAULT_SESSION && sessions.size - 1 >= maxSessions) return null
+    if (sessions.size - 1 < maxSessions) return true
+    let unwatched: Session | null = null
+    let idle: Session | null = null
+    for (const s of sessions.values()) {
+      if (s.id === DEFAULT_SESSION || s.monitor.running) continue
+      if (!idle || s.lastUsed < idle.lastUsed) idle = s
+      if (!s.clients.size && (!unwatched || s.lastUsed < unwatched.lastUsed)) unwatched = s
+    }
+    const victim = unwatched ?? idle
+    if (!victim) return false
+    dropSession(victim)
+    return true
+  }
+
+  /** The session for `id`, created if needed; null when the server is full. */
+  function sessionFor(id: string): Session | null {
+    const existing = sessions.get(id)
+    if (existing) {
+      existing.lastUsed = Date.now()
+      return existing
+    }
+    return createSession(id)
+  }
+
+  function createSession(id: string): Session | null {
+    if (id !== DEFAULT_SESSION && !makeRoom()) return null
     const monitor = new Monitor()
-    const s: Session = { id, monitor, clients: new Set(), reapTimer: null }
+    const s: Session = { id, monitor, clients: new Set(), reapTimer: null, lastUsed: Date.now() }
     const broadcast = (type: string, payload: Record<string, unknown>) => {
       const line = `data: ${JSON.stringify({ type, ...payload })}\n\n`
       for (const res of s.clients) {
@@ -172,13 +223,10 @@ export function createApp({
 
   /** Stop and forget a named session once nothing has listened to it for `reapAfterMs`. */
   function scheduleReap(s: Session): void {
-    if (s.id === DEFAULT_SESSION || s.clients.size || s.reapTimer) return
+    if (s.id === DEFAULT_SESSION || s.clients.size || s.reapTimer || sessions.get(s.id) !== s) return
     s.reapTimer = setTimeout(() => {
       s.reapTimer = null
-      if (s.clients.size) return
-      s.monitor.stop()
-      s.monitor.removeAllListeners()
-      sessions.delete(s.id)
+      if (!s.clients.size) dropSession(s)
     }, reapAfterMs)
     s.reapTimer.unref()
   }
@@ -198,7 +246,7 @@ export function createApp({
   app.get('/api/stream', (req: Request, res: Response) => {
     const id = sessionIdOf(req.query.session)
     if (!id) return res.status(400).json({ error: 'Invalid session id.' })
-    const s = sessions.get(id) ?? createSession(id)
+    const s = sessionFor(id)
     if (!s) return busy(res)
 
     res.set({
@@ -262,7 +310,7 @@ export function createApp({
       return res.status(400).json({ error: e instanceof Error ? e.message : 'Invalid sources.' })
     }
 
-    const s = sessions.get(id) ?? createSession(id)
+    const s = sessionFor(id)
     if (!s) return busy(res)
     if (!s.monitor.running && runningElsewhere(s) >= maxRunning) {
       scheduleReap(s)
@@ -278,7 +326,9 @@ export function createApp({
   app.post('/api/stop', (req: Request, res: Response) => {
     const id = sessionIdOf(req.body?.session)
     if (!id) return res.status(400).json({ error: 'Invalid session id.' })
-    const monitor = sessions.get(id)?.monitor
+    const s = sessions.get(id)
+    if (s) s.lastUsed = Date.now()
+    const monitor = s?.monitor
     monitor?.stop()
     res.json({ ok: true, ...(monitor ?? new Monitor()).snapshot() })
   })

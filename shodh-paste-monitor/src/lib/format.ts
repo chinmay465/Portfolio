@@ -39,8 +39,17 @@ export function splitHighlights(text: string, keywords: string[], { wholeWord = 
   const terms = [...new Set(keywords.map((k) => k.trim()).filter(Boolean))]
   if (!terms.length || !text) return [{ text, hit: false }]
   // Longest first, so "acme corp" wins over "acme" where both fit.
-  const alternatives = terms.sort((a, b) => b.length - a.length).map((t) => termSource(t, wholeWord))
-  const re = new RegExp(`(${alternatives.join('|')})`, caseSensitive ? 'gu' : 'giu')
+  const sorted = terms.sort((a, b) => b.length - a.length)
+  const flags = caseSensitive ? 'gu' : 'giu'
+  const build = (whole: boolean) => new RegExp(`(${sorted.map((t) => termSource(t, whole)).join('|')})`, flags)
+  let re: RegExp
+  try {
+    re = build(wholeWord)
+  } catch {
+    // Safari before 16.4 has no lookbehind and throws on the whole-word pattern.
+    // Highlighting a few extra hits beats a blank page.
+    re = build(false)
+  }
   // With one capture group, split puts the matches at the odd indexes.
   return text
     .split(re)

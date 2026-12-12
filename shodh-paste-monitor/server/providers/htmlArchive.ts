@@ -22,7 +22,14 @@ export interface HtmlArchiveOptions {
   viaSetu?: boolean
 }
 
-const MAX_ITEMS_PER_POLL = 50
+export const MAX_ITEMS_PER_POLL = 50
+/**
+ * Setu allows 60 relay calls a minute per IP, and every Shodh session shares
+ * one outbound IP, so a proxied poll reads fewer item pages.
+ */
+export const MAX_ITEMS_PER_POLL_VIA_SETU = 10
+/** Item pages remembered per source, so a later poll never downloads one again. */
+export const FETCHED_MEMORY = 1000
 
 function text(value: unknown, field: string, max: number, required: boolean): string {
   const v = typeof value === 'string' ? value.trim() : ''
@@ -57,14 +64,26 @@ export function createHtmlArchiveProvider(opts: HtmlArchiveOptions, fetcher?: Fe
   const contentSelector = selector(text(o.contentSelector, 'content selector', 200, false) || 'body', 'content selector')
   const base = text(o.baseUrl, 'base URL', 2000, false)
   const baseUrl = base ? httpUrl(base, 'base URL') : archiveUrl
-  const maxItemsPerPoll = Math.min(MAX_ITEMS_PER_POLL, Math.max(1, Math.floor(Number(o.maxItemsPerPoll) || 20)))
-  const userAgent = text(o.userAgent, 'user agent', 200, false) || 'shodh-paste-monitor'
   const viaSetu = o.viaSetu === true
+  const cap = viaSetu ? MAX_ITEMS_PER_POLL_VIA_SETU : MAX_ITEMS_PER_POLL
+  const maxItemsPerPoll = Math.min(cap, Math.max(1, Math.floor(Number(o.maxItemsPerPoll) || 20)))
+  const userAgent = text(o.userAgent, 'user agent', 200, false) || 'shodh-paste-monitor'
 
   // Both fetchers refuse non-http(s) and non-public targets, so the archive URL
   // and every item link scraped from it are checked before anything is fetched.
   const get = fetcher ?? pickFetcher(viaSetu)
   const headers = { 'User-Agent': userAgent }
+
+  // Item URLs already downloaded, oldest first. Paste pages don't change, and the
+  // poller skips ids it has seen anyway, so fetching one twice is wasted traffic.
+  // A URL still listed on the archive moves to the back, so it isn't forgotten
+  // while it can still turn up.
+  const fetched = new Set<string>()
+  const remember = (url: string) => {
+    fetched.delete(url)
+    fetched.add(url)
+    if (fetched.size > FETCHED_MEMORY) fetched.delete(fetched.values().next().value as string)
+  }
 
   return {
     name: viaSetu ? `${name} via setu` : name,
@@ -80,19 +99,26 @@ export function createHtmlArchiveProvider(opts: HtmlArchiveOptions, fetcher?: Fe
       })
 
       // Only web links: a page can carry javascript:, data: or mailto: hrefs.
-      const urls = [
+      const listed = [
         ...new Set(
           links
             .map((h) => URL.parse(h, baseUrl))
             .filter((u): u is URL => u !== null && (u.protocol === 'http:' || u.protocol === 'https:'))
             .map((u) => u.toString()),
         ),
-      ].slice(0, maxItemsPerPoll)
+      ]
+      const urls: string[] = []
+      for (const url of listed) {
+        if (fetched.has(url)) remember(url)
+        else if (urls.length < maxItemsPerPoll) urls.push(url)
+      }
 
       const out: Paste[] = []
       for (const url of urls) {
         try {
           const r = await get(url, { headers })
+          // An answer, even an error page, is final; a network failure is tried again next poll.
+          remember(url)
           if (!r.ok) continue
           const $$ = cheerio.load(r.text)
           const content = $$(contentSelector).text()

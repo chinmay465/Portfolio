@@ -16,6 +16,8 @@ import http from 'node:http'
 import https from 'node:https'
 import net from 'node:net'
 import type { LookupFunction } from 'node:net'
+import type { Readable } from 'node:stream'
+import zlib from 'node:zlib'
 
 export interface FetchTextResult {
   ok: boolean
@@ -36,10 +38,11 @@ export const systemResolve: Resolve = async (hostname) =>
   (await dns.promises.lookup(hostname, { all: true, verbatim: true })).map((a) => a.address)
 
 // Loopback, private, link-local, shared (CGNAT), documentation, benchmark,
-// multicast and reserved ranges, plus every IPv4-mapped / IPv4-compatible /
-// NAT64 IPv6 address, since those can reach the same IPv4 hosts. Two lists,
-// because BlockList matches IPv4 addresses against IPv6 rules too (::/96 would
-// otherwise swallow every IPv4 address).
+// multicast and reserved ranges, plus every IPv6 range that embeds an IPv4
+// address or relays to one (IPv4-mapped, IPv4-compatible, both NAT64 prefixes,
+// 6to4 and Teredo), so a private IPv4 can't be reached in IPv6 spelling. Two
+// lists, because BlockList matches IPv4 addresses against IPv6 rules too (::/96
+// would otherwise swallow every IPv4 address).
 const blockedV4 = new net.BlockList()
 const blockedV6 = new net.BlockList()
 for (const [prefix, bits] of [
@@ -64,8 +67,11 @@ for (const [prefix, bits] of [
   ['::', 96], // unspecified, loopback, IPv4-compatible
   ['::ffff:0:0', 96], // IPv4-mapped
   ['64:ff9b::', 96], // NAT64
+  ['64:ff9b:1::', 48], // local-use NAT64
   ['100::', 64], // discard
+  ['2001::', 32], // Teredo
   ['2001:db8::', 32], // documentation
+  ['2002::', 16], // 6to4
   ['fc00::', 7], // unique local
   ['fe80::', 10], // link-local
   ['fec0::', 10], // old site-local
@@ -152,6 +158,24 @@ export interface DirectFetchOptions extends UrlGuardOptions {
   maxRedirects?: number
 }
 
+/** A decompressor for a Content-Encoding, null for none, undefined when unsupported. */
+function decoderFor(encoding: string): zlib.Gunzip | zlib.Inflate | zlib.BrotliDecompress | null | undefined {
+  switch (encoding) {
+    case '':
+    case 'identity':
+      return null
+    case 'gzip':
+    case 'x-gzip':
+      return zlib.createGunzip()
+    case 'deflate':
+      return zlib.createInflate()
+    case 'br':
+      return zlib.createBrotliDecompress()
+    default:
+      return undefined
+  }
+}
+
 interface Hop {
   status: number
   location?: string
@@ -189,20 +213,40 @@ export function createDirectFetch({
           res.resume()
           return finish(null, { status, location: res.headers.location, body: '' })
         }
+        const encoding = String(res.headers['content-encoding'] ?? 'identity').trim().toLowerCase()
+        const decoder = decoderFor(encoding)
+        if (decoder === undefined) {
+          res.destroy()
+          return finish(new Error(`${url.host}: unsupported content-encoding "${encoding.slice(0, 40)}"`))
+        }
+        // The size cap counts decoded bytes, so a small compressed body can't expand past it.
+        const body: Readable = decoder ? res.pipe(decoder) : res
+        const stopAll = () => {
+          decoder?.destroy()
+          res.destroy()
+        }
         const chunks: Buffer[] = []
         let size = 0
-        res.on('data', (c: Buffer) => {
+        body.on('data', (c: Buffer) => {
           size += c.length
           if (size > maxBytes) {
             finish(new Error(`${url.host}: page larger than ${Math.round(maxBytes / 1024)} KB`))
-            res.destroy()
+            stopAll()
             return
           }
           chunks.push(c)
         })
-        res.on('end', () => finish(null, { status, body: Buffer.concat(chunks).toString('utf8') }))
+        body.on('end', () => finish(null, { status, body: Buffer.concat(chunks).toString('utf8') }))
         res.on('error', (e) => finish(e))
-        res.on('close', () => finish(new Error(`${url.host}: connection closed mid-page`)))
+        decoder?.on('error', (e) => {
+          finish(new Error(`${url.host}: could not decode the ${encoding} body (${e.message})`))
+          stopAll()
+        })
+        let received = false
+        res.on('end', () => (received = true))
+        res.on('close', () => {
+          if (!received) finish(new Error(`${url.host}: connection closed mid-page`))
+        })
       })
       req.on('error', (e) => finish(e))
     })
@@ -210,7 +254,7 @@ export function createDirectFetch({
 
   return async (raw, init) => {
     const signal = AbortSignal.timeout(timeoutMs)
-    const headers = init?.headers ?? {}
+    const headers = { 'Accept-Encoding': 'gzip, deflate, br', ...init?.headers }
     let url = await assertPublicUrl(raw, guard)
     for (let hop = 0; ; hop++) {
       let res: Hop

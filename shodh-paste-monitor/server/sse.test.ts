@@ -1,7 +1,7 @@
 import type http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from './app.ts'
+import { createApp, parseStart } from './app.ts'
 import type { MatchRecord, Paste, Stats } from './monitor.ts'
 import type { SourceSpec } from './providers/index.ts'
 import { createFakeSource } from './testing/fakeSource.ts'
@@ -43,6 +43,8 @@ afterAll(async () => {
 /** A minimal SSE reader over fetch: parses `data:` frames, skips `: ping` comments. */
 class Stream {
   events: StreamEvent[] = []
+  /** The server ended the stream. */
+  ended = false
   private controller = new AbortController()
   private waiters: Array<() => void> = []
 
@@ -76,6 +78,7 @@ class Stream {
           for (const wake of this.waiters.splice(0)) wake()
         }
       }
+      this.ended = true
     } catch {
       /* aborted by close() */
     }
@@ -295,6 +298,8 @@ describe('SSE stream with a fake paste source', () => {
 describe('/api/start validation', () => {
   it.each([
     [{ keywords: 'acme' }, /list of strings/],
+    [{ keywords: [{ toString: 'acme' }] }, /list of strings/],
+    [{ keywords: ['acme', 42] }, /list of strings/],
     [{ keywords: ['  '] }, /At least one keyword/],
     [{ keywords: Array.from({ length: 21 }, (_, i) => `k${i}`) }, /at most 20 keywords/],
     [{ keywords: ['x'.repeat(101)] }, /at most 100 characters/],
@@ -318,6 +323,20 @@ describe('/api/start validation', () => {
     expect(fast.config.intervalMs).toBe(2000)
     const slow = (await (await post('/api/start', { keywords: ['acme'], intervalMs: 1e12 })).json()) as { config: { intervalMs: number } }
     expect(slow.config.intervalMs).toBe(3_600_000)
+  })
+
+  // Checked on parseStart directly: through /api/start an html source also needs
+  // the access token and a public URL, which start.test.ts covers.
+  it('polls a custom HTML source no faster than every 30 seconds', () => {
+    const html = { type: 'html', options: { name: 'site', archiveUrl: 'https://paste.test/', linkSelector: 'a' } }
+    expect(parseStart({ keywords: ['acme'], intervalMs: 5000, sources: [{ type: 'mock' }, html] })).toMatchObject({ intervalMs: 30_000 })
+    expect(parseStart({ keywords: ['acme'], sources: [html] })).toMatchObject({ intervalMs: 30_000 })
+    expect(parseStart({ keywords: ['acme'], intervalMs: 5000 })).toMatchObject({ intervalMs: 5000 })
+  })
+
+  it('reports its limits on /api/capabilities', async () => {
+    const caps = (await (await fetch(`${base}/api/capabilities`)).json()) as { limits: Record<string, number> }
+    expect(caps.limits).toMatchObject({ keywords: 20, minIntervalMs: 2000, minHtmlIntervalMs: 30_000, htmlItemsPerPollViaSetu: 10 })
   })
 })
 
@@ -397,5 +416,68 @@ describe('sessions', () => {
     expect(sources.get('charlie')!.polls).toBe(polls) // no more polling
     const status = (await (await fetch(`${base2}/api/status?session=tab-cccccccc`)).json()) as { running: boolean }
     expect(status.running).toBe(false)
+  })
+})
+
+describe('a full server', () => {
+  let app3: http.Server
+  let base3: string
+  const streams: Stream[] = []
+  const ids = ['full-oldwatch', 'full-unwatched', 'full-running', 'full-new-one', 'full-new-two', 'full-new-three']
+  const [oldWatched, unwatched, running, newOne, newTwo, newThree] = ids
+
+  beforeAll(async () => {
+    const { app } = createApp({
+      distDir: null,
+      maxSessions: 3,
+      reapAfterMs: 60_000,
+      buildProviders: () => [createFakeSource().provider],
+    })
+    await new Promise<void>((resolve) => {
+      app3 = app.listen(0, '127.0.0.1', () => resolve())
+    })
+    base3 = `http://127.0.0.1:${(app3.address() as AddressInfo).port}`
+  })
+
+  afterAll(async () => {
+    for (const id of ids) await post('/api/stop', { session: id }, base3)
+    for (const t of streams) t.close()
+    app3.closeAllConnections()
+    await new Promise<void>((resolve) => app3.close(() => resolve()))
+  })
+
+  const openTab = async (id: string) => {
+    const s = await Stream.open(id, base3)
+    streams.push(s)
+    return s
+  }
+  const start = (id: string) => post('/api/start', { session: id, keywords: ['acme'], intervalMs: 60_000 }, base3)
+
+  it('makes room by evicting idle sessions, never a running one', async () => {
+    const watchedTab = await openTab(oldWatched)
+    const goneTab = await openTab(unwatched)
+    goneTab.close() // tab closed; the session waits to be reaped
+    await openTab(running)
+    expect((await start(running)).status).toBe(200)
+    await new Promise((r) => setTimeout(r, 100))
+
+    // Full. The idle session nobody watches goes first, even though another is older.
+    const tabOne = await openTab(newOne)
+    expect(watchedTab.ended).toBe(false)
+
+    // Next the least recently used idle one, whose open stream is ended (its tab reconnects).
+    await openTab(newTwo)
+    await new Promise((r) => setTimeout(r, 100))
+    expect(watchedTab.ended).toBe(true)
+    expect(tabOne.ended).toBe(false)
+
+    // Once every session is monitoring there is nothing to evict.
+    expect((await start(newOne)).status).toBe(200)
+    expect((await start(newTwo)).status).toBe(200)
+    const refused = await fetch(`${base3}/api/stream?session=${newThree}`)
+    expect(refused.status).toBe(503)
+    expect(((await refused.json()) as { error: string }).error).toMatch(/capacity/)
+    const status = (await (await fetch(`${base3}/api/status?session=${running}`)).json()) as { running: boolean }
+    expect(status.running).toBe(true)
   })
 })

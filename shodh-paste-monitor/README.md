@@ -81,15 +81,17 @@ npm start        # production: Express serves dist/ + the API on :3000 (or $PORT
   so you can see the feed and matching work with no account. Not real data.
 - **Pastebin** — uses Pastebin's official scraping API, which only works from a
   server IP whitelisted against a Pastebin PRO account. Without it the API
-  returns an access error, which the app shows above the Start button. (Scraping
+  returns an access error, which the app shows below the Start button. (Scraping
   pastebin.com any other way breaks their terms, so this provider won't.)
 - **Custom HTML source** — give it a name, an archive URL and CSS selectors for
   the item links and body. Use only on sites whose ToS and `robots.txt` permit
   it, with a polite poll interval. Tick **Route through Setu proxies** to fetch
   its pages from [Setu](../setu-proxy-hub)'s rotating free-proxy pool instead of
   this server's IP. Needs the server's access token (see below). Each page is
-  capped at 2 MB and 20 seconds, and each poll reads at most 20 item links
-  (`maxItemsPerPoll` in the API, up to 50).
+  capped at 2 MB (after decompression) and 20 seconds, and each poll reads at
+  most 20 new item links (`maxItemsPerPoll` in the API, up to 50, or 10 through
+  Setu). An item page is downloaded once: later polls skip links already read.
+  A monitor with this source polls at most every 30 seconds.
 
 ### Access token for custom HTML sources
 
@@ -113,8 +115,11 @@ and again when the connection is opened, so DNS tricks can't get around it.
 ### Limits
 
 Up to 20 keywords of at most 100 characters, up to 5 sources, and a poll
-interval between 2 seconds and 1 hour. A server runs at most 10 monitors at
-once; past that, Start says the server is at capacity.
+interval between 2 seconds and 1 hour (at least 30 seconds with a custom HTML
+source). `GET /api/capabilities` reports these. A server runs at most 10
+monitors at once; past that, Start says the server is at capacity. It keeps up
+to 100 tab sessions; when they're all taken, a new tab replaces the least
+recently used one that isn't monitoring.
 
 ### Routing through Setu
 

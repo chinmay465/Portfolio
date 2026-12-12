@@ -11,7 +11,7 @@ import type { MatchRecord, RunConfig, Snapshot, StartBody, Stats } from './lib/t
 const emptyStats: Stats = { scanned: 0, matched: 0, startedAt: null, lastPollAt: null, errors: 0 }
 
 /** Where the live feed connection stands. */
-type Link = 'connecting' | 'open' | 'retrying' | 'lost'
+type Link = 'connecting' | 'open' | 'reconnecting'
 type Pending = 'starting' | 'stopping' | null
 
 export default function App() {
@@ -54,7 +54,7 @@ export default function App() {
         setRunConfig(snap.config)
       }
     } else if (runningRef.current && !stopRequested.current) {
-      setNotice('Monitoring stopped on the server (it may have restarted). Press Start to run it again.')
+      setNotice('Monitoring stopped on the server. It may have restarted, or this tab was away too long. Press Start to resume.')
     }
     runningRef.current = snap.running
     setRunning(snap.running)
@@ -72,11 +72,11 @@ export default function App() {
       else if (ev.type === 'scan') setStats(ev.stats)
       else if (ev.type === 'provider_error') setNotice(`${ev.provider}: ${ev.message}`)
     }
-    const es = openStream(session, {
+    const stream = openStream(session, {
       onEvent,
-      onDisconnect: (retrying) => setLink(retrying ? 'retrying' : 'lost'),
+      onDisconnect: () => setLink('reconnecting'),
     })
-    return () => es.close()
+    return () => stream.close()
   }, [session, applySnapshot])
 
   const handleStart = useCallback(
@@ -109,7 +109,7 @@ export default function App() {
   }, [session, applySnapshot])
 
   const state =
-    link === 'lost' ? 'offline' : link !== 'open' ? 'connecting…' : running ? 'watching' : 'idle'
+    link === 'reconnecting' ? 'reconnecting…' : link === 'connecting' ? 'connecting…' : running ? 'watching' : 'idle'
 
   return (
     <div className="app">
@@ -117,7 +117,7 @@ export default function App() {
         <div className="brand">
           <span className={running ? 'dot live' : 'dot'} aria-hidden="true" />
           <h1>Shodh <span className="sub">· paste keyword monitor</span></h1>
-          <span className={`state ${link === 'lost' ? 'bad' : ''}`}>{state}</span>
+          <span className="state">{state}</span>
         </div>
         <div className="clock">
           <span className="clock-label">elapsed</span>
@@ -125,11 +125,9 @@ export default function App() {
         </div>
       </header>
 
-      {link === 'lost' && (
-        <p className="banner" role="alert">
-          Lost the connection to the Shodh server. Reload the page to reconnect.
-        </p>
-      )}
+      <p className="banner" role="status">
+        {link === 'reconnecting' ? 'Reconnecting to the Shodh server…' : ''}
+      </p>
 
       <main className="layout">
         <Controls

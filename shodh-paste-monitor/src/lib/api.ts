@@ -37,18 +37,50 @@ export function stopMonitor(session: string): Promise<Snapshot> {
   return post('/api/stop', { session }, 'Couldn’t stop monitoring.')
 }
 
+/** The server's input limits, as /api/capabilities reports them. */
+export interface Limits {
+  keywords: number
+  keywordLength: number
+  sources: number
+  minIntervalMs: number
+  maxIntervalMs: number
+  minHtmlIntervalMs: number
+}
+
+/** Used until /api/capabilities answers, or when an older server leaves a limit out. */
+export const DEFAULT_LIMITS: Limits = {
+  keywords: 20,
+  keywordLength: 100,
+  sources: 5,
+  minIntervalMs: 2_000,
+  maxIntervalMs: 3_600_000,
+  minHtmlIntervalMs: 30_000,
+}
+
 export interface Capabilities {
   /** "Route through Setu" can work on this server. */
   setu: boolean
   /** Custom HTML sources are enabled (they need the server's access token). */
   htmlSources: boolean
+  limits: Limits
+}
+
+/** Keep only positive numbers from the server, falling back to the defaults. */
+function readLimits(raw: unknown): Limits {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const out = { ...DEFAULT_LIMITS }
+  for (const key of Object.keys(out) as (keyof Limits)[]) {
+    const v = r[key]
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) out[key] = v
+  }
+  return out
 }
 
 export async function getCapabilities(): Promise<Capabilities> {
   const res = await fetch('/api/capabilities')
-  if (!res.ok) return { setu: false, htmlSources: false }
-  const caps = (await res.json()) as Partial<Capabilities>
-  return { setu: Boolean(caps.setu), htmlSources: Boolean(caps.htmlSources) }
+  if (!res.ok) return { setu: false, htmlSources: false, limits: DEFAULT_LIMITS }
+  const data = (await res.json()) as { setu?: unknown; htmlSources?: unknown; limits?: unknown }
+  return { setu: data.setu === true, htmlSources: data.htmlSources === true, limits: readLimits(data.limits) }
 }
 
 export type StreamEvent =
@@ -59,20 +91,65 @@ export type StreamEvent =
 
 export interface StreamHandlers {
   onEvent: (e: StreamEvent) => void
-  /** `retrying` is true while the browser reconnects by itself, false once it has given up. */
-  onDisconnect: (retrying: boolean) => void
+  /** The connection dropped; it is being reopened. */
+  onDisconnect: () => void
 }
 
-/** The live feed for one session. The server sends a status snapshot first, on every (re)connect. */
-export function openStream(session: string, { onEvent, onDisconnect }: StreamHandlers): EventSource {
-  const es = new EventSource(`/api/stream?session=${encodeURIComponent(session)}`)
-  es.onmessage = (ev) => {
-    try {
-      onEvent(JSON.parse(ev.data) as StreamEvent)
-    } catch {
-      /* ignore malformed frames */
+/**
+ * Waits before each reopen after the browser gives up on the stream (it does
+ * on an HTTP error such as a 502 while the server restarts): 2 s, 5 s, then
+ * every 10 s. Back to the start once a connection opens.
+ */
+export const RECONNECT_DELAYS_MS = [2_000, 5_000, 10_000] as const
+
+export interface StreamHandle {
+  close(): void
+}
+
+/**
+ * The live feed for one session. The server sends a status snapshot first, on
+ * every (re)connect. Network blips are retried by EventSource itself; when it
+ * closes for good, this opens a new one after a backoff, so the feed never
+ * needs a page reload.
+ */
+export function openStream(session: string, { onEvent, onDisconnect }: StreamHandlers): StreamHandle {
+  const url = `/api/stream?session=${encodeURIComponent(session)}`
+  let es: EventSource | null = null
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let attempt = 0
+  let closed = false
+
+  const connect = () => {
+    timer = null
+    if (closed) return
+    const current = new EventSource(url)
+    es = current
+    current.onopen = () => {
+      attempt = 0
+    }
+    current.onmessage = (ev) => {
+      try {
+        onEvent(JSON.parse(ev.data) as StreamEvent)
+      } catch {
+        /* ignore malformed frames */
+      }
+    }
+    current.onerror = () => {
+      if (closed || es !== current) return
+      onDisconnect()
+      if (current.readyState !== EventSource.CLOSED || timer) return
+      const delay = RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)]
+      attempt++
+      timer = setTimeout(connect, delay)
     }
   }
-  es.onerror = () => onDisconnect(es.readyState !== EventSource.CLOSED)
-  return es
+
+  connect()
+  return {
+    close() {
+      closed = true
+      if (timer) clearTimeout(timer)
+      es?.close()
+    },
+  }
 }

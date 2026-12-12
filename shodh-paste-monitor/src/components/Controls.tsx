@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { getCapabilities } from '../lib/api.ts'
+import { DEFAULT_LIMITS, getCapabilities } from '../lib/api.ts'
 import type { Mode, SourceSpec, StartBody } from '../lib/types.ts'
 
 interface Props {
@@ -12,12 +12,6 @@ interface Props {
   onStart: (body: StartBody, accessToken?: string) => void
   onStop: () => void
 }
-
-// Mirrors the server's limits (server/app.ts) so mistakes show up before Start.
-const MAX_KEYWORDS = 20
-const MAX_KEYWORD_LENGTH = 100
-const MIN_INTERVAL_S = 2
-const MAX_INTERVAL_S = 3600
 
 function splitKeywords(raw: string): string[] {
   return raw.split(',').map((s) => s.trim()).filter(Boolean)
@@ -50,6 +44,8 @@ export default function Controls({ running, pending, connected, notice, onStart,
   const [htmlToken, setHtmlToken] = useState('')
   const [setuAvailable, setSetuAvailable] = useState(false)
   const [htmlAvailable, setHtmlAvailable] = useState(false)
+  // The server's limits, so mistakes show up before Start. Defaults until it answers.
+  const [limits, setLimits] = useState(DEFAULT_LIMITS)
   const [localNotice, setLocalNotice] = useState('')
 
   useEffect(() => {
@@ -57,6 +53,7 @@ export default function Controls({ running, pending, connected, notice, onStart,
       .then((c) => {
         setSetuAvailable(c.setu)
         setHtmlAvailable(c.htmlSources)
+        setLimits(c.limits)
       })
       .catch(() => {
         setSetuAvailable(false)
@@ -64,14 +61,23 @@ export default function Controls({ running, pending, connected, notice, onStart,
       })
   }, [])
 
+  const maxKeywords = limits.keywords
+  const maxKeywordLength = limits.keywordLength
+  const minIntervalS = Math.ceil(limits.minIntervalMs / 1000)
+  const maxIntervalS = Math.floor(limits.maxIntervalMs / 1000)
+  const minHtmlIntervalS = Math.ceil(limits.minHtmlIntervalMs / 1000)
+  // A custom HTML source downloads real pages, so the server polls it no faster than this.
+  const htmlFilled = [htmlName, htmlArchive, htmlLink].every((v) => v.trim())
+  const minInterval = htmlFilled ? Math.max(minIntervalS, minHtmlIntervalS) : minIntervalS
+
   const locked = running || pending !== null
   const htmlOff = locked || !htmlAvailable
 
   /** Check keywords against the limits; returns a message, or '' when fine. */
   function problemWith(list: string[]): string {
-    const long = list.find((k) => k.length > MAX_KEYWORD_LENGTH)
-    if (long) return `Keywords can be at most ${MAX_KEYWORD_LENGTH} characters.`
-    if (list.length > MAX_KEYWORDS) return `Use at most ${MAX_KEYWORDS} keywords.`
+    const long = list.find((k) => k.length > maxKeywordLength)
+    if (long) return `Keywords can be at most ${maxKeywordLength} characters.`
+    if (list.length > maxKeywords) return `Use at most ${maxKeywords} keywords.`
     return ''
   }
 
@@ -137,7 +143,7 @@ export default function Controls({ running, pending, connected, notice, onStart,
       return
     }
     const parsed = intervalText.trim() ? Number(intervalText) : NaN
-    const intervalSec = Number.isFinite(parsed) ? Math.min(MAX_INTERVAL_S, Math.max(MIN_INTERVAL_S, Math.round(parsed))) : 8
+    const intervalSec = Number.isFinite(parsed) ? Math.min(maxIntervalS, Math.max(minInterval, Math.round(parsed))) : Math.max(minInterval, 8)
     setIntervalText(String(intervalSec))
     setLocalNotice('')
     const body: StartBody = {
@@ -227,15 +233,15 @@ export default function Controls({ running, pending, connected, notice, onStart,
           id={`${ids}-interval`}
           type="number"
           inputMode="numeric"
-          min={MIN_INTERVAL_S}
-          max={MAX_INTERVAL_S}
+          min={minInterval}
+          max={maxIntervalS}
           value={intervalText}
           disabled={locked}
           aria-describedby={intervalHint}
           onChange={(e) => setIntervalText(e.target.value)}
         />
         <small id={intervalHint}>
-          {MIN_INTERVAL_S} to {MAX_INTERVAL_S}. Keep it slow for real sites.
+          {minIntervalS} to {maxIntervalS}; at least {minHtmlIntervalS} with a custom HTML source. Keep it slow for real sites.
         </small>
       </div>
 
