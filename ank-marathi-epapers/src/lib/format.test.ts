@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PAPERS } from '../data/papers'
-import { dayKey, formatDate, formatShortDate, matchesQuery, num, toDevanagari } from './format'
+import { dayKey, formatDate, formatShortDate, istDate, matchesQuery, num, toDevanagari } from './format'
 
 describe('toDevanagari', () => {
   it('converts every digit', () => {
@@ -82,7 +82,19 @@ describe('formatShortDate', () => {
 
 describe('dayKey', () => {
   it('pads month and day', () => {
-    expect(dayKey(new Date(2026, 0, 5))).toBe('2026-01-05')
+    // 12:00 IST on 5 January.
+    expect(dayKey(new Date('2026-01-05T06:30:00Z'))).toBe('2026-01-05')
+  })
+  it('rolls over at IST midnight, not UTC midnight', () => {
+    expect(dayKey(new Date('2026-12-09T18:29:59Z'))).toBe('2026-12-09')
+    expect(dayKey(new Date('2026-12-09T18:30:00Z'))).toBe('2026-12-10')
+  })
+})
+
+describe('istDate', () => {
+  it('reads the calendar date in India', () => {
+    expect(istDate(new Date('2026-12-31T18:30:00Z'))).toEqual({ y: 2027, m: 1, d: 1 })
+    expect(istDate(new Date('2026-12-31T18:29:00Z'))).toEqual({ y: 2026, m: 12, d: 31 })
   })
 })
 
