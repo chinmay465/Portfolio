@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Nirnay",
+    "slug": "nirnay-gr-watcher",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#F7F4EE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.chinmay465.nirnay"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Nirnay: Maharashtra GR watcher",
+      "shortName": "Nirnay",
+      "description": "Daily Maharashtra government resolutions (GRs) with keyword alerts, plain summaries and full-text search.",
+      "themeColor": "#8A3B12",
+      "backgroundColor": "#F7F4EE",
+      "lang": "mr"
+    },
+    "plugins": [
+      "expo-background-task",
+      [
+        "expo-notifications",
+        {
+          "color": "#8A3B12"
+        }
+      ]
+    ]
+  }
+}

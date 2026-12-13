@@ -1,0 +1,12 @@
+node_modules/
+.expo/
+dist/
+web-build/
+feed/
+*.log
+.DS_Store
+/android
+/ios
+e2e/screens/
+sample-feed/
+dist-e2e/
