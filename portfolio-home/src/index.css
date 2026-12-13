@@ -1134,6 +1134,98 @@ kbd {
   border-radius: 3px;
 }
 
+/* Nirnay */
+.vis-nirnay {
+  font-family: var(--deva);
+}
+.nir-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.nir-mast {
+  font: 700 32px/1 var(--deva);
+  color: var(--accent);
+}
+.nir-date {
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.nir-alerts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+}
+.nir-alerts span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent);
+  font-size: 14px;
+}
+.nir-alerts em {
+  margin-left: auto;
+  font-style: normal;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.nir-feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.nir-feed li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  animation: nir-in 0.6s var(--ease) both;
+}
+.nir-feed li:first-child {
+  animation-delay: 0.05s;
+}
+@keyframes nir-in {
+  from {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+}
+.nir-feed li.hit {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.nir-dept {
+  grid-column: 1;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.nir-feed strong {
+  grid-column: 1;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--ink);
+}
+.nir-tag {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.nir-feed li.hit .nir-tag {
+  color: var(--accent);
+}
+
 /* Bachat */
 .vis-bachat {
   background: linear-gradient(160deg, #1c1a08, #0e0c15 70%);

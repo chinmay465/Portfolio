@@ -1,4 +1,4 @@
-export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'ank' | 'shodh' | 'setu' | 'gaadi'
+export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'ank' | 'nirnay' | 'shodh' | 'setu' | 'gaadi'
 
 export interface Project {
   id: ProjectId
@@ -141,6 +141,24 @@ export const projects: Project[] = [
     live: 'https://ank-marathi-epapers.onrender.com',
     code: `${repo}/tree/main/ank-marathi-epapers`,
     accent: '#ffb547',
+  },
+  {
+    id: 'nirnay',
+    name: 'Nirnay',
+    glyph: 'निर्णय',
+    meaning: 'decision',
+    tagline: "Maharashtra's daily government resolutions, sorted, summarised and searchable.",
+    points: [
+      'A daily feed of new GRs from the state portal, filtered by department and topic such as DA, pay or transfers',
+      'Short summaries of each order and its key figures, read from the GR PDF, in Marathi and English',
+      'Alerts for your own keywords and departments, with a phone notification on Android',
+      'Search inside the text of recent GRs, and a saved list for the ones you need again',
+    ],
+    stack: ['Expo', 'React Native', 'TypeScript', 'pdf.js', 'GitHub Actions'],
+    kind: 'Static site',
+    live: 'https://nirnay-gr-watcher.onrender.com',
+    code: `${repo}/tree/main/nirnay-gr-watcher`,
+    accent: '#e0894f',
   },
   {
     id: 'shodh',

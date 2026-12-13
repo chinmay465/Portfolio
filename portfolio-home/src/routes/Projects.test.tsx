@@ -31,7 +31,7 @@ describe('/projects filter', () => {
 
   it('?type=web shows only the web apps', async () => {
     await open('/projects?type=web')
-    expect(cards()).toEqual(names(['rail', 'bachat', 'ekatra', 'ank', 'shodh', 'setu']))
+    expect(cards()).toEqual(names(['rail', 'bachat', 'ekatra', 'ank', 'nirnay', 'shodh', 'setu']))
     expect(selected()).toBe('Web')
     expect(screen.getByRole('region', { name: 'Web apps' })).toBeTruthy()
   })
@@ -52,7 +52,7 @@ describe('/projects filter', () => {
     await open('/projects')
     const count = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}`) }).querySelector('span')?.textContent
     expect(count('All')).toBe(String(projects.length))
-    expect(count('Web')).toBe('6')
+    expect(count('Web')).toBe('7')
     expect(count('Android')).toBe('4')
   })
 
