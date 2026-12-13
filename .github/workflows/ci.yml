@@ -69,6 +69,9 @@ jobs:
           - app: setu-proxy-hub
             serve: SETU_NO_REFRESH=1 PORT=4300 SETU_TUNNEL_PORT=4301 npm start
             paths: /
+          - app: nirnay-gr-watcher
+            serve: python3 -m http.server 4300 -d dist
+            paths: /
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -265,6 +268,45 @@ jobs:
         with:
           name: kavach-debug-apk
           path: kavach-adblock/app/build/outputs/apk/debug/app-debug.apk
+
+
+  nirnay:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nirnay-gr-watcher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nirnay-gr-watcher/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # The web build against a made-up sample feed, in a phone-sized Chromium. Screens are
+      # uploaded as the nirnay-screens artifact.
+      - name: Build against the sample feed
+        run: |
+          EXPO_PUBLIC_FEED_BASE=http://localhost:4310/feed npx expo export --platform web --output-dir dist-e2e
+          npm run sample-feed -- dist-e2e/feed
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end screens
+        run: |
+          python3 -m http.server 4310 -d dist-e2e > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 20); do curl -fs localhost:4310/ > /dev/null && break; sleep 1; done
+          npm run test:e2e
+      - name: Upload screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nirnay-screens
+          path: nirnay-gr-watcher/e2e/screens
+          retention-days: 14
 
   bachat:
     runs-on: ubuntu-latest
