@@ -25,6 +25,10 @@ export const TOPICS: Topic[] = [
   { id: 'holiday', en: 'Holidays & leave', mr: 'सुट्टी व रजा', phrases: ['सुट्टी', 'सुटी', 'रजा', 'holiday', 'leave'] },
   { id: 'farmers', en: 'Farmers', mr: 'शेतकरी', phrases: ['शेतकरी', 'शेतकऱ्यांना', 'पीक', 'कर्जमाफी', 'नुकसान भरपाई', 'farmer', 'crop'] },
   { id: 'health', en: 'Health', mr: 'आरोग्य', phrases: ['आरोग्य', 'रुग्णालय', 'वैद्यकीय', 'hospital', 'health'] },
+  { id: 'budget', en: 'Budget heads', mr: 'लेखाशीर्ष', phrases: ['लेखाशीर्ष', 'लेखाशिर्ष', 'उद्दिष्टशीर्ष', 'अर्थसंकल्प', 'पुरवणी मागणी', 'budget head', 'supplementary demand'] },
+  { id: 'cadre', en: 'Cadres & service rules', mr: 'संवर्ग व सेवा नियम', phrases: ['संवर्ग', 'सेवाप्रवेश', 'आकृतिबंध', 'अराजपत्रित', 'राजपत्रित', 'recruitment rules', 'cadre'] },
+  { id: 'committee', en: 'Committees', mr: 'समिती', phrases: ['समिती', 'अभ्यासगट', 'कार्यगट', 'committee', 'task force'] },
+  { id: 'awards', en: 'Awards & campaigns', mr: 'पुरस्कार व अभियान', phrases: ['पुरस्कार', 'अभियान', 'स्पर्धा', 'award', 'campaign'] },
   { id: 'appointment', en: 'Appointments', mr: 'नियुक्ती', phrases: ['नियुक्ती', 'नियुक्त', 'प्रतिनियुक्ती', 'appointment'] },
 ];
 

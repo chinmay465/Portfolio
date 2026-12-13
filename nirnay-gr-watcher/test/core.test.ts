@@ -48,6 +48,13 @@ test('topics: from the title first, Latin words match whole words only', () => {
   assert.deepEqual(topicsFor('महागाई भत्त्याच्या दरात सुधारणा'), ['da']);
   assert.deepEqual(topicsFor('जिल्हा परिषद शाळांतील शिक्षकांच्या आंतरजिल्हा बदलीबाबत'), ['transfer', 'teachers']);
   assert.deepEqual(topicsFor('data centre policy'), []);
+  // Real titles from the portal's first page on 11 December 2026.
+  assert.deepEqual(topicsFor('महाराष्ट्र शासकीय कर्मचाऱ्यांच्या बदल्यांचे विनियमन आणि शासकीय कर्तव्ये पार पाडताना होणाऱ्या विलंबास'), ['transfer']);
+  assert.deepEqual(topicsFor('नियोजन विभागांतर्गत महसुली व भांडवली खर्चाकरिता नवीन लेखाशीर्षांना मान्यता देण्याबाबत.'), ['budget']);
+  assert.deepEqual(topicsFor('राज्य माहिती आयोगासाठी नवीन भांडवील लेखाशिर्ष निर्माण करणेबाबत'), ['budget']);
+  assert.deepEqual(topicsFor('PA-22 अंतर्गत अपेक्षित असलेली कार्यवाही प्रभावीपणे व कालमर्यादेत पूर्ण करण्यासाठी समिती गठित करण्याबाबत.'), ['committee']);
+  assert.deepEqual(topicsFor('मुख्यमंत्री समृद्ध पंचायतराज अभियान सन 2025-26 अंतर्गत तालुकास्तरीय अत्युत्कृष्ट ग्रामपंचायत (जिल्हा- जालना)'), ['awards']);
+  assert.deepEqual(topicsFor('मंत्रालय आहार/उपाहारगृहाच्या आस्थापनेवरील व्यवस्थापकीय बाजूच्या गट-ब (अराजपत्रित) व गट-क संवर्गातील'), ['cadre']);
   // Body text needs at least two mentions.
   assert.deepEqual(topicsFor('विविध बाबी', 'पेन्शन बाबत. पेन्शन प्रकरणे.'), ['pension']);
   assert.deepEqual(topicsFor('विविध बाबी', 'एकदा पेन्शन.'), []);
