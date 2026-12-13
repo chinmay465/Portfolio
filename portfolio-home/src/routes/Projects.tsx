@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router'
-import { REPO_URL, projects, type Project } from '../data/projects'
+import { REPO_URL, isPhoneApp, projects, type Project } from '../data/projects'
 import { usePageMeta } from '../hooks/usePageMeta'
 import PageHead from '../components/PageHead'
 import ProjectCard from '../components/ProjectCard'
@@ -9,11 +9,11 @@ import PreviewHint from '../components/PreviewHint'
 const FILTERS: { id: string; label: string; region: string; test: (p: Project) => boolean }[] = [
   { id: 'all', label: 'All', region: 'All projects', test: () => true },
   { id: 'web', label: 'Web', region: 'Web apps', test: (p) => Boolean(p.live) },
-  { id: 'android', label: 'Android', region: 'Android apps', test: (p) => p.kind === 'Android app' || Boolean(p.download) },
+  { id: 'android', label: 'Android', region: 'Android apps', test: isPhoneApp },
 ]
 
 export default function Projects() {
-  usePageMeta('Projects', `${projects.length} side projects by Chinmay Upare: web apps in React, TypeScript and Python, and Android apps in Kotlin.`)
+  usePageMeta('Projects', `${projects.length} side projects by Chinmay Upare: web apps in React, TypeScript and Python, and Android apps in Kotlin and React Native.`)
   const [params, setParams] = useSearchParams()
   const current = FILTERS.find((f) => f.id === params.get('type')) ?? FILTERS[0]
   const list = projects.filter(current.test)

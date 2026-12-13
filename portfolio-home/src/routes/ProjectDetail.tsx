@@ -8,6 +8,7 @@ import ProjectPanel from '../components/ProjectPanel'
 import NotFound from './NotFound'
 
 const SwarDemo = lazy(() => import('../components/demos/SwarDemo'))
+const GaadiDemo = lazy(() => import('../components/demos/GaadiDemo'))
 
 export default function ProjectDetail() {
   const { id } = useParams()
@@ -53,6 +54,27 @@ export default function ProjectDetail() {
           </div>
           <Suspense fallback={<div className="sd-phone" aria-hidden="true" />}>
             <SwarDemo reduced={reduced} />
+          </Suspense>
+        </section>
+      )}
+      {p.id === 'gaadi' && (
+        <section id="demo" className="sec sec-tight demo" aria-labelledby="demo-title">
+          <div className="demo-copy">
+            <h2 id="demo-title">Try it</h2>
+            <p>
+              Gaadi Radar's screens, working, on made-up listings. The app itself lives in a private repository, so this is
+              the way to see it.
+            </p>
+            <ul>
+              <li>The saved search is a Maruti Swift in Pune under ₹6 lakh. The same car on Spinny and CarDekho shows once.</li>
+              <li>Press Check now: one new listing and one price drop come in, and both land in Alerts.</li>
+              <li>In Search, change the budget, km or year, or switch a site off, and the list follows.</li>
+              <li>Sort by Best deal to see which asks sit lowest against similar cars.</li>
+            </ul>
+            <small>No site is contacted, and no notification is sent.</small>
+          </div>
+          <Suspense fallback={<div className="gd-phone" aria-hidden="true" />}>
+            <GaadiDemo reduced={reduced} />
           </Suspense>
         </section>
       )}

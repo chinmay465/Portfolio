@@ -62,10 +62,17 @@ describe('projects', () => {
     expect(swar?.demo).toBe(true)
     expect(JSON.stringify(swar)).not.toContain('github.com')
   })
+  it('keeps Gaadi Radar private: a demo, no repository link', () => {
+    const gaadi = projects.find((p) => p.id === 'gaadi')
+    expect(gaadi?.demo).toBe(true)
+    expect(gaadi?.live).toBeUndefined()
+    expect(JSON.stringify(gaadi)).not.toContain('github.com')
+  })
   it('only pings projects that have a live URL', () => {
     expect(webProjects.map((p) => p.id)).toEqual(['rail', 'bachat', 'ekatra', 'ank', 'shodh', 'setu'])
     expect(projects.map((p) => p.id)).toContain('kavach')
     expect(projects.map((p) => p.id)).toContain('swar')
+    expect(projects.map((p) => p.id)).toContain('gaadi')
   })
 })
 

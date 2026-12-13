@@ -36,9 +36,9 @@ describe('/projects filter', () => {
     expect(screen.getByRole('region', { name: 'Web apps' })).toBeTruthy()
   })
 
-  it('?type=android shows only the Android apps', async () => {
+  it('?type=android shows only the phone apps', async () => {
     await open('/projects?type=android')
-    expect(cards()).toEqual(names(['bachat', 'kavach', 'swar']))
+    expect(cards()).toEqual(names(['bachat', 'kavach', 'swar', 'gaadi']))
     expect(selected()).toBe('Android')
   })
 
@@ -53,21 +53,21 @@ describe('/projects filter', () => {
     const count = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}`) }).querySelector('span')?.textContent
     expect(count('All')).toBe(String(projects.length))
     expect(count('Web')).toBe('6')
-    expect(count('Android')).toBe('3')
+    expect(count('Android')).toBe('4')
   })
 
   it('says which code is private and how many apps share the repository', async () => {
     await open('/projects')
     const coded = projects.filter((p) => p.code).length
     expect(document.body.textContent).toContain(`${coded} of them share`)
-    expect(document.body.textContent).toContain("Swar's code is private")
+    expect(document.body.textContent).toContain("Swar's and Gaadi Radar's code is private")
   })
 
   it('updates the URL and the cards when a filter is pressed', async () => {
     const router = await open('/projects')
     fireEvent.click(screen.getByRole('button', { name: /^Android/ }))
     expect(router.state.location.search).toBe('?type=android')
-    expect(cards()).toEqual(names(['bachat', 'kavach', 'swar']))
+    expect(cards()).toEqual(names(['bachat', 'kavach', 'swar', 'gaadi']))
     fireEvent.click(screen.getByRole('button', { name: /^All/ }))
     expect(router.state.location.search).toBe('')
     expect(cards()).toHaveLength(projects.length)

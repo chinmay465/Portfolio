@@ -1,4 +1,4 @@
-export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'ank' | 'shodh' | 'setu'
+export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'ank' | 'shodh' | 'setu' | 'gaadi'
 
 export interface Project {
   id: ProjectId
@@ -10,8 +10,8 @@ export interface Project {
   tagline: string
   points: string[]
   stack: string[]
-  kind: 'Static site' | 'Node web service' | 'Python web service' | 'Android app'
-  /** Deployed web app. Pinged by the status console. Absent for the Android apps. */
+  kind: 'Static site' | 'Node web service' | 'Python web service' | 'Android app' | 'Expo app'
+  /** Deployed web app. Pinged by the status console. Absent for the phone apps. */
   live?: string
   /** Where to get the Android APK (built by CI). A web app can have one too (Bachat). */
   download?: string
@@ -26,6 +26,9 @@ const repo = 'https://github.com/chinmay465/Portfolio'
 
 export const REPO_URL = repo
 export const GITHUB_URL = 'https://github.com/chinmay465'
+
+/** Apps that run on a phone: the native Android apps, Gaadi Radar (Expo), and Bachat's APK. */
+export const isPhoneApp = (p: Project) => p.kind === 'Android app' || p.kind === 'Expo app' || Boolean(p.download)
 
 export const projects: Project[] = [
   {
@@ -174,6 +177,23 @@ export const projects: Project[] = [
     live: 'https://setu-proxy-hub.onrender.com',
     code: `${repo}/tree/main/setu-proxy-hub`,
     accent: '#b9a4ff',
+  },
+  {
+    id: 'gaadi',
+    name: 'Gaadi Radar',
+    glyph: 'गाडी',
+    meaning: 'vehicle',
+    tagline: 'One saved search for a used car or bike, run across the Indian listing sites, with alerts for new listings and price drops.',
+    points: [
+      'Searches OLX, Cars24, Spinny, CarDekho, CarWale, Droom and BikeDekho for one model, city, budget, km and year',
+      'Reads each public listing page in layers: JSON feeds, page data, then the visible cards, and keeps only what fits your search',
+      'Spots the same vehicle listed on two sites and shows it once, with the cheaper price first',
+      'Alerts for new listings and price drops, checked every hour in the background, and a rough fair-price hint from similar listings',
+    ],
+    stack: ['React Native', 'Expo', 'TypeScript', 'expo-background-task', 'expo-notifications', 'Vitest', 'GitHub Actions'],
+    kind: 'Expo app',
+    demo: true,
+    accent: '#2dd4bf',
   },
 ]
 

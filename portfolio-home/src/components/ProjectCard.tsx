@@ -20,7 +20,7 @@ export default function ProjectCard({ project: p, index = 0 }: { project: Projec
   const [scale, setScale] = useState(0.6)
   const Visual = VISUALS[p.id]
   const h = health[p.id]
-  const status = p.live ? (h ? healthLabel(h) : 'Checking') : 'Android app'
+  const status = p.live ? (h ? healthLabel(h) : 'Checking') : p.kind
 
   useEffect(() => {
     const el = screenRef.current
