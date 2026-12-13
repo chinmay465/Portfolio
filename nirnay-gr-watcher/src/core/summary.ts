@@ -11,10 +11,30 @@ import { topicsFor } from './topics';
 
 // Heading of the operative part. Also "शासन परिपत्रक" (circular) and "शासन शुद्धिपत्रक" (corrigendum).
 // It stands on its own line, unlike "शासन निर्णय क्रमांक" in the header block.
-const ORDER_HEADING = /(?:^|\n)\s*(?:शासन|शासि)\s+(?:निर्णय|निर्मय|निणमय|परिपत्रक|पररपत्रक|शुद्धिपत्रक|पूरकपत्र|आदेश)\s*[:ः-]?\s*(?:\n|$)/;
-const PREAMBLE_HEADING = /(?:^|\n)\s*(?:प्रस्तावना|प्रस्ताविक)\s*[:ः-]?\s*/;
+const ORDER_HEADING = /(?:^|\n)\s*(?:शासन|शासि|झासन)\s+(?:निर्णय|निर्मय|निणमय|परिपत्रक|पररपत्रक|शुद्धिपत्रक|पूरकपत्र|आदेश)\s*[:ः.\-–]*\s*(?:\n|$)/;
+const PREAMBLE_HEADING = /(?:^|\n)\s*(?:प्रस्तावना|प्रस्ताविक)\s*[:ः.\-–]*\s*/;
 // Boilerplate at the end of every GR ("सदर शासन निर्णय महाराष्ट्र शासनाच्या संकेतस्थळावर…"), also in garbled form.
-const TAIL = /(?:सदर\s+शास\S*\s+\S+\s+महाराष्ट्र\s+शास|हा\s+शासन\s+(?:निर्णय|आदेश)\s+महाराष्ट्र\s+शासनाच्या|www\.maharashtra\.gov\.in|महाराष्ट्राचे\s+राज्यपाल\s+यांच्या\s+आदेशानुसार)/;
+const TAIL = /(?:सदर\s+\S+\s+\S+\s+महाराष्ट्र\s+शास|हा\s+शासन\s+(?:निर्णय|आदेश)\s+महाराष्ट्र\s+शासनाच्या|www\.maharashtra\.gov\.in|महाराष्ट्राचे\s+राज्यपाल\s+यांच्या\s+आदेशानुसार)/;
+
+// Lines that are about the GR itself (where it is published, its code, its signature), not its content.
+const BOILERPLATE = /अनौपचारी?क\s+संदर्भ|निर्गमित\s+करण्यात\s+येत|संगणक\s+संकेतांक|डिजी?टल\s+स्वाक्षरी|डिजिटल\s+स्वाक्षरी|वेबसाईटवर|संकेतस्थळावर|राज्यपाल\s+यांच्या\s+आदेशानुसार/;
+// OCR reads English inside a Marathi page as symbol soup ("(58118॥260 1))9४।"); those tokens go.
+const OCR_JUNK = /[॥$€\[\]{}<>|\\@#~^*_=+]|[A-Za-z][०-९]|[०-९][A-Za-z]|[0-9][०-९]|[०-९][0-9]|\)\)|"|\/\//;
+
+/** Removes OCR noise tokens and a trailing table from a summary point. */
+export function cleanPoint(point: string): string {
+  const table = point.search(/\s(?:अ\.\s?क्र\.?|अनु\.\s?क्र\.?)\s/);
+  const body = table > 40 ? point.slice(0, table) : point;
+  return body
+    .split(/\s+/)
+    .filter((w) => !OCR_JUNK.test(w))
+    .join(' ')
+    .replace(/\(\s*[^)\u0900-\u097F]{0,12}\)/g, (m) => (/[A-Za-z]{3,}/.test(m) ? m : ''))
+    .replace(/\s+([,.।:])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+[0-9०-९]{1,2}\.$/, '')
+    .trim();
+}
 
 const MAX_POINTS = 3;
 const MAX_POINT_CHARS = 220;
@@ -24,10 +44,21 @@ export function textQuality(text: string): TextQuality {
   const t = text.trim();
   if (t.length < 80) return 'none';
   if (devanagariShare(t) < 0.5) return 'noisy';
-  // Broken text layers leave doubled vowel signs and "ि" where "न" should be.
-  const doubled = (t.match(/([ा-ौ])\1/g) ?? []).length;
-  const words = t.split(/\s+/).length;
-  return doubled / words > 0.02 ? 'noisy' : 'good';
+  return garbleRate(t) > 0.02 ? 'noisy' : 'good';
+}
+
+/**
+ * Signs of a broken text layer, per word. Most GR PDFs use the Sakal Marathi font, whose
+ * text layer maps letters to the wrong characters: a reph ("र्") with no consonant after it,
+ * the vowel sign "ि" with no consonant before it, and doubled vowel signs ("ाां").
+ * Clean Marathi has almost none of these.
+ */
+export function garbleRate(text: string): number {
+  const words = text.split(/\s+/).filter(Boolean).length || 1;
+  const reph = (text.match(/र्(?![क-ह])/g) ?? []).length;
+  const loneI = (text.match(/(?<![क-ह़])ि/g) ?? []).length;
+  const doubled = (text.match(/([ा-ौ])\1|ाां/g) ?? []).length;
+  return (reph + loneI + doubled) / words;
 }
 
 /** Splits an order section into its numbered points, or into sentences when it isn't numbered. */
@@ -48,8 +79,8 @@ const FACT_PATTERNS: RegExp[] = [
   // Percentages: "५५ टक्के", "55%"
   /[0-9०-९]{1,3}(?:[.,][0-9०-९]+)?\s*(?:%|टक्के|टक्का)/g,
   // Money: "रु. 1,20,000", "₹ 5 कोटी", "रुपये ५० लाख"
-  /(?:₹|रु\.?|रुपये)\s*[0-9०-९][0-9०-९,.]*(?:\s*(?:कोटी|लाख|हजार))?(?:\s*\/-)?/g,
-  /[0-9०-९][0-9०-९,.]*\s*(?:कोटी|लाख)\s*(?:रुपये|रु\.?)?/g,
+  /(?:₹|रु\.?|रुपये)\s*[0-9०-९][0-9०-९,.]*(?:\s*(?:कोटी|लाख|लक्ष|हजार))?(?:\s*\/-)?/g,
+  /[0-9०-९][0-9०-९,.]*\s*(?:कोटी|लाख|लक्ष)\s*(?:रुपये|रु\.?)?/g,
   // Effective dates: "दिनांक १ जुलै, २०२६ पासून"
   /दि(?:नांक|\.)\s*[0-9०-९]{1,2}[^\n।]{0,25}?[0-9०-९]{4}\s*(?:पासून|रोजी|पर्यंत)/g,
 ];
@@ -100,6 +131,9 @@ export function summarize(title: string, rawText: string): GrSummary {
   const source = orderSection(text) ?? preambleSection(text);
   const points = source
     ? splitPoints(source)
+        .filter((p) => !BOILERPLATE.test(p))
+        .map(cleanPoint)
+        .filter((p) => p.length > 15)
         .slice(0, MAX_POINTS)
         .map((p) => clip(p, MAX_POINT_CHARS))
     : [];

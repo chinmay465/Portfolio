@@ -23,7 +23,7 @@ gr.maharashtra.gov.in ──(hourly GitHub Action)──▶ nirnay-data branch �
 ```
 
 1. `.github/workflows/nirnay-feed.yml` runs every hour from 08:50 to 20:50 IST, Monday to Saturday, and on demand (**Actions → Nirnay GR feed → Run workflow**).
-2. It reads the newest listing pages (10 GRs a page) until it reaches GRs it already has, downloads each new PDF, takes its text with pdf.js and summarises it with fixed rules (`src/core/summary.ts`): GRs follow one layout (वाचा, प्रस्तावना, शासन निर्णय, signature), so the summary is the first points after the "शासन निर्णय" or "शासन परिपत्रक" heading, plus the percentages, amounts and dates in it. No AI service or API key is involved.
+2. It reads the newest listing pages (10 GRs a page) until it reaches GRs it already has, downloads each new PDF and takes its text with pdf.js. Most GR PDFs are typed in the Sakal Marathi font, whose text layer maps letters to the wrong characters; when the text looks garbled, the job renders the first four pages and reads them with Tesseract's Marathi OCR instead (`scripts/ingest/ocr.ts`). It then summarises the text with fixed rules (`src/core/summary.ts`): GRs follow one layout (वाचा, प्रस्तावना, शासन निर्णय, signature), so the summary is the first points after the "शासन निर्णय" or "शासन परिपत्रक" heading, plus the percentages, amounts and dates in it. No AI service or API key is involved.
 3. It writes `index.json` and one `days/<date>.json` per GR date (title, department, date, code, PDF link, summary, tags and up to 15,000 characters of PDF text) and force-pushes them to the `nirnay-data` branch as a single commit. It keeps 120 days.
 4. The app reads that branch, caches what it loaded for offline use, and does search and alert matching on the device.
 
@@ -44,13 +44,13 @@ EXPO_PUBLIC_FEED_BASE=http://localhost:4310/feed npx expo export --platform web 
 python3 -m http.server 4310 -d dist-local
 ```
 
-The feed job locally: `DATA_DIR=feed npm run ingest` (optional `MAX_PAGES`, `MAX_NEW`, `DELAY_MS`).
+The feed job locally: `DATA_DIR=feed npm run ingest` (optional `MAX_PAGES`, `MAX_NEW`, `DELAY_MS`). For OCR install `poppler-utils`, `tesseract-ocr` and `tesseract-ocr-mar` (Debian/Ubuntu) or `poppler` and `tesseract-lang` (Homebrew).
 
 ## Limits
 
-- **The portal parser has not been run against the live site yet.** It was written from the portal's columns and PDF paths as seen on 13 Dec 2026, and tested on synthetic pages. The first run of the feed workflow will show whether it reads the real page; if the page has no GR rows it fails with a clear error.
-- **Paging is a guess.** The portal's pager looks like an ASP.NET postback; the job sends it back with the page's form fields and session cookie. If the portal wants the captcha for paging too, only page 1 (10 GRs) is read per run; the hourly schedule usually keeps up, and the run warns when it may have missed some.
-- **PDF text is often garbled.** Many GR PDFs come out of pdf.js with broken conjuncts and doubled vowel signs. Nirnay repairs the common cases and marks the rest; those summaries can read oddly, and search inside their text can miss words. Scanned PDFs without text get no summary (tags still come from the title).
+- **Checked against the live portal on 13 Dec 2026**: the listing parser read 4 pages (40 GRs) through the portal's ASP.NET pager, and all 10 GRs tried had a garbled text layer and read cleanly by OCR. The portal can change its page at any time; if page 1 has no GR rows the run fails with a clear error, and it warns when it may have missed GRs.
+- **OCR makes small mistakes**, mostly in English words inside a Marathi page (for example "PA-22" read as "79-22") and in tables. Summaries drop the obvious symbol noise, but check the PDF before acting.
+- **OCR needs `poppler-utils`, `tesseract-ocr` and `tesseract-ocr-mar`.** The workflow installs them. Without them, a garbled GR keeps its title, tags and PDF link but gets no summary, and the run says so. Reading by OCR takes about 8 seconds a GR.
 - **Summaries are rules, not understanding.** They quote the order's first points; they don't explain them. Check the PDF before acting.
 - **Notifications are Android-only and unscheduled.** The OS decides when the background check runs (at least an hour apart, often longer). On the web, matches show when you open the page.
 - **Search covers what the app has loaded**: 14 days by default, up to 120.

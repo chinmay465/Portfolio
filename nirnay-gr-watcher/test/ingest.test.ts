@@ -11,6 +11,7 @@ import type { DayFile, FeedIndex } from '../src/core/types';
 
 const page1 = readFileSync(new URL('./fixtures/listing-page1.html', import.meta.url), 'utf8');
 const page2 = readFileSync(new URL('./fixtures/listing-page2.html', import.meta.url), 'utf8');
+const realOcr = readFileSync(new URL('./fixtures/gr-ocr-real.txt', import.meta.url), 'utf8');
 
 /** A one-page PDF with the given ASCII lines (Helvetica), built by hand with a correct xref. */
 function tinyPdf(lines: string[]): Uint8Array {
@@ -100,8 +101,16 @@ test('ingest: pages through, reads PDFs, writes the feed, and stops once caught 
     return new Response(page1, { headers: { 'set-cookie': 'ASP.NET_SessionId=s1; path=/; HttpOnly' } });
   }) as typeof fetch;
 
+  // The tiny PDFs have no usable text, so each one goes to OCR, which returns a real GR's OCR text.
+  const ocrInputs: string[] = [];
+  const ocr = async (bytes: Uint8Array) => {
+    ocrInputs.push(Buffer.from(bytes.subarray(0, 5)).toString('latin1'));
+    return realOcr;
+  };
   const now = new Date('2026-12-13T06:00:00Z');
-  const first = await ingest({ dataDir: dir, maxPages: 5, maxNew: 50, delayMs: 0, now, fetchImpl: fakeFetch, log: () => {} });
+  const first = await ingest({ dataDir: dir, maxPages: 5, maxNew: 50, delayMs: 0, now, fetchImpl: fakeFetch, log: () => {}, ocr });
+  // OCR got the whole PDF each time (pdf.js must not take the buffer away from it); not for the 404.
+  assert.deepEqual(ocrInputs, ['%PDF-', '%PDF-', '%PDF-', '%PDF-']);
   assert.equal(first.pages, 3);
   assert.equal(first.rowsSeen, 5);
   assert.equal(first.newItems, 5);
@@ -120,6 +129,8 @@ test('ingest: pages through, reads PDFs, writes the feed, and stops once caught 
   const day = JSON.parse(await readFile(path.join(dir, 'days/2026-12-11.json'), 'utf8')) as DayFile;
   const da = day.items.find((g) => g.code === '202612111600001234')!;
   assert.deepEqual(da.summary.tags, ['da']);
+  assert.equal(da.summary.quality, 'good');
+  assert.match(da.summary.points[0], /विलंबास प्रतिबंध/);
   assert.equal(da.firstSeen, now.toISOString());
   const failed = (JSON.parse(await readFile(path.join(dir, 'days/2026-12-09.json'), 'utf8')) as DayFile).items.find(
     (g) => g.code === '202612091200000101',
@@ -129,7 +140,7 @@ test('ingest: pages through, reads PDFs, writes the feed, and stops once caught 
 
   // Second run: page 1 is all known, so it stops there and adds nothing.
   calls.length = 0;
-  const second = await ingest({ dataDir: dir, maxPages: 5, maxNew: 50, delayMs: 0, fetchImpl: fakeFetch, log: () => {} });
+  const second = await ingest({ dataDir: dir, maxPages: 5, maxNew: 50, delayMs: 0, fetchImpl: fakeFetch, log: () => {}, ocr });
   assert.deepEqual([second.pages, second.newItems], [1, 0]);
   assert.deepEqual(calls, [`GET ${LISTING_URL}`]);
 });
@@ -142,4 +153,16 @@ test('ingest: an empty first page fails loudly and writes nothing', async () => 
     /no GR rows/,
   );
   assert.deepEqual(await readdir(dir), []);
+});
+
+test('ingest: without OCR installed, a garbled GR is kept with a warning', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'nirnay-'));
+  const pdf = tinyPdf(['Shasan Nirnay']);
+  const fakeFetch = (async (input: string | URL | Request) =>
+    String(input).endsWith('.pdf')
+      ? new Response(Buffer.from(pdf))
+      : new Response(String(input).includes('page=3') ? '<html></html>' : page2)) as typeof fetch;
+  const result = await ingest({ dataDir: dir, maxPages: 1, maxNew: 5, delayMs: 0, fetchImpl: fakeFetch, log: () => {}, ocr: async () => null });
+  assert.equal(result.newItems, 2);
+  assert.ok(result.warnings.some((w) => w.includes('OCR is not installed')));
 });

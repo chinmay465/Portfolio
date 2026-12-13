@@ -7,9 +7,10 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildIndex, dayFileName, mergeDays, storedText } from '../../src/core/feed';
 import { istDate } from '../../src/core/dates';
-import { summarize } from '../../src/core/summary';
+import { summarize, textQuality } from '../../src/core/summary';
 import type { DayFile, FeedIndex, Gr } from '../../src/core/types';
 import { parseListing, type ListingRow, type NextPage } from './listing';
+import { ocrPdf } from './ocr';
 import { pdfText } from './pdf';
 
 export const LISTING_URL = 'https://gr.maharashtra.gov.in/1145/Government-Resolutions';
@@ -24,6 +25,8 @@ export interface IngestOptions {
   now?: Date;
   fetchImpl?: typeof fetch;
   log?: (line: string) => void;
+  /** Reads a PDF by OCR; returns null when OCR isn't installed. Defaults to Tesseract. */
+  ocr?: (pdf: Uint8Array) => Promise<string | null>;
 }
 
 export interface IngestResult {
@@ -148,15 +151,34 @@ export async function ingest(opts: IngestOptions): Promise<IngestResult> {
   if (pages >= opts.maxPages && fresh.length) warnings.push(`Stopped after ${opts.maxPages} pages.`);
 
   // Oldest first, so a capped run fills in order and the next run carries on.
-  const todo = fresh.slice(-opts.maxNew).reverse();
-  if (fresh.length > todo.length) warnings.push(`${fresh.length - todo.length} older new GRs left for the next run.`);
+  const todo = (opts.maxNew > 0 ? fresh.slice(-opts.maxNew) : []).reverse();
+  if (fresh.length > todo.length) warnings.push(`${fresh.length - todo.length} newer GRs left for the next run.`);
+  const ocr = opts.ocr ?? ocrPdf;
+  let ocrUsed = 0;
+  let noOcr = 0;
   const items: Gr[] = [];
   for (const row of todo) {
     let raw = '';
+    let bytes: Uint8Array | undefined;
     try {
-      raw = await pdfText(await session.pdf(row.pdfUrl));
+      bytes = await session.pdf(row.pdfUrl);
+      // pdf.js takes over the buffer it is given, so it gets a copy; OCR may need the bytes.
+      raw = await pdfText(bytes.slice());
     } catch (err) {
       warnings.push(`${row.code}: could not read the PDF (${(err as Error).message}).`);
+    }
+    // A garbled or missing text layer: read the printed page instead.
+    if (bytes && textQuality(raw) !== 'good') {
+      try {
+        const ocred = await ocr(bytes);
+        if (ocred === null) noOcr++;
+        else if (textQuality(ocred) === 'good') {
+          raw = ocred;
+          ocrUsed++;
+        }
+      } catch (err) {
+        warnings.push(`${row.code}: OCR failed (${(err as Error).message}).`);
+      }
     }
     items.push({
       ...row,
@@ -166,6 +188,9 @@ export async function ingest(opts: IngestOptions): Promise<IngestResult> {
     });
     log(`  ${row.code} ${row.date} ${items[items.length - 1].summary.quality}`);
   }
+
+  if (ocrUsed) log(`Read ${ocrUsed} of ${todo.length} GRs by OCR.`);
+  if (noOcr) warnings.push(`${noOcr} GRs have a garbled text layer and OCR is not installed, so they get no summary.`);
 
   const { days, added } = mergeDays(existing, items, istDate(now));
   const result: IngestResult = { pages, rowsSeen, newItems: added, warnings };

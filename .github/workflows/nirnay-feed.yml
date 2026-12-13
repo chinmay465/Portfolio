@@ -1,6 +1,7 @@
 name: Nirnay GR feed
 
-# Reads new government resolutions from gr.maharashtra.gov.in, pulls each new PDF's text,
+# Reads new government resolutions from gr.maharashtra.gov.in, pulls each new PDF's text
+# (by Marathi OCR when the PDF's own text layer is garbled, which is most of them),
 # summarises it and publishes the feed (index.json + days/<date>.json) to the nirnay-data
 # branch, which the Nirnay app reads. The branch is replaced with a single commit each run,
 # so it never grows a history. See nirnay-gr-watcher/README.md.
@@ -27,7 +28,7 @@ concurrency:
 jobs:
   feed:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: nirnay-gr-watcher
@@ -39,6 +40,13 @@ jobs:
           cache: npm
           cache-dependency-path: nirnay-gr-watcher/package-lock.json
       - run: npm ci
+
+      # Most GR PDFs have a garbled text layer (Sakal Marathi font), so pages are read by OCR.
+      - name: Install Marathi OCR
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-mar
+          tesseract --list-langs | grep -qx mar
 
       - name: Get the current feed
         run: |

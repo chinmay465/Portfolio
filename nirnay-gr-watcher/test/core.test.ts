@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { formatDate, istDate, parsePortalDate } from '../src/core/dates';
 import { buildIndex, mergeDays, storedText } from '../src/core/feed';
 import { alertHits, alertReasons, expandKeyword, search } from '../src/core/match';
-import { extractFacts, orderSection, summarize, textQuality } from '../src/core/summary';
+import { cleanPoint, extractFacts, garbleRate, orderSection, summarize, textQuality } from '../src/core/summary';
 import { baseDepartment, repairPdfText, searchKey, toAsciiDigits } from '../src/core/text';
 import { topicsFor } from '../src/core/topics';
 import type { Gr } from '../src/core/types';
@@ -156,4 +156,43 @@ test('feed: merge keeps firstSeen, updates titles, groups by date and drops old 
   ]);
   assert.equal(storedText('लहान'), undefined);
   assert.equal(storedText('अ'.repeat(20000))!.length, 15000);
+});
+
+// Real GR 202612111719071907 (11 December 2026): its PDF text layer as pdf.js reads it,
+// and the same pages read by Tesseract's Marathi OCR.
+const realGarbled = readFileSync(new URL('./fixtures/gr-garbled-real.txt', import.meta.url), 'utf8');
+const realOcr = readFileSync(new URL('./fixtures/gr-ocr-real.txt', import.meta.url), 'utf8');
+const realTitle =
+  'महाराष्ट्र शासकीय कर्मचाऱ्यांच्या बदल्यांचे विनियमन आणि शासकीय कर्तव्ये पार पाडताना होणाऱ्या विलंबास प्रतिबंध अधिनियम, 2005 ची काटेकोर अंमलबजावणी करण्याकरिता मार्गदर्शक तत्त्वे विहित करण्याबाबत.';
+
+test('real GR: the Sakal Marathi text layer is caught as garbled, the OCR text is not', () => {
+  assert.ok(garbleRate(realGarbled) > 0.1, `garble rate ${garbleRate(realGarbled)}`);
+  assert.equal(textQuality(realGarbled), 'noisy');
+  assert.ok(garbleRate(realOcr) < 0.01, `garble rate ${garbleRate(realOcr)}`);
+  assert.equal(textQuality(realOcr), 'good');
+});
+
+test('real GR: OCR text gives a clean summary of the circular', () => {
+  const s = summarize(realTitle, realOcr);
+  assert.equal(s.quality, 'good');
+  assert.deepEqual(s.tags, ['transfer']);
+  assert.ok(s.points.length >= 2);
+  assert.match(s.points[0], /विलंबास प्रतिबंध अधिनियम/);
+  for (const p of s.points) {
+    assert.doesNotMatch(p, /वेबसाईटवर|संकेतांक|डिजी?टल स्वाक्षरी/);
+    assert.doesNotMatch(p, /[॥$€]/);
+  }
+});
+
+test('cleanPoint: drops OCR symbol soup, tables and trailing numbers', () => {
+  assert.equal(
+    cleanPoint('यांचा केंद्रीकृत डिजिटल संग्रह (58118॥260 1))9४। 80०५0") तयार करण्याच्या कामाचे सनियंत्रण करणे.'),
+    'यांचा केंद्रीकृत डिजिटल संग्रह तयार करण्याच्या कामाचे सनियंत्रण करणे.',
+  );
+  assert.equal(cleanPoint('खालीलप्रमाणे समिती गठित करण्यात येत आहे :- अ.क्र. | पदनाम समितीतील स्थान'), 'खालीलप्रमाणे समिती गठित करण्यात येत आहे:-');
+  assert.equal(cleanPoint('मान्यतेने निर्गमित करण्यात येत आहे. ३.'), 'मान्यतेने निर्गमित करण्यात येत आहे.');
+});
+
+test('facts: amounts in लक्ष keep their unit', () => {
+  assert.deepEqual(extractFacts('प्रत्येकी रु.१५.०० लक्ष इतके पारितोषिक'), ['रु.१५.०० लक्ष']);
 });
