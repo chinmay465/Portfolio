@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import type { ProjectId } from '../../data/projects'
 import EkatraVisual from './EkatraVisual'
 import AnkVisual from './AnkVisual'
+import NirnayVisual from './NirnayVisual'
 import ShodhVisual from './ShodhVisual'
 import SetuVisual from './SetuVisual'
 import RailVisual from './RailVisual'
@@ -12,6 +13,7 @@ import BachatVisual from './BachatVisual'
 export const VISUALS: Record<ProjectId, ComponentType<{ active: boolean }>> = {
   ekatra: EkatraVisual,
   ank: AnkVisual,
+  nirnay: NirnayVisual,
   shodh: ShodhVisual,
   setu: SetuVisual,
   rail: RailVisual,
