@@ -1,4 +1,4 @@
-import { projects } from '../src/data/projects.ts'
+import { isPhoneApp, projects } from '../src/data/projects.ts'
 import { expect, test } from './fixtures.ts'
 
 const deep = projects[projects.length - 1]
@@ -20,7 +20,7 @@ test('a filtered projects link keeps its query after a refresh', async ({ page }
   await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible()
   for (const p of projects) {
     const card = page.locator(`main a[href="/projects/${p.id}"]`)
-    if (p.kind === 'Android app' || p.download) await expect(card.first()).toBeVisible()
+    if (isPhoneApp(p)) await expect(card.first()).toBeVisible()
     else await expect(card).toHaveCount(0)
   }
 })

@@ -1,4 +1,4 @@
-export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'ank' | 'shodh' | 'setu'
+export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'ank' | 'shodh' | 'setu' | 'veej'
 
 export interface Project {
   id: ProjectId
@@ -10,8 +10,8 @@ export interface Project {
   tagline: string
   points: string[]
   stack: string[]
-  kind: 'Static site' | 'Node web service' | 'Python web service' | 'Android app'
-  /** Deployed web app. Pinged by the status console. Absent for the Android apps. */
+  kind: 'Static site' | 'Node web service' | 'Python web service' | 'Android app' | 'Expo app'
+  /** Deployed web app. Pinged by the status console. Absent for the phone apps. */
   live?: string
   /** Where to get the Android APK (built by CI). A web app can have one too (Bachat). */
   download?: string
@@ -26,6 +26,9 @@ const repo = 'https://github.com/chinmay465/Portfolio'
 
 export const REPO_URL = repo
 export const GITHUB_URL = 'https://github.com/chinmay465'
+
+/** Apps that run on a phone: the native Android apps, Veej (Expo), and Bachat's APK. */
+export const isPhoneApp = (p: Project) => p.kind === 'Android app' || p.kind === 'Expo app' || Boolean(p.download)
 
 export const projects: Project[] = [
   {
@@ -174,6 +177,23 @@ export const projects: Project[] = [
     live: 'https://setu-proxy-hub.onrender.com',
     code: `${repo}/tree/main/setu-proxy-hub`,
     accent: '#b9a4ff',
+  },
+  {
+    id: 'veej',
+    name: 'Veej',
+    glyph: 'वीज',
+    meaning: 'electricity',
+    tagline: 'Planned power cuts in Pune and Pimpri-Chinchwad, sorted by the areas you live and work in.',
+    points: [
+      'Reads MSEDCL planned-cut notices as Pune news sites report them, in English and Marathi, and pulls out the day and the time window',
+      'Matches each notice to your saved areas, with about a hundred localities and their Marathi spellings, so कोथरूडमध्ये still means Kothrud',
+      'Today and Tomorrow lists for your areas, with every other cut in the city one tap away',
+      'A reminder on your phone before a cut starts, for one cut or for every cut in your areas, 30 minutes to 2 hours ahead',
+    ],
+    stack: ['React Native', 'Expo', 'TypeScript', 'expo-notifications', 'Vitest', 'GitHub Actions'],
+    kind: 'Expo app',
+    demo: true,
+    accent: '#fde047',
   },
 ]
 

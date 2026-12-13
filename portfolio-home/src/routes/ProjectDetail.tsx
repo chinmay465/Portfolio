@@ -8,6 +8,7 @@ import ProjectPanel from '../components/ProjectPanel'
 import NotFound from './NotFound'
 
 const SwarDemo = lazy(() => import('../components/demos/SwarDemo'))
+const VeejDemo = lazy(() => import('../components/demos/VeejDemo'))
 
 export default function ProjectDetail() {
   const { id } = useParams()
@@ -53,6 +54,27 @@ export default function ProjectDetail() {
           </div>
           <Suspense fallback={<div className="sd-phone" aria-hidden="true" />}>
             <SwarDemo reduced={reduced} />
+          </Suspense>
+        </section>
+      )}
+      {p.id === 'veej' && (
+        <section id="demo" className="sec sec-tight demo" aria-labelledby="demo-title">
+          <div className="demo-copy">
+            <h2 id="demo-title">Try it</h2>
+            <p>
+              Veej's screens, working, on made-up notices. The app itself lives in a private repository, so this is the
+              way to see it.
+            </p>
+            <ul>
+              <li>Kothrud and Wakad are saved: Today shows Kothrud's cut, Tomorrow shows Wakad's.</li>
+              <li>Press Remind me to get a reminder an hour before a cut starts.</li>
+              <li>In My areas, search in English or Marathi (try बाणेर) and tick an area to add it.</li>
+              <li>Settings turns on reminders for every cut in your areas and sets how early they come.</li>
+            </ul>
+            <small>The clock stands at 8:15 AM, and no notification is sent.</small>
+          </div>
+          <Suspense fallback={<div className="vd-phone" aria-hidden="true" />}>
+            <VeejDemo reduced={reduced} />
           </Suspense>
         </section>
       )}

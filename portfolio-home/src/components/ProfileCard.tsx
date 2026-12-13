@@ -74,7 +74,7 @@ export default function ProfileCard({ health, onFocus }: Props) {
             <ul className="pcard-projects">
               {projects.map((p) => {
                 const h = health[p.id]
-                const label = p.live ? (h ? healthLabel(h) : 'Checking') : 'Android app'
+                const label = p.live ? (h ? healthLabel(h) : 'Checking') : p.kind
                 return (
                   <li key={p.id}>
                     <Link

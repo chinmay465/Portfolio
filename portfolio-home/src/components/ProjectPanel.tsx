@@ -46,12 +46,16 @@ export default function ProjectPanel({ project: p, health, reduced }: Props) {
           ) : (
             <span className="pill pill-native">
               <i aria-hidden="true" />
-              Android app
+              {p.kind}
             </span>
           )}
         </div>
         <p className="panel-meaning">
-          {p.glyph} means {p.meaning}. {p.live ? `${p.kind} on Render.` : `${p.kind}, built and privacy-checked in CI.`}
+          {p.glyph} means {p.meaning}. {p.live
+            ? `${p.kind} on Render.`
+            : p.kind === 'Expo app'
+              ? 'Expo app for Android and iOS, built and tested in CI.'
+              : `${p.kind}, built and privacy-checked in CI.`}
         </p>
         <p className="panel-tagline">{p.tagline}</p>
         <ul className="panel-points">

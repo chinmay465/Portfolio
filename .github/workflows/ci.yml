@@ -56,7 +56,7 @@ jobs:
             paths: >-
               / /about /experience /projects /contact
               /projects/rail /projects/kavach /projects/swar /projects/ekatra
-              /projects/ank /projects/shodh /projects/setu /no-such-page
+              /projects/ank /projects/shodh /projects/setu /projects/veej /no-such-page
           - app: ekatra-streaming-hub
             serve: npx vite preview --port 4300 --strictPort
             paths: /

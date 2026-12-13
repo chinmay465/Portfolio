@@ -62,10 +62,17 @@ describe('projects', () => {
     expect(swar?.demo).toBe(true)
     expect(JSON.stringify(swar)).not.toContain('github.com')
   })
+  it('keeps Veej private: a demo, no repository link', () => {
+    const veej = projects.find((p) => p.id === 'veej')
+    expect(veej?.demo).toBe(true)
+    expect(veej?.live).toBeUndefined()
+    expect(JSON.stringify(veej)).not.toContain('github.com')
+  })
   it('only pings projects that have a live URL', () => {
     expect(webProjects.map((p) => p.id)).toEqual(['rail', 'bachat', 'ekatra', 'ank', 'shodh', 'setu'])
     expect(projects.map((p) => p.id)).toContain('kavach')
     expect(projects.map((p) => p.id)).toContain('swar')
+    expect(projects.map((p) => p.id)).toContain('veej')
   })
 })
 
