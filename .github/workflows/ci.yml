@@ -55,7 +55,7 @@ jobs:
             serve: npx vite preview --port 4300 --strictPort
             paths: >-
               / /about /experience /projects /contact
-              /projects/rail /projects/kavach /projects/swar /projects/ekatra
+              /projects/rail /projects/kavach /projects/swar /projects/rakshak /projects/ekatra
               /projects/ank /projects/nirnay /projects/shodh /projects/setu /no-such-page
           - app: ekatra-streaming-hub
             serve: npx vite preview --port 4300 --strictPort

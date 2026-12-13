@@ -1,4 +1,4 @@
-export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'ank' | 'nirnay' | 'shodh' | 'setu'
+export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'rakshak' | 'ekatra' | 'ank' | 'nirnay' | 'shodh' | 'setu'
 
 export interface Project {
   id: ProjectId
@@ -19,6 +19,8 @@ export interface Project {
   code?: string
   /** An interactive demo on the project page, for apps without a public build. */
   demo?: boolean
+  /** A short how-it-works on the project page, for private apps a browser can't run (SMS, telephony). */
+  explainer?: { intro: string; steps: string[]; note: string }
   accent: string
 }
 
@@ -102,6 +104,34 @@ export const projects: Project[] = [
     kind: 'Android app',
     demo: true,
     accent: '#5b8cff',
+  },
+  {
+    id: 'rakshak',
+    name: 'Rakshak',
+    glyph: 'रक्षक',
+    meaning: 'protector',
+    tagline: 'Find, ring or lock a lost Android phone with a secret text, with no mobile data at all.',
+    points: [
+      'A text with your secret code from a trusted number gets a reply with the phone\'s GPS location as a Google Maps link',
+      'Rings at full alarm volume even on silent, or locks the screen, on the same kind of secret text',
+      'If someone puts in a different SIM, it texts your backup number from the new SIM, so you learn the new number',
+      'No internet permission at all: only the owner\'s salted code hash and settings stay on the phone, and CI fails the build if that changes',
+      'Strangers and wrong codes get no reply, commands are capped per hour, and the phone shows a notice whenever its location is sent',
+    ],
+    stack: ['Kotlin', 'Jetpack Compose', 'SMS', 'WorkManager', 'Device admin', 'GitHub Actions'],
+    kind: 'Android app',
+    explainer: {
+      intro:
+        'Rakshak answers plain text messages, so a browser can\'t run it. This is how a lost phone is found, rung or locked when it has no mobile data.',
+      steps: [
+        'Set up once on each phone: a secret code, up to five trusted numbers, and a backup number for SIM alerts.',
+        'Lost phone? From a trusted phone, text it RAKSHAK, the code, and LOCATE, RING, STOP or LOCK.',
+        'The phone checks the sender and the code, then replies by SMS with a map link, or rings, or locks.',
+        'A new SIM in the phone sends one text to the backup number, from that new SIM, with its location.',
+      ],
+      note: 'Nothing works while the phone is off or in flight mode. It is installed directly, as Google Play does not allow SMS permissions for device locators.',
+    },
+    accent: '#3ddc97',
   },
   {
     id: 'ekatra',

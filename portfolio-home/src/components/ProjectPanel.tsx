@@ -76,8 +76,8 @@ export default function ProjectPanel({ project: p, health, reduced }: Props) {
               {p.live ? `Open ${p.name}` : 'Get the APK'}
             </a>
           ) : (
-            <Link ref={cta} className="btn btn-primary" to={`/projects/${p.id}#demo`} viewTransition>
-              Try the demo
+            <Link ref={cta} className="btn btn-primary" to={`/projects/${p.id}#${p.demo ? 'demo' : 'how'}`} viewTransition>
+              {p.demo ? 'Try the demo' : 'How it works'}
             </Link>
           )}
           {p.live && p.download && (
