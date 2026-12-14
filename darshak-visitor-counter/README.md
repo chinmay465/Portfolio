@@ -18,11 +18,15 @@ Limits: one person on two devices or browsers counts twice, and clearing site da
 
 | Route | |
 | --- | --- |
-| `POST /api/visit` | Body (text/plain JSON): `{ "id": uuid, "path": "/projects", "referrer": "https://…" }`. Only origins in `ALLOWED_ORIGINS`; 30 per IP per minute. Answers `{ counted, new }`. |
+| `POST /api/visit` | Body (text/plain JSON): `{ "id": uuid, "path": "/projects", "referrer": "https://…" }`. Only origins in `ALLOWED_ORIGINS`; 30 per IP per minute (see Rate limit below). Answers `{ counted, new }`. |
 | `GET /api/stats?days=30` | Open by default; needs `Authorization: Bearer <DASHBOARD_TOKEN>` only if `DASHBOARD_TOKEN` is set. Totals (all time, new today, seen today, new in the last 7 and 30 days, returning), new visitors per day, and the top landing pages, referrers and devices of visitors first seen in the range (`days`, 1–365). Every window is whole calendar days in IST, ending today. |
 | `GET /api/health` | Health check. |
 
 The service URL serves the dashboard. It's open: anyone with the link sees the counts, no login. Set `DASHBOARD_TOKEN` to lock it behind a token (asked once per browser).
+
+## Rate limit
+
+The client IP is the entry Render's proxy appends to `X-Forwarded-For`; the server trusts one proxy hop, so extra entries a client sends to the left of it are ignored. If the service ever sits behind more or fewer proxies, change the hop count (`trustProxy` in `createApp`, default 1). Up to 10,000 IPs are tracked at once (`maxTrackedIps`); beyond that, new IPs share one bucket with the same limit, which keeps memory bounded.
 
 ## Configuration
 
