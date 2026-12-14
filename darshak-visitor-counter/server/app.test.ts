@@ -62,6 +62,44 @@ describe('API', () => {
   })
 })
 
+describe('rate limit and X-Forwarded-For', () => {
+  const store = { record: async () => true } as unknown as VisitorStore
+  const open = (extra: { rateLimit: number; maxTrackedIps?: number }) =>
+    createApp({ status: { state: 'ready', storage: 'pglite', store }, statsToken: '', allowedOrigins: [], ...extra }).listen(0)
+  const post = (s: Server, xff: string) =>
+    fetch(`http://127.0.0.1:${(s.address() as AddressInfo).port}/api/visit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain', 'User-Agent': CHROME, 'X-Forwarded-For': xff },
+      body: JSON.stringify({ id: ID }),
+    }).then((r) => r.status)
+
+  it('ignores forged leading X-Forwarded-For entries (one trusted hop)', async () => {
+    const s = open({ rateLimit: 5 })
+    try {
+      const statuses = []
+      // The client rotates the entry it controls; the proxy appends the real address on the right.
+      for (let i = 0; i < 8; i++) statuses.push(await post(s, `10.0.0.${i}, 203.0.113.9`))
+      expect(statuses.filter((c) => c === 200)).toHaveLength(5)
+      expect(statuses.slice(5)).toEqual([429, 429, 429])
+    } finally {
+      s.close()
+    }
+  })
+
+  it('still limits once the IP map is full', async () => {
+    const s = open({ rateLimit: 3, maxTrackedIps: 2 })
+    try {
+      const statuses = []
+      for (let i = 0; i < 10; i++) statuses.push(await post(s, `203.0.113.${i}`))
+      // Two IPs are tracked; the other eight share one bucket of 3.
+      expect(statuses.filter((c) => c === 200)).toHaveLength(2 + 3)
+      expect(statuses.filter((c) => c === 429)).toHaveLength(5)
+    } finally {
+      s.close()
+    }
+  })
+})
+
 describe('open dashboard (no DASHBOARD_TOKEN)', () => {
   it('serves stats and config without a token', async () => {
     const openDbConn = await openDb(undefined, 'memory://')

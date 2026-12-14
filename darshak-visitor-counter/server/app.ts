@@ -23,14 +23,25 @@ export interface AppOptions {
   distDir?: string
   /** Visits accepted per IP per minute. */
   rateLimit?: number
+  /** Proxy hops in front of the app (Render: 1). Only the entries those hops add to X-Forwarded-For are trusted. */
+  trustProxy?: number
+  /** Most distinct IPs tracked at once; further IPs share one bucket. */
+  maxTrackedIps?: number
 }
 
-/** Fixed one-minute window per IP. IPs are only held in memory, never stored. */
-function limiter(max: number) {
+const OVERFLOW_KEY = '*overflow*'
+
+/**
+ * Fixed one-minute window per IP. IPs are only held in memory, never stored.
+ * The map is capped: once it holds `maxKeys` IPs, new ones share one bucket, so
+ * a flood of distinct addresses stays limited and memory stays bounded.
+ */
+function limiter(max: number, maxKeys: number) {
   const hits = new Map<string, number>()
   setInterval(() => hits.clear(), 60_000).unref()
   return (req: Request, res: Response, next: NextFunction) => {
-    const key = req.ip ?? 'unknown'
+    let key = req.ip ?? 'unknown'
+    if (!hits.has(key) && hits.size >= maxKeys) key = OVERFLOW_KEY
     const count = (hits.get(key) ?? 0) + 1
     hits.set(key, count)
     if (count > max) {
@@ -56,7 +67,8 @@ export function createApp(opts: AppOptions): express.Express {
     return true
   }
   const app = express()
-  app.set('trust proxy', true)
+  // Render adds one proxy hop. `true` would trust the leftmost X-Forwarded-For entry, which the client controls.
+  app.set('trust proxy', opts.trustProxy ?? 1)
   app.disable('x-powered-by')
 
   // ---- visit beacon (cross-origin, from the portfolio site) ----
@@ -83,7 +95,7 @@ export function createApp(opts: AppOptions): express.Express {
 
   app.post(
     '/api/visit',
-    limiter(opts.rateLimit ?? 30),
+    limiter(opts.rateLimit ?? 30, opts.maxTrackedIps ?? 10_000),
     express.text({ type: '*/*', limit: '2kb' }),
     async (req: Request, res: Response) => {
       const ua = req.get('user-agent')
