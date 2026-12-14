@@ -103,7 +103,9 @@ export async function proxiedFetch(pool: ProxyPool, rawUrl: string, opts: Proxie
         attempts: attempt,
       }
       if (RETRY_STATUS.has(res.status)) {
-        pool.reportFailure(proxy.id, res.status === 407 || res.status >= 502)
+        // The status came through the tunnel, so it is the target's answer (a proxy's own
+        // 407 or other CONNECT refusal throws in openTunnel). Rotate, but don't evict.
+        pool.reportFailure(proxy.id, false)
         continue
       }
       pool.reportSuccess(proxy.id, ms)
