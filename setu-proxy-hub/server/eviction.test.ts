@@ -164,3 +164,56 @@ describe('eviction of failing proxies', () => {
     expect(pool.health()).toMatchObject({ poolSize: 2, healthy: 2 })
   })
 })
+
+describe('target statuses are not proxy failures', () => {
+  let status = 503
+  let blocking: http.Server
+
+  beforeAll(async () => {
+    blocking = http.createServer((_req, res) => {
+      res.writeHead(status, { 'Content-Type': 'text/plain' })
+      res.end('nope')
+    })
+    await listen(blocking)
+  })
+  afterAll(() => close(blocking))
+
+  const blockedUrl = () => `http://127.0.0.1:${port(blocking)}/page`
+
+  for (const code of [403, 407, 429, 503, 504]) {
+    it(`keeps every proxy in the pool when the target answers ${code}`, async () => {
+      status = code
+      const pool = makePool()
+
+      for (let i = 0; i < 5; i++) {
+        const r = await proxiedFetch(pool, blockedUrl(), { guard: open, timeoutMs: 2000 })
+        // Still retried on the other proxies, and the last answer is handed back.
+        expect(r).toMatchObject({ status: code, attempts: 3 })
+      }
+
+      expect(pool.size).toBe(3)
+      expect(pool.health()).toMatchObject({ poolSize: 3, healthy: 3 })
+      for (const p of pool.snapshot().proxies) expect(p.consecutiveFails).toBe(0)
+      // The pool still serves a fetch afterwards (the sixth one used to throw NoProxyError).
+      status = 200
+      await expect(proxiedFetch(pool, blockedUrl(), { guard: open, timeoutMs: 2000 })).resolves.toMatchObject({ status: 200 })
+    })
+  }
+
+  it('still evicts a proxy that answers 407 to CONNECT itself', async () => {
+    const pool = makePool()
+    const stingy = http.createServer()
+    stingy.on('connect', (_req, sock: net.Socket) => sock.end('HTTP/1.1 407 Proxy Authentication Required\r\n\r\n'))
+    await listen(stingy)
+    try {
+      const id = `127.0.0.1:${port(stingy)}`
+      pool.seed([{ host: '127.0.0.1', port: port(stingy) }])
+      status = 200
+      const only = () => proxiedFetch(pool, blockedUrl(), { guard: open, attempts: 1, timeoutMs: 2000, exclude: new Set([flaky.id, steadyA.id, steadyB.id]) })
+      for (let i = 0; i < 3; i++) await expect(only()).rejects.toThrow(/proxy refused CONNECT \(407\)/)
+      expect(ids(pool)).not.toContain(id)
+    } finally {
+      await close(stingy)
+    }
+  })
+})
