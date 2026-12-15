@@ -32,8 +32,16 @@ async function post(url, body, type = 'application/x-www-form-urlencoded') {
       headers: { 'User-Agent': UA, 'Content-Type': type, Accept: 'application/json' },
       body,
     });
-    if (res.ok) return res.json();
     const text = await res.text();
+    if (res.ok) {
+      try {
+        return JSON.parse(text);
+      } catch {
+        console.warn(`POST ${url} -> ${res.status} but not JSON (attempt ${attempt}): ${text.slice(0, 300)}`);
+        if (attempt < 4) await sleep(15_000 * attempt);
+        continue;
+      }
+    }
     console.warn(`POST ${url} -> ${res.status} (attempt ${attempt}): ${text.slice(0, 300)}`);
     if (attempt < 4) await sleep(15_000 * attempt);
   }
@@ -93,7 +101,12 @@ async function fetchWikidata() {
 
 // ---------- Overpass ----------
 
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const OVERPASS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+];
 
 async function overpass(query) {
   let lastErr;
