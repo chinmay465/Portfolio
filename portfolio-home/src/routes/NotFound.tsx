@@ -7,7 +7,7 @@ import ScrambleText from '../components/ScrambleText'
 export default function NotFound() {
   const error = useRouteError()
   const reduced = useReducedMotion()
-  usePageMeta('Page not found', 'This page does not exist.')
+  usePageMeta(error ? 'Something went wrong' : 'Page not found', error ? 'This page failed to load.' : 'This page does not exist.')
   return (
     <section className="notfound">
       <p className="nf-code">

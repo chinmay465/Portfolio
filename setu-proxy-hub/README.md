@@ -23,8 +23,10 @@ Part of the [Portfolio](../README.md) repo.
    Transparent proxies that leak your IP, and proxies that inject junk, are dropped.
    Usually only 2–10% of a free list passes.
 3. **Rotation**: requests go to a random proxy among the fastest few. On a network error
-   or a block-ish status (403/429/5xx), Setu retries on a different proxy. Three hard
-   failures in a row evict a proxy. The pool re-checks every 15 minutes and refills
+   or a block-ish status (403/429/5xx), Setu retries on a different proxy. Only network
+   errors and refused CONNECTs (including a proxy's own 407) count as hard failures:
+   three in a row evict a proxy. A status from the target site is the site's answer, not
+   the proxy's, so it never evicts. The pool re-checks every 15 minutes and refills
    itself when it runs low.
 4. **Sticky mode**: a hostname can stay on one proxy for 10 minutes, so a site sees one IP per session.
 

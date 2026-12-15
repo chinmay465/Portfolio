@@ -20,12 +20,12 @@ Backend: Python (FastAPI). Frontend: React + TypeScript (Vite).
 | Extra travel time | 5 h | max time over the fastest direct train; any value, or **No limit** |
 | Extra distance | 100 km | max rail km over the shortest direct train; any value, or **No limit** |
 | Max changes | 2 | any number; 0 = direct trains only |
-| Via stations | none | stations the route must pass through, in order (changing there or staying on the train). Each can have a planned **stop** in hours (e.g. Udupi 7 h): you get off there, the next train leaves at least that long after you arrive, and the stop doesn't count against the extra-time limit |
+| Via stations | none | stations the route must pass through, in order (changing there or staying on the train). Each can have a planned **stop** in hours, up to a week (e.g. Udupi 7 h): you get off there, the next train leaves at least that long after you arrive, and the stop doesn't count against the extra-time limit |
 | Trains | any | only routes that use at least one of the picked trains. Pick them in Filters (search by number or name), or press **Only this train** on any train in the results. The pinned train's stops are added as change points, so routes built around it are found. If none fit your limits, the page says how many exist beyond them |
 | Via buffer (± km) | 0 | per via station: any station within this distance also counts as that via stop (e.g. Madgaon ± 30 km also covers Majorda, Vasco da Gama and Karmali). A planned stop applies to whichever one the route uses. With via stations set, direct trains that skip them aren't listed |
 | Leave no earlier than / Reach by | any | time window: first train leaves at or after `depart_after` (HH:MM on the journey date) and you arrive by `arrive_by` (date + time). The multi-change search prunes to the window while building routes |
 | Maximum wait at a station | no limit | longest wait between trains at any change, counted on top of a planned stop (Udupi 7 h + max wait 2 h = next train 7–9 h after arrival) |
-| Minimum sleep | off (8 h when on) | one train must let you sleep this long, starting 21:00–24:00 (at 21:00, or at departure if later) |
+| Minimum sleep | off (8 h when on) | one train must let you sleep this long, starting 21:00–24:00 (at 21:00, or at departure if later); 0–24 h |
 | Nearby stations within | 15 km | also board or alight at busy stations nearby (e.g. YPR, SMVB and KJM for SBC); any value, 0 turns it off |
 | Minimum change time | 20 min | at every change; any value. Changes under 45 min are flagged "Tight change" |
 
@@ -35,7 +35,7 @@ Filters are hidden behind **+ Add filters** and edited as a draft. Nothing is se
 
 **Sorting and tabs are server-side.** `GET /api/routes` takes `sort` (`duration`, `departure`, `arrival`, `distance`, `changes`), `order` (`asc`/`desc`) and `kind` (`all`, `direct`, `nearby`, `connection`). The server sorts and filters *every* route found, then returns the first `limit` as `results`, with `counts` per tab and `total` for paging. The page never re-sorts.
 
-There are no built-in upper bounds, and no hidden layover cap: the wait between trains is limited only by your total-time setting (or **Maximum wait**, if you set one). Results are paged: 10, 25 (default), 50 or 100 per page, or all on one page.
+Apart from a planned stop (up to a week) and minimum sleep (up to 24 h), there are no built-in upper bounds, and no hidden layover cap: the wait between trains is limited only by your total-time setting (or **Maximum wait**, if you set one). Journey dates must fall between 2000 and 2099; other dates get a 400, and out-of-range or non-finite planned stops and minimum sleep get a 400 or 422. Results are paged: 10, 25 (default), 50 or 100 per page, or all on one page.
 
 An alternate is either a direct train from or to a nearby station, or a route with one or more changes. If no direct train exists, the best alternate becomes the baseline. Station, date and filter changes wait for **Find trains** (or **Apply & find trains** in Filters); sorting, the result tabs, paging and **Only this train** search again straight away. The last trip, the six most recent trips, your filters, the Best possible / Cheapest seat class choice and page size are saved in this browser (via stations and train filters are not).
 

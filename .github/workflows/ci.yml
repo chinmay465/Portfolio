@@ -56,7 +56,7 @@ jobs:
             paths: >-
               / /about /experience /projects /contact
               /projects/rail /projects/kavach /projects/swar /projects/rakshak /projects/ekatra
-              /projects/ank /projects/nirnay /projects/shodh /projects/setu /no-such-page
+              /projects/ank /projects/nirnay /projects/gad /projects/shodh /projects/setu /no-such-page
           - app: ekatra-streaming-hub
             serve: npx vite preview --port 4300 --strictPort
             paths: /
@@ -70,6 +70,9 @@ jobs:
             serve: SETU_NO_REFRESH=1 PORT=4300 SETU_TUNNEL_PORT=4301 npm start
             paths: /
           - app: nirnay-gr-watcher
+            serve: python3 -m http.server 4300 -d dist
+            paths: /
+          - app: gad-passport
             serve: python3 -m http.server 4300 -d dist
             paths: /
     steps:
@@ -307,6 +310,71 @@ jobs:
           name: nirnay-screens
           path: nirnay-gr-watcher/e2e/screens
           retention-days: 14
+
+  gad-passport:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gad-passport
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: gad-passport/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # The web build in a phone-sized Chromium with a faked GPS position at Sinhagad.
+      # Screens are uploaded as the gad-passport-screens artifact.
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end screens
+        run: |
+          python3 -m http.server 4320 -d dist > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 20); do curl -fs localhost:4320/ > /dev/null && break; sleep 1; done
+          npm run test:e2e
+      - name: Upload screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gad-passport-screens
+          path: gad-passport/e2e/screens
+          retention-days: 14
+
+  # An installable Android build to try GPS stamps on a real phone at a fort. Signed with
+  # the debug key from Expo's template, so it is for testing, not for the Play Store.
+  gad-passport-apk:
+    needs: gad-passport
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gad-passport
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: gad-passport/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build the APK
+        working-directory: gad-passport/android
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gad-passport-apk
+          path: gad-passport/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
 
   bachat:
     runs-on: ubuntu-latest

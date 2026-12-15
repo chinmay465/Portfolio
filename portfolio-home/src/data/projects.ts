@@ -1,4 +1,4 @@
-export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'rakshak' | 'ekatra' | 'ank' | 'nirnay' | 'shodh' | 'setu'
+export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'rakshak' | 'ekatra' | 'ank' | 'nirnay' | 'gad' | 'shodh' | 'setu'
 
 export interface Project {
   id: ProjectId
@@ -186,6 +186,24 @@ export const projects: Project[] = [
     live: 'https://nirnay-gr-watcher.onrender.com',
     code: `${repo}/tree/main/nirnay-gr-watcher`,
     accent: '#e0894f',
+  },
+  {
+    id: 'gad',
+    name: 'Gad Passport',
+    glyph: 'गड',
+    meaning: 'fort',
+    tagline: "A passport for Maharashtra's forts, stamped only when your GPS shows you at the top.",
+    points: [
+      'About 350 forts from OpenStreetMap and Wikidata, each with its outline or summit point, district and height',
+      'A stamp only inside the fort with 50 m GPS accuracy or better; mock locations on Android are refused',
+      'District-by-district progress and ranks from मावळा to सरनोबत, with a share card for WhatsApp and Instagram',
+      'A friends\' leaderboard from passport links, with no accounts or server; Marathi and English',
+    ],
+    stack: ['Expo', 'React Native', 'TypeScript', 'OpenStreetMap', 'Wikidata'],
+    kind: 'Static site',
+    live: 'https://gad-passport.onrender.com',
+    code: `${repo}/tree/main/gad-passport`,
+    accent: '#d9b77e',
   },
   {
     id: 'shodh',

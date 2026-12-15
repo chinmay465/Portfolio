@@ -1,0 +1,89 @@
+# Gad Passport (गड पासपोर्ट)
+
+A passport for Maharashtra's forts. Climb a fort, press **Check my location** at the top, and
+the fort is stamped only if your phone's GPS puts you on it. Your passport shows how many forts
+you've climbed, district by district, with ranks from a fort's garrison (नवा मावळा → मावळा →
+शिलेदार → हवालदार → किल्लेदार → सरदार → सरनोबत). Share a card on WhatsApp or Instagram, and
+send friends your passport link to compare on a leaderboard. Marathi and English.
+
+Expo (React Native) app for Android and the web. No accounts and no server: stamps and friends
+stay on the phone.
+
+## How a stamp is checked
+
+`src/core/geo.ts`, `checkStamp`:
+
+- The GPS reading must be 50 m accurate or better, less than 2 minutes old, and on Android not
+  from a mock-location app (`mocked` flag).
+- Forts with an OpenStreetMap outline (about a third): you must be inside the outline or within
+  60 m of it.
+- Forts known only as a point: within 250 m of the point (OSM) or 400 m (Wikidata only, marked
+  approximate in the app). The point is moved to the highest spot found nearby where that is
+  clearly above the mapped centre.
+
+This keeps honest climbers from being refused on a big plateau, and stops a stamp from the road
+at the base. It can't stop someone who roots their phone and fakes GPS without the mock flag;
+the leaderboard is for friends who trust each other.
+
+## No mobile network on the fort
+
+Most forts have weak or no mobile signal, so the stamp path never touches the network: the fort
+list and outlines are bundled in the app (`src/data/forts.json`), GPS works from satellites
+alone, stamps are saved on the phone (AsyncStorage) and the share card is drawn on the phone.
+Only the map and Wikipedia links, and opening a friend's link on the web, need a connection
+(pasting a friend's code works offline).
+
+Without network help (A-GPS) a phone's first fix can take one to three minutes, so a check
+(`src/data/location.ts`, `src/core/gpsWait.ts`) keeps listening instead of failing fast: it
+shows the accuracy as it improves and stops at 20 m or better, at 50 m or better after 15 s,
+or after 3 minutes with the best fresh reading. The user can stop it.
+
+## Friends without a server
+
+A passport code (`src/core/friendCode.ts`) carries your name, the date and the ids of the forts
+you've stamped, with a 4-character check against typos:
+
+    https://gad-passport.onrender.com/?f=GP1.<name>.<day>.<ids>.<check>
+
+Opening the link (or pasting it in **Add a friend**) adds that friend to your leaderboard. A
+newer link from the same friend replaces the old one. Codes aren't signed, so the app says so.
+
+## Fort data
+
+`src/data/forts.json` is bundled with the app. It is built in two steps:
+
+1. `scripts/forts/fetch.mjs` (needs the network; run in GitHub Actions by `gad-forts.yml`)
+   - Wikidata: items in a box around Maharashtra that are forts, hill forts, sea forts, citadels
+     or castles, with English and Marathi labels and Wikipedia links.
+   - OpenStreetMap (Overpass): `historic=fort|castle|fortification|citywalls|ruins` in
+     Maharashtra, with outlines, and the district boundaries.
+   - OpenTopoData (SRTM 30 m): heights at each fort's centre, at points across its outline (or
+     around the point), and 1.5 km away, to find the top and tell hill, sea and land forts apart.
+2. `scripts/forts/merge.ts` (offline, `npm run forts:build`): drops palaces, wadas, gates and
+   temples, merges OSM and Wikidata records of the same fort, puts each fort in a district,
+   keeps sea forts just off the coast and drops forts in neighbouring states.
+
+To refresh: run the **Gad Passport fort data** workflow, download the `gad-forts-candidates`
+artifact to `scripts/forts/candidates.json`, then `npm run forts:build`.
+
+Credits: © OpenStreetMap contributors (ODbL 1.0), Wikidata (CC0), SRTM via OpenTopoData,
+Wikipedia links (CC BY-SA).
+
+### Known gaps
+
+- Some forts are missing or have only an approximate point. Fixing them in OpenStreetMap fixes
+  the next build.
+- Pinnacles mapped as peaks rather than forts (Kalavantin, for one) aren't in the list.
+
+## Run
+
+```
+npm ci
+npm run web        # or: npm run android
+npm test           # stamp rules, friend codes, passport, data merge
+npm run typecheck && npm run lint
+npm run build      # web build in dist/
+npm run test:e2e   # after serving dist/ on :4320; faked GPS at Sinhagad
+```
+
+CI uploads an Android APK (`gad-passport-apk`, debug-signed) for trying stamps on a real phone.

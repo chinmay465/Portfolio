@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 from contextlib import asynccontextmanager
 from datetime import date, datetime
@@ -21,6 +22,10 @@ from .seats import QUOTAS, safe_check
 from .rules import ARP_DAYS, CLASS_LABELS, IST, booking_windows, window_status
 from .search import DAY_NAMES, SearchParams, search
 from .timetable import StaticTimetable
+
+# Dates outside this range overflow datetime arithmetic (500), so they are rejected up front.
+MIN_JOURNEY_DATE, MAX_JOURNEY_DATE = date(2000, 1, 1), date(2099, 12, 31)
+MAX_VIA_STAY_HOURS = 168  # a week
 
 
 @asynccontextmanager
@@ -118,7 +123,7 @@ def routes(
     order: str = Query("asc", pattern="^(asc|desc)$"),
     kind: str = Query("all", pattern="^(all|direct|nearby|connection)$"),
     max_changes: int = Query(2, ge=0),
-    min_sleep_hours: float | None = Query(None, ge=0, description="Only routes where one train allows this much sleep, starting 21:00-24:00"),
+    min_sleep_hours: float | None = Query(None, ge=0, le=24, allow_inf_nan=False, description="Only routes where one train allows this much sleep, starting 21:00-24:00"),
     via: str = Query("", description="Comma-separated station codes to pass through, in order"),
     via_stay: str = Query("", description="Comma-separated planned stop at each via station, in hours (e.g. 0,7)"),
     via_radius: str = Query("", description="Comma-separated km buffer per via station; any station that close counts"),
@@ -127,7 +132,7 @@ def routes(
     params = SearchParams(
         from_code=from_code.upper(),
         to_code=to_code.upper(),
-        journey_date=journey_date,
+        journey_date=_journey_date(journey_date),
         extra_hours=None if no_time_limit else extra_hours,
         extra_km=None if no_km_limit else extra_km,
         nearby_km=nearby_km,
@@ -178,6 +183,12 @@ def _schedule(number: str, warnings: list[str]) -> dict | None:
     return {"meta": t, "stops": stops, "source": "snapshot"}
 
 
+def _journey_date(d: date) -> date:
+    if not MIN_JOURNEY_DATE <= d <= MAX_JOURNEY_DATE:
+        raise HTTPException(400, f"date must be between {MIN_JOURNEY_DATE} and {MAX_JOURNEY_DATE}")
+    return d
+
+
 def _arrive_by(raw: str) -> datetime | None:
     if not raw:
         return None
@@ -208,6 +219,8 @@ def _stays(raw: str, n: int) -> tuple[int, ...]:
         raise HTTPException(400, "via_stay must be comma-separated hours, e.g. 0,7") from e
     if any(h < 0 for h in hours):
         raise HTTPException(400, "via_stay can't be negative")
+    if any(not math.isfinite(h) or h > MAX_VIA_STAY_HOURS for h in hours):  # nan/inf can't be turned into minutes
+        raise HTTPException(400, f"via_stay must be finite hours, at most {MAX_VIA_STAY_HOURS} (a week)")
     hours = (hours + [0.0] * n)[:n]
     return tuple(int(round(h * 60)) for h in hours)
 
@@ -218,6 +231,7 @@ def windows(
     train: str | None = None,
     board: str | None = Query(None, description="Boarding station code; needed to shift for multi-day trains"),
 ) -> dict:
+    journey_date = _journey_date(journey_date)
     offset, classes, info, depart_at, source, warnings = 0, [], None, None, None, []
     if train:
         sched = _schedule(train.strip(), warnings)

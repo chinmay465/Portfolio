@@ -367,3 +367,38 @@ def test_bad_time_window():
     base = {"from": "SBC", "to": "PUNE", "date": DATE}
     assert client.get("/api/routes", params={**base, "depart_after": "25:00"}).status_code == 422
     assert client.get("/api/routes", params={**base, "arrive_by": "tomorrow"}).status_code == 400
+
+
+# Out-of-range or non-finite input used to crash with 500. These assert a client error, never a crash.
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-inf", "169", "1e308"])
+def test_bad_via_stay_is_400(value):
+    r = client.get("/api/routes", params={"from": "SBC", "to": "PUNE", "date": DATE, "via": "UD", "via_stay": value})
+    assert r.status_code == 400
+
+
+def test_via_stay_of_a_week_is_allowed():
+    r = client.get("/api/routes", params={"from": "SBC", "to": "PUNE", "date": DATE, "via": "UD", "via_stay": "168"})
+    assert r.status_code == 200
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-inf", "24.5", "1e308"])
+def test_bad_min_sleep_is_422(value):
+    r = client.get("/api/routes", params={"from": "SBC", "to": "PUNE", "date": DATE, "min_sleep_hours": value})
+    assert r.status_code == 422
+
+
+@pytest.mark.parametrize("path, extra", [
+    ("/api/routes", {"from": "SBC", "to": "PUNE"}),
+    ("/api/booking-windows", {}),
+    ("/api/booking-windows", {"train": "12627", "board": "SBC"}),
+])
+@pytest.mark.parametrize("bad", ["0001-01-01", "1999-12-31", "2100-01-01", "9999-12-31"])
+def test_date_outside_range_is_400(path, extra, bad):
+    assert client.get(path, params={**extra, "date": bad}).status_code == 400
+
+
+@pytest.mark.parametrize("day", ["2000-01-01", "2099-12-31"])
+def test_date_range_edges_are_allowed(day):
+    assert client.get("/api/booking-windows", params={"date": day}).status_code == 200
+    assert client.get("/api/routes", params={"from": "SBC", "to": "PUNE", "date": day}).status_code == 200
