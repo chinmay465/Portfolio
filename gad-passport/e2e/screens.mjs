@@ -1,6 +1,7 @@
 // End-to-end check of the web build in a phone-sized Chromium with a faked GPS position.
 // Stamps Sinhagad from its top, fails a check from Pune city, adds a friend from a link,
-// opens the share card and switches to English. Saves a screenshot of each screen to
+// opens the share card and switches to English. Then backs up and restores the stamps, goes
+// offline, reloads and stamps Raigad with no network (service worker). Saves a screenshot of each screen to
 // e2e/screens/ (uploaded by CI). Real GPS on a phone at a fort is not covered here.
 //
 //   node e2e/screens.mjs http://localhost:4320
@@ -15,6 +16,8 @@ mkdirSync(out, { recursive: true });
 const SINHAGAD = { latitude: 18.3663, longitude: 73.7553, accuracy: 8 };
 // Shaniwar Wada, Pune: about 18 km from Sinhagad.
 const PUNE = { latitude: 18.5195, longitude: 73.8553, accuracy: 8 };
+// Raigad's mapped point, inside its outline.
+const RAIGAD = { latitude: 18.2363, longitude: 73.4482, accuracy: 8 };
 // "Asha" with Sinhagad and Raigad, made with encodePassport().
 const FRIEND = 'GP1.QXNoYQ.9n.q1tz6w-q25q8j.elg1';
 
@@ -23,7 +26,7 @@ const context = await browser.newContext({
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 2,
   geolocation: SINHAGAD,
-  permissions: ['geolocation'],
+  permissions: ['geolocation', 'clipboard-read', 'clipboard-write'],
 });
 const page = await context.newPage();
 const errors = [];
@@ -41,6 +44,8 @@ const tab = (name) => page.getByRole('tab', { name }).click();
 await page.goto(base);
 await expectText('गड पासपोर्ट');
 await expectText('नवा मावळा');
+// The website invites installing it for offline use.
+await expectText('ॲप म्हणून इन्स्टॉल करा');
 await shot('1-passport-empty');
 
 // Stamp from the top of Sinhagad.
@@ -88,6 +93,39 @@ await page.getByRole('button', { name: 'English' }).click();
 await tab('Passport');
 await expectText('forts climbed');
 await shot('8-passport-english');
+
+// Backup and restore: copy the code, clear all stamps, paste it back.
+await page.getByRole('button', { name: 'About' }).click();
+await page.getByRole('button', { name: 'Copy backup code' }).click();
+await expectText('Code copied.');
+const backup = await page.evaluate(() => navigator.clipboard.readText());
+if (!backup.startsWith('GPB1.')) throw new Error(`Backup code looks wrong: ${backup.slice(0, 20)}`);
+await page.getByText('Clear all stamps').click();
+await page.getByRole('button', { name: 'Yes' }).click();
+await page.getByLabel('Paste a backup code here').fill(backup);
+await page.getByRole('button', { name: 'Restore' }).click();
+await expectText('Stamps for 1 fort restored.');
+await shot('9-backup-restored');
+await page.getByText('‹ Back').first().click();
+
+// Offline: the service worker keeps the app, so it reloads and stamps with no network.
+const manifest = await page.request.get(`${base}/manifest.webmanifest`);
+if (!manifest.ok()) throw new Error('manifest.webmanifest missing');
+await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+await context.setOffline(true);
+await page.reload();
+await expectText('forts climbed');
+await tab('Stamp');
+await context.setGeolocation(RAIGAD);
+await page.getByRole('button', { name: 'Check my location' }).click();
+await expectText('Raigad');
+await page.getByRole('button', { name: 'Stamp it' }).click();
+await expectText('Stamped!');
+await shot('10-offline-stamp');
+// A friend's link also opens offline.
+await page.goto(`${base}/?f=${FRIEND}`);
+await expectText('Asha');
+await context.setOffline(false);
 
 await browser.close();
 if (errors.length) {

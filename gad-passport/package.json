@@ -35,7 +35,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "tsx --test test/*.test.ts",
-    "build": "expo export --platform web",
+    "build": "expo export --platform web && node scripts/pwa.mjs",
     "forts:fetch": "node scripts/forts/fetch.mjs",
     "forts:build": "tsx scripts/forts/build.ts",
     "test:e2e": "node e2e/screens.mjs"

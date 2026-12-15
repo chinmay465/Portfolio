@@ -30,8 +30,20 @@ the leaderboard is for friends who trust each other.
 Most forts have weak or no mobile signal, so the stamp path never touches the network: the fort
 list and outlines are bundled in the app (`src/data/forts.json`), GPS works from satellites
 alone, stamps are saved on the phone (AsyncStorage) and the share card is drawn on the phone.
-Only the map and Wikipedia links, and opening a friend's link on the web, need a connection
-(pasting a friend's code works offline).
+Only the Google Maps and Wikipedia links need a connection.
+
+The website works offline too, once it has been opened with network: `scripts/pwa.mjs` runs
+after the web export and adds a web manifest, home-screen icons and a service worker
+(`dist/sw.js`) that keeps every file of the build, fort data included. Installed to the home
+screen (Chrome: Install; Safari: Share, Add to Home Screen) it opens like an app. Each deploy
+gets a new cache, picked up the next time the app opens with network. The passport screen
+shows an install card on the website.
+
+On the website, stamps live in the browser's storage (AsyncStorage uses localStorage there);
+the app asks the browser to keep it (`navigator.storage.persist`). Clearing the browser's data
+still loses it, so About has a backup code (`src/core/backup.ts`, `GPB1.` + the passport as
+base64url JSON) to copy or send to yourself and paste back; restoring merges and keeps the
+earlier stamp for each fort.
 
 Without network help (A-GPS) a phone's first fix can take one to three minutes, so a check
 (`src/data/location.ts`, `src/core/gpsWait.ts`) keeps listening instead of failing fast: it

@@ -1,5 +1,7 @@
+import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { decodeBackup, encodeBackup } from '../core/backup';
 import { openLink } from './openLink';
 import type { Strings } from './i18n';
 import { colors, radius } from './theme';
@@ -36,6 +38,7 @@ export function AboutScreen({ app, s, onClose }: { app: Gad; s: Strings; onClose
           </Pressable>
         </View>
       </View>
+      <BackupCard app={app} s={s} />
       <View style={styles.card}>
         {!confirm ? (
           <Pressable onPress={() => setConfirm(true)} accessibilityRole="button">
@@ -65,7 +68,87 @@ export function AboutScreen({ app, s, onClose }: { app: Gad; s: Strings; onClose
   );
 }
 
+const canShare = Platform.OS !== 'web' || (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+
+function BackupCard({ app, s }: { app: Gad; s: Strings }) {
+  const [paste, setPaste] = useState('');
+  const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
+  const code = () => encodeBackup(app.saved);
+
+  async function copy() {
+    await Clipboard.setStringAsync(code());
+    setNote({ text: s.backupCopied });
+  }
+  async function send() {
+    try {
+      await Share.share({ message: code() });
+    } catch {
+      await copy();
+    }
+  }
+  function restore() {
+    const b = decodeBackup(paste);
+    if (!b) return setNote({ text: s.restoreBad, bad: true });
+    setNote({ text: s.restoreDone(app.restore(b)) });
+    setPaste('');
+  }
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.title} accessibilityRole="header">
+        {s.backupTitle}
+      </Text>
+      <Text style={styles.body}>{s.backupBody}</Text>
+      <View style={styles.row}>
+        <Pressable onPress={copy} accessibilityRole="button">
+          <Text style={styles.link}>{s.backupCopy}</Text>
+        </Pressable>
+        {canShare && (
+          <Pressable onPress={send} accessibilityRole="button">
+            <Text style={styles.link}>{s.backupShare}</Text>
+          </Pressable>
+        )}
+      </View>
+      <TextInput
+        value={paste}
+        onChangeText={setPaste}
+        placeholder={s.restorePlaceholder}
+        placeholderTextColor={colors.muted}
+        style={styles.input}
+        autoCapitalize="none"
+        autoCorrect={false}
+        accessibilityLabel={s.restorePlaceholder}
+      />
+      <Pressable
+        onPress={restore}
+        disabled={!paste.trim()}
+        style={[styles.button, !paste.trim() && { opacity: 0.5 }]}
+        accessibilityRole="button"
+      >
+        <Text style={styles.buttonText}>{s.restoreButton}</Text>
+      </Pressable>
+      {note && (
+        <Text style={note.bad ? styles.danger : styles.body} accessibilityLiveRegion="polite">
+          {note.text}
+        </Text>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  input: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: colors.ink,
+    backgroundColor: colors.bg,
+  },
+  button: { backgroundColor: colors.saffron, borderRadius: radius.md, paddingVertical: 12, alignItems: 'center' },
+  buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   wrap: { padding: 16, gap: 12, paddingBottom: 40 },
   back: { alignSelf: 'flex-start', paddingVertical: 6 },
   backText: { fontSize: 16, color: colors.saffron, fontWeight: '700' },

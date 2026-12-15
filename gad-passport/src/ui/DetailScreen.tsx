@@ -24,7 +24,8 @@ export function DetailScreen({ app, s, fort, onClose }: { app: Gad; s: Strings; 
     if (fix) setRes({ fix, check: checkStamp(fort, fix) });
   }
 
-  const mapUrl = `https://www.openstreetmap.org/?mlat=${fort.lat}&mlon=${fort.lng}#map=16/${fort.lat}/${fort.lng}`;
+  // Google Maps link: on a phone it opens the Maps app, with directions from where you are.
+  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${fort.lat},${fort.lng}`;
   const wikiTitle = lang === 'mr' ? (fort.wiki?.mr ?? fort.wiki?.en) : (fort.wiki?.en ?? fort.wiki?.mr);
   const wikiLang = wikiTitle && wikiTitle === fort.wiki?.mr ? 'mr' : 'en';
 
