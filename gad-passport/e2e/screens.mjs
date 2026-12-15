@@ -1,7 +1,7 @@
 // End-to-end check of the web build in a phone-sized Chromium with a faked GPS position.
 // Stamps Sinhagad from its top, fails a check from Pune city, adds a friend from a link,
 // opens the share card and switches to English. Then backs up and restores the stamps, goes
-// offline, reloads and stamps Raigad with no network (service worker). Saves a screenshot of each screen to
+// offline, reloads and stamps Raigad with no network (service worker), and reads Raigad's history offline. Saves a screenshot of each screen to
 // e2e/screens/ (uploaded by CI). Real GPS on a phone at a fort is not covered here.
 //
 //   node e2e/screens.mjs http://localhost:4320
@@ -122,6 +122,17 @@ await expectText('Raigad');
 await page.getByRole('button', { name: 'Stamp it' }).click();
 await expectText('Stamped!');
 await shot('10-offline-stamp');
+// The fort's page has its history from Wikipedia, readable offline, and a 360° section.
+await tab('Passport');
+await page.getByRole('textbox').fill('Raigad');
+await page.getByRole('button', { name: /^Raigad/ }).first().click();
+await expectText('History and info');
+await expectText('Mahad');
+await expectText('Read more');
+await expectText('360° views');
+await expectText('See 360° in Google Street View');
+await shot('11-fort-history-offline');
+await page.getByText('‹ Back').first().click();
 // A friend's link also opens offline.
 await page.goto(`${base}/?f=${FRIEND}`);
 await expectText('Asha');

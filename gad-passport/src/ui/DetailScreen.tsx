@@ -3,15 +3,31 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { checkStamp, distance, formatDistance, type StampCheck } from '../core/geo';
 import { districtName, fortName } from '../core/passport';
 import type { Fix, Fort } from '../core/types';
+import { useFortInfo } from '../data/fortInfo';
+import { HistoryCard, PanoCard } from './FortInfoCards';
 import { formatDate, type Strings } from './i18n';
 import { openLink } from './openLink';
 import { GpsWait, reasonText } from './StampScreen';
 import { colors, radius } from './theme';
 import { DATA, type Gad } from './useGad';
+import type { Pano } from './panoHtml';
 import { useLocate } from './useLocate';
 
-export function DetailScreen({ app, s, fort, onClose }: { app: Gad; s: Strings; fort: Fort; onClose: () => void }) {
+export function DetailScreen({
+  app,
+  s,
+  fort,
+  onClose,
+  onPano,
+}: {
+  app: Gad;
+  s: Strings;
+  fort: Fort;
+  onClose: () => void;
+  onPano: (p: Pano) => void;
+}) {
   const { lang } = app;
+  const info = useFortInfo(fort.id);
   const st = app.stampOf(fort.id);
   const district = DATA.districts.find((d) => d.id === fort.district);
   const gps = useLocate(s);
@@ -26,8 +42,6 @@ export function DetailScreen({ app, s, fort, onClose }: { app: Gad; s: Strings; 
 
   // Google Maps link: on a phone it opens the Maps app, with directions from where you are.
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${fort.lat},${fort.lng}`;
-  const wikiTitle = lang === 'mr' ? (fort.wiki?.mr ?? fort.wiki?.en) : (fort.wiki?.en ?? fort.wiki?.mr);
-  const wikiLang = wikiTitle && wikiTitle === fort.wiki?.mr ? 'mr' : 'en';
 
   return (
     <ScrollView contentContainerStyle={styles.wrap}>
@@ -90,21 +104,13 @@ export function DetailScreen({ app, s, fort, onClose }: { app: Gad; s: Strings; 
         </View>
       )}
 
+      <HistoryCard s={s} lang={lang} info={info} />
+      <PanoCard s={s} fort={fort} info={info} onPano={onPano} />
+
       <View style={styles.links}>
         <Pressable onPress={() => openLink(mapUrl)} style={styles.secondary} accessibilityRole="link">
           <Text style={styles.secondaryText}>{s.openMap}</Text>
         </Pressable>
-        {wikiTitle && (
-          <Pressable
-            onPress={() =>
-              openLink(`https://${wikiLang}.wikipedia.org/wiki/${encodeURIComponent(wikiTitle.replace(/ /g, '_'))}`)
-            }
-            style={styles.secondary}
-            accessibilityRole="link"
-          >
-            <Text style={styles.secondaryText}>{s.wikipedia}</Text>
-          </Pressable>
-        )}
       </View>
     </ScrollView>
   );
