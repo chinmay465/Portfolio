@@ -3,9 +3,10 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { bestCheck, formatDistance, nearest, type StampCheck } from '../core/geo';
 import { districtName, fortName } from '../core/passport';
 import type { Fix, Fort } from '../core/types';
-import { locate } from '../data/location';
+import type { GpsProgress } from '../data/location';
 import type { Strings } from './i18n';
 import { colors, radius } from './theme';
+import { useLocate } from './useLocate';
 import { DATA, type Gad } from './useGad';
 
 interface Props {
@@ -14,11 +15,7 @@ interface Props {
   onOpen: (f: Fort) => void;
 }
 
-type State =
-  | { kind: 'idle' }
-  | { kind: 'busy' }
-  | { kind: 'error'; message: string }
-  | { kind: 'done'; fix: Fix; check: StampCheck | null };
+type State = { kind: 'idle' } | { kind: 'done'; fix: Fix; check: StampCheck | null };
 
 export function reasonText(s: Strings, c: StampCheck): string {
   if (c.ok) return s.stamped;
@@ -26,20 +23,30 @@ export function reasonText(s: Strings, c: StampCheck): string {
   return s.reasons[c.reason];
 }
 
+/** The GPS wait shown while a check runs: accuracy so far, seconds waited and a Stop button. */
+export function GpsWait({ s, progress, onStop }: { s: Strings; progress: GpsProgress; onStop: () => void }) {
+  return (
+    <View style={styles.wait} accessibilityLiveRegion="polite">
+      <ActivityIndicator color={colors.saffron} />
+      <Text style={styles.waitText}>{s.waitingGps(progress.accuracy, progress.seconds)}</Text>
+      <Pressable onPress={onStop} style={styles.stop} accessibilityRole="button">
+        <Text style={styles.stopText}>{s.stop}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export function StampScreen({ app, s, onOpen }: Props) {
   const { lang } = app;
   const [state, setState] = useState<State>({ kind: 'idle' });
+  const gps = useLocate(s);
   const [justStamped, setJustStamped] = useState<string | null>(null);
 
   async function check() {
-    setState({ kind: 'busy' });
+    setState({ kind: 'idle' });
     setJustStamped(null);
-    const r = await locate();
-    if (!r.ok) {
-      setState({ kind: 'error', message: r.error === 'permission' ? s.permissionDenied : s.locationError });
-      return;
-    }
-    setState({ kind: 'done', fix: r.fix, check: bestCheck(DATA.forts, r.fix) });
+    const fix = await gps.run();
+    if (fix) setState({ kind: 'done', fix, check: bestCheck(DATA.forts, fix) });
   }
 
   function doStamp(fort: Fort, fix: Fix) {
@@ -56,22 +63,14 @@ export function StampScreen({ app, s, onOpen }: Props) {
           {s.checkInTitle}
         </Text>
         <Text style={styles.help}>{s.checkInHelp}</Text>
-        <Pressable
-          onPress={check}
-          disabled={state.kind === 'busy'}
-          style={[styles.button, state.kind === 'busy' && { opacity: 0.6 }]}
-          accessibilityRole="button"
-        >
-          {state.kind === 'busy' ? (
-            <View style={styles.row}>
-              <ActivityIndicator color="#fff" />
-              <Text style={styles.buttonText}>{s.locating}</Text>
-            </View>
-          ) : (
+        {gps.progress ? (
+          <GpsWait s={s} progress={gps.progress} onStop={gps.stop} />
+        ) : (
+          <Pressable onPress={check} style={styles.button} accessibilityRole="button">
             <Text style={styles.buttonText}>📍 {s.checkInButton}</Text>
-          )}
-        </Pressable>
-        {state.kind === 'error' && <Text style={styles.error}>{state.message}</Text>}
+          </Pressable>
+        )}
+        {gps.error && <Text style={styles.error}>{gps.error}</Text>}
       </View>
 
       {state.kind === 'done' && state.check && (
@@ -161,7 +160,18 @@ const styles = StyleSheet.create({
   },
   stampButton: { backgroundColor: colors.stamp },
   buttonText: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  row: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  wait: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+    marginTop: 6,
+    padding: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.saffronSoft,
+  },
+  waitText: { flex: 1, fontSize: 15, color: colors.ink, fontWeight: '600' },
+  stop: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.saffron },
+  stopText: { color: colors.saffron, fontSize: 15, fontWeight: '700' },
   error: { color: colors.stamp, fontSize: 14 },
   fort: { fontSize: 22, fontWeight: '800', color: colors.ink },
   meta: { fontSize: 13, color: colors.muted },

@@ -1,30 +1,27 @@
 import { useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { checkStamp, distance, formatDistance, type StampCheck } from '../core/geo';
 import { districtName, fortName } from '../core/passport';
 import type { Fix, Fort } from '../core/types';
-import { locate } from '../data/location';
 import { formatDate, type Strings } from './i18n';
-import { reasonText } from './StampScreen';
+import { openLink } from './openLink';
+import { GpsWait, reasonText } from './StampScreen';
 import { colors, radius } from './theme';
 import { DATA, type Gad } from './useGad';
+import { useLocate } from './useLocate';
 
 export function DetailScreen({ app, s, fort, onClose }: { app: Gad; s: Strings; fort: Fort; onClose: () => void }) {
   const { lang } = app;
   const st = app.stampOf(fort.id);
   const district = DATA.districts.find((d) => d.id === fort.district);
-  const [busy, setBusy] = useState(false);
+  const gps = useLocate(s);
   const [res, setRes] = useState<{ fix: Fix; check: StampCheck } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const other = lang === 'mr' ? fort.en : fort.mr;
 
   async function check() {
-    setBusy(true);
-    setErr(null);
-    const r = await locate();
-    setBusy(false);
-    if (!r.ok) return setErr(r.error === 'permission' ? s.permissionDenied : s.locationError);
-    setRes({ fix: r.fix, check: checkStamp(fort, r.fix) });
+    setRes(null);
+    const fix = await gps.run();
+    if (fix) setRes({ fix, check: checkStamp(fort, fix) });
   }
 
   const mapUrl = `https://www.openstreetmap.org/?mlat=${fort.lat}&mlon=${fort.lng}#map=16/${fort.lat}/${fort.lng}`;
@@ -57,10 +54,14 @@ export function DetailScreen({ app, s, fort, onClose }: { app: Gad; s: Strings; 
 
       {!st && (
         <View style={styles.card}>
-          <Pressable onPress={check} disabled={busy} style={styles.primary} accessibilityRole="button">
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>📍 {s.checkInButton}</Text>}
-          </Pressable>
-          {err && <Text style={styles.err}>{err}</Text>}
+          {gps.progress ? (
+            <GpsWait s={s} progress={gps.progress} onStop={gps.stop} />
+          ) : (
+            <Pressable onPress={check} style={styles.primary} accessibilityRole="button">
+              <Text style={styles.primaryText}>📍 {s.checkInButton}</Text>
+            </Pressable>
+          )}
+          {gps.error && <Text style={styles.err}>{gps.error}</Text>}
           {res &&
             (res.check.ok ? (
               <Pressable
@@ -89,13 +90,13 @@ export function DetailScreen({ app, s, fort, onClose }: { app: Gad; s: Strings; 
       )}
 
       <View style={styles.links}>
-        <Pressable onPress={() => Linking.openURL(mapUrl)} style={styles.secondary} accessibilityRole="link">
+        <Pressable onPress={() => openLink(mapUrl)} style={styles.secondary} accessibilityRole="link">
           <Text style={styles.secondaryText}>{s.openMap}</Text>
         </Pressable>
         {wikiTitle && (
           <Pressable
             onPress={() =>
-              Linking.openURL(`https://${wikiLang}.wikipedia.org/wiki/${encodeURIComponent(wikiTitle.replace(/ /g, '_'))}`)
+              openLink(`https://${wikiLang}.wikipedia.org/wiki/${encodeURIComponent(wikiTitle.replace(/ /g, '_'))}`)
             }
             style={styles.secondary}
             accessibilityRole="link"

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { openLink } from './openLink';
 import type { Strings } from './i18n';
 import { colors, radius } from './theme';
 import { DATA, type Gad } from './useGad';
@@ -27,10 +28,10 @@ export function AboutScreen({ app, s, onClose }: { app: Gad; s: Strings; onClose
           {DATA.forts.length} · {DATA.version}
         </Text>
         <View style={styles.row}>
-          <Pressable onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')} accessibilityRole="link">
+          <Pressable onPress={() => openLink('https://www.openstreetmap.org/copyright')} accessibilityRole="link">
             <Text style={styles.link}>© OpenStreetMap</Text>
           </Pressable>
-          <Pressable onPress={() => Linking.openURL('https://www.wikidata.org/')} accessibilityRole="link">
+          <Pressable onPress={() => openLink('https://www.wikidata.org/')} accessibilityRole="link">
             <Text style={styles.link}>Wikidata</Text>
           </Pressable>
         </View>

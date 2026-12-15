@@ -25,6 +25,19 @@ This keeps honest climbers from being refused on a big plateau, and stops a stam
 at the base. It can't stop someone who roots their phone and fakes GPS without the mock flag;
 the leaderboard is for friends who trust each other.
 
+## No mobile network on the fort
+
+Most forts have weak or no mobile signal, so the stamp path never touches the network: the fort
+list and outlines are bundled in the app (`src/data/forts.json`), GPS works from satellites
+alone, stamps are saved on the phone (AsyncStorage) and the share card is drawn on the phone.
+Only the map and Wikipedia links, and opening a friend's link on the web, need a connection
+(pasting a friend's code works offline).
+
+Without network help (A-GPS) a phone's first fix can take one to three minutes, so a check
+(`src/data/location.ts`, `src/core/gpsWait.ts`) keeps listening instead of failing fast: it
+shows the accuracy as it improves and stops at 20 m or better, at 50 m or better after 15 s,
+or after 3 minutes with the best fresh reading. The user can stop it.
+
 ## Friends without a server
 
 A passport code (`src/core/friendCode.ts`) carries your name, the date and the ids of the forts

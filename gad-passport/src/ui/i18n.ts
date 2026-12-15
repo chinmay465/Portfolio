@@ -18,9 +18,14 @@ const mr = {
   type: { hill: 'गिरिदुर्ग', sea: 'जलदुर्ग', land: 'भुईकोट' } as Record<FortType, string>,
   // Check-in
   checkInTitle: 'गडावर आहात?',
-  checkInHelp: 'माथ्यावर पोहोचल्यावर बटण दाबा. GPS ने तुम्ही गडावर असल्याची खात्री झाली तरच शिक्का मिळतो.',
+  checkInHelp:
+    'माथ्यावर पोहोचल्यावर बटण दाबा. GPS ने तुम्ही गडावर असल्याची खात्री झाली तरच शिक्का मिळतो. मोबाइल नेटवर्क नसले तरी चालते. नेटवर्क नसताना पहिल्यांदा GPS मिळायला मोकळ्या आकाशाखाली एक-दोन मिनिटे लागू शकतात.',
   checkInButton: 'माझे ठिकाण तपासा',
   locating: 'ठिकाण शोधत आहे…',
+  waitingGps: (acc: number | null, sec: number) =>
+    acc == null ? `GPS ची वाट पाहत आहे… ${sec} से.` : `GPS अचूकता ±${acc} मी, सुधारत आहे… ${sec} से.`,
+  stop: 'थांबा',
+  locationOff: 'फोनचे Location (GPS) बंद आहे. ते चालू करून पुन्हा तपासा.',
   permissionDenied: 'ठिकाणाची परवानगी नाही. सेटिंग्जमध्ये Location ची परवानगी द्या.',
   locationError: 'ठिकाण मिळाले नाही. मोकळ्या आकाशाखाली पुन्हा प्रयत्न करा.',
   accuracy: (m: number) => `अचूकता ±${m} मी`,
@@ -106,9 +111,14 @@ const en: Strings = {
   shareCard: 'Share card',
   type: { hill: 'Hill fort', sea: 'Sea fort', land: 'Land fort' },
   checkInTitle: 'On a fort?',
-  checkInHelp: "Tap the button once you're at the top. You get the stamp only if GPS confirms you're on the fort.",
+  checkInHelp:
+    "Tap the button once you're at the top. You get the stamp only if GPS confirms you're on the fort. It works without mobile network; with no network the first GPS fix can take a minute or two under open sky.",
   checkInButton: 'Check my location',
   locating: 'Finding your location…',
+  waitingGps: (acc, sec) =>
+    acc == null ? `Waiting for GPS… ${sec} s` : `GPS accuracy ±${acc} m, improving… ${sec} s`,
+  stop: 'Stop',
+  locationOff: 'Location (GPS) is off on your phone. Turn it on and check again.',
   permissionDenied: 'Location permission is off. Allow Location for this app in Settings.',
   locationError: "Couldn't get your location. Try again under open sky.",
   accuracy: (m) => `accuracy ±${m} m`,
