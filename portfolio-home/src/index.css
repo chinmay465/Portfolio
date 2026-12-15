@@ -1226,6 +1226,92 @@ kbd {
   color: var(--accent);
 }
 
+/* Gad Passport */
+.vis-gad {
+  position: relative;
+  font-family: var(--deva);
+}
+.gad-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.gad-mast {
+  font: 700 28px/1 var(--deva);
+  color: var(--accent);
+}
+.gad-rank {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent);
+  font-size: 14px;
+}
+.gad-count {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 14px 0 10px;
+  color: var(--ink-2);
+}
+.gad-count strong {
+  font: 700 44px/1 var(--deva);
+  color: var(--ink);
+}
+.gad-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 6px;
+  max-width: 300px;
+}
+.gad-grid span {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  transition: background 0.4s var(--ease), border-color 0.4s var(--ease);
+}
+.gad-grid span.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.gad-stamp {
+  position: absolute;
+  right: 8%;
+  bottom: 10%;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 3px double var(--accent);
+  color: var(--accent);
+  text-align: center;
+  transform: rotate(-12deg);
+  animation: gad-stamp 0.5s var(--ease) both;
+}
+.gad-stamp span {
+  font: 700 20px/1.1 var(--deva);
+}
+.gad-stamp em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+@keyframes gad-stamp {
+  from {
+    transform: rotate(-12deg) scale(1.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gad-stamp {
+    animation: none;
+  }
+}
+
 /* Bachat */
 .vis-bachat {
   background: linear-gradient(160deg, #1c1a08, #0e0c15 70%);
