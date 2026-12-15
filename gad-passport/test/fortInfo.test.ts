@@ -28,10 +28,10 @@ const pano = (file: string, width: number): Pano => ({
   licenseUrl: null,
 });
 
-test('360 photos load a 4000 px copy from Commons, or the original when smaller', () => {
+test('360 photos load a 3840 px copy from Commons, or the original when smaller', () => {
   assert.equal(
     panoImageUrl(pano('Raigad_360.jpg', 8000)),
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Raigad_360.jpg/4000px-Raigad_360.jpg',
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Raigad_360.jpg/3840px-Raigad_360.jpg',
   );
   assert.equal(panoImageUrl(pano('Small.jpg', 3000)), pano('Small.jpg', 3000).original);
 });
@@ -76,7 +76,7 @@ test('360° photo address drops tracking parameters before making the thumbnail 
     licenseUrl: null,
   };
   assert.equal(
-    panoImageUrl(p, 4000),
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/360%C2%B0_view.jpg/4000px-360%C2%B0_view.jpg',
+    panoImageUrl(p),
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/360%C2%B0_view.jpg/3840px-360%C2%B0_view.jpg',
   );
 });

@@ -156,6 +156,8 @@ if (await pano.locator('.pnlm-error-msg').isVisible()) {
     const c = document.createElement('canvas');
     return Boolean(c.getContext('webgl') || c.getContext('experimental-webgl'));
   });
+  const url = msg.match(/https:\S+?\.jpg/)?.[0];
+  if (url) console.error(`HTTP ${(await page.request.get(url)).status()} for ${url}`);
   throw new Error(`360° viewer showed an error: "${msg}" (WebGL available: ${gl})`);
 }
 await page.waitForTimeout(1500);

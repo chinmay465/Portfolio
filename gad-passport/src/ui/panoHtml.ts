@@ -11,8 +11,12 @@ export interface Pano {
   licenseUrl: string | null;
 }
 
-/** Commons serves a scaled copy at …/thumb/x/xy/Name.jpg/4000px-Name.jpg; big enough to look sharp, small enough to load on a phone. */
-export function panoImageUrl(p: Pano, width = 4000): string {
+/** Commons serves a scaled copy at …/thumb/x/xy/Name.jpg/3840px-Name.jpg; sharp enough, and small enough to load on a phone. */
+// Wikimedia serves thumbnails only at its standard widths; 3840 is the largest, and phones can
+// draw it as one WebGL texture.
+export const PANO_WIDTH = 3840;
+
+export function panoImageUrl(p: Pano, width = PANO_WIDTH): string {
   const original = p.original.split(/[?#]/)[0];
   if (p.width <= width) return original;
   const m = original.match(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/(.+)\/([^/]+)$/);
