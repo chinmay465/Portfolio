@@ -70,7 +70,7 @@ Tap any fort in the passport to open its page.
   Google Maps at the fort in Street View mode, which shows Google's or visitors' 360° photos
   where there are any. 360° photos and Street View need internet.
 
-  Coverage (December 2026): history for 215 of the 354 forts (156 in Marathi, 210 in English).
+  Coverage (December 2026): history for 214 of the 354 forts (156 in Marathi, 210 in English).
   Free 360° photos on Commons for only 2 forts, Nagardhan and Korlai; every other fort has the
   Street View link only. Upload more 360° photos to Commons (with the Pano360 template) and the
   next `panos` run picks them up.
