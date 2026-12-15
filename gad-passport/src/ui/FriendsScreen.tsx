@@ -163,5 +163,5 @@ const styles = StyleSheet.create({
   lbName: { fontSize: 15, fontWeight: '700', color: colors.ink },
   lbMeta: { fontSize: 12, color: colors.muted, fontWeight: '400' },
   lbCount: { fontSize: 18, fontWeight: '800', color: colors.stamp },
-  remove: { fontSize: 16, color: colors.stone, paddingHorizontal: 4 },
+  remove: { fontSize: 16, color: colors.muted, paddingHorizontal: 4 },
 });
