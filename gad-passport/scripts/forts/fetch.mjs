@@ -115,14 +115,14 @@ area["ISO3166-2"="IN-MH"]["admin_level"="4"]->.mh;
   nwr["castle_type"](area.mh);
   nwr["ruins"~"^(castle|fort)$"](area.mh);
 );
-out tags geom;
+out body geom;
 `;
 
 const DISTRICTS_QL = `
 [out:json][timeout:600];
 area["ISO3166-2"="IN-MH"]["admin_level"="4"]->.mh;
 rel["boundary"="administrative"]["admin_level"="5"](area.mh);
-out tags geom;
+out body geom;
 `;
 
 /** Every coordinate of an Overpass element, flattened. */
@@ -227,7 +227,7 @@ async function heights(pts) {
         json.results.forEach((r, k) => (out[i + k] = r.elevation == null ? null : Math.round(r.elevation)));
         break;
       }
-      console.warn(`opentopodata ${res.status} (attempt ${attempt})`);
+      console.warn(`opentopodata ${res.status} (attempt ${attempt}): ${(await res.text()).slice(0, 200)}`);
       await sleep(5000 * attempt);
     }
     await sleep(1100); // the public API allows one call a second
@@ -278,17 +278,21 @@ const districts = distRaw.elements.map((el) => ({
 }));
 for (const d of districts) if (!d.outer.length) console.warn(`district without closed outline: ${d.name.en}`);
 
-const osm = osmRaw.elements.map((el) => {
+const osm = osmRaw.elements.flatMap((el) => {
   const pts = points(el);
+  if (!pts.length) {
+    console.warn(`no geometry: ${el.type}/${el.id} ${el.tags?.name ?? ''}`);
+    return [];
+  }
   const ring = el.type === 'node' ? null : hull(pts);
   const c = el.type === 'node' ? [el.lat, el.lon] : centroid(ring?.length ? ring : pts);
-  return {
+  return [{
     id: `${el.type[0]}${el.id}`,
     lat: r6(c[0]),
     lon: r6(c[1]),
     tags: el.tags ?? {},
     outline: ring && ring.length >= 3 ? ring.map(([a, b]) => [r6(a), r6(b)]) : null,
-  };
+  }];
 });
 
 const all = [
