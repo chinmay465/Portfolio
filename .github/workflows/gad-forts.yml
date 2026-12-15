@@ -12,6 +12,9 @@ on:
       job:
         description: 'Which job to run: all, fetch, info or panos'
         default: all
+      forts:
+        description: 'panos job only: comma-separated fort ids to search (empty = all)'
+        default: ''
   push:
     paths:
       - gad-passport/scripts/forts/fetch.mjs
@@ -71,6 +74,8 @@ jobs:
             'https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=Raigad&srnamespace=6&srlimit=2&format=json' | head -c 800; echo
       - name: Search Commons for 360° photos
         run: node gad-passport/scripts/forts/fetch-panos.mjs /tmp/panos-raw.json
+        env:
+          ONLY: ${{ inputs.forts }}
       - name: Print panos (gzip + base64)
         run: |
           echo "GAD-PANOS-BEGIN"

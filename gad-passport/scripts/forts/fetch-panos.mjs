@@ -18,7 +18,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const OUT = process.argv[2] ?? new URL('./panos-raw.json', import.meta.url).pathname;
 const UA = 'gad-passport-dataset/1.0 (+https://github.com/chinmay465/Portfolio)';
-const forts = JSON.parse(readFileSync(new URL('../../src/data/forts.json', import.meta.url), 'utf8')).forts;
+const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean);
+const forts = JSON.parse(readFileSync(new URL('../../src/data/forts.json', import.meta.url), 'utf8')).forts.filter(
+  (f) => !ONLY.length || ONLY.includes(f.id),
+);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function api(params) {
@@ -68,6 +71,12 @@ const dist = (a, b, c, d) => {
   return 2 * R * Math.asin(Math.sqrt(h));
 };
 
+const key = (x) => (x ?? '').toLowerCase().replace(/\b(fort|killa|qila|durg)\b|किल्ला|दुर्ग|\(.*?\)/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
+function namesFort(p, fort) {
+  const text = key([p.title, ...(p.categories ?? []).map((c) => c.title)].join(' '));
+  return [fort.en, fort.mr].some((n) => key(n).length >= 4 && text.includes(key(n)));
+}
+
 function judge(p) {
   const ii = p.imageinfo?.[0];
   if (!ii || !/^image\/(jpeg|png)$/.test(ii.mime)) return null;
@@ -76,7 +85,12 @@ function judge(p) {
   const m = ii.extmetadata ?? {};
   const cats = (p.categories ?? []).map((c) => c.title);
   const desc = strip(m.ImageDescription?.value);
-  const tagged = (p.templates ?? []).length > 0 || cats.some((c) => PANO_TAG.test(c)) || /\b360\s*°?|equirectangular|spherical/i.test(desc);
+  const tagged =
+    (p.templates ?? []).length > 0 ||
+    cats.some((c) => PANO_TAG.test(c)) ||
+    /\b360\s*°?|equirectangular|spherical/i.test(desc) ||
+    // The uploader's own file name says it is a full-circle view ("360° view of …", "365 degree view").
+    /\b36[05]\s*(°|deg)/i.test(p.title);
   return {
     tagged,
     item: {
@@ -176,6 +190,9 @@ for (const fort of forts) {
     const d = lat != null ? Math.round(dist(fort.lat, fort.lng, lat, lng)) : null;
     // Found by name or category with a location far from the fort: some other place of the same name.
     if (d != null && d > 3000) continue;
+    // Found near the fort but over 800 m from it: only when the file or its categories name the
+    // fort, so caves or villages at its foot aren't shown as the fort.
+    if (how === 'near' && d != null && d > 800 && !namesFort(p, fort)) continue;
     // Found by name with no location: only when the file name itself names the fort.
     if (how === 'name' && d == null && !v.item.file.toLowerCase().includes((fort.en ?? '').toLowerCase())) continue;
     if (v.tagged) found.push({ ...v.item, how, distance: d });
