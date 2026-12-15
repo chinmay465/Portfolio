@@ -21,7 +21,8 @@ const RAIGAD = { latitude: 18.2363, longitude: 73.4482, accuracy: 8 };
 // "Asha" with Sinhagad and Raigad, made with encodePassport().
 const FRIEND = 'GP1.QXNoYQ.9n.q1tz6w-q25q8j.elg1';
 
-const browser = await chromium.launch();
+// Headless Chromium has no GPU; software WebGL lets the 360° viewer draw.
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 2,
@@ -148,7 +149,15 @@ await page.getByText('360° photo 1').first().click();
 const pano = page.frameLocator('iframe');
 await pano.locator('.pnlm-render-container').waitFor({ timeout: 20_000 });
 await pano.locator('.pnlm-load-box').waitFor({ state: 'hidden', timeout: 60_000 });
-if (await pano.locator('.pnlm-error-msg').isVisible()) throw new Error('360° viewer showed an error');
+if (await pano.locator('.pnlm-error-msg').isVisible()) {
+  await shot('12-pano-viewer-error');
+  const msg = await pano.locator('.pnlm-error-msg').innerText();
+  const gl = await pano.locator('body').evaluate(() => {
+    const c = document.createElement('canvas');
+    return Boolean(c.getContext('webgl') || c.getContext('experimental-webgl'));
+  });
+  throw new Error(`360° viewer showed an error: "${msg}" (WebGL available: ${gl})`);
+}
 await page.waitForTimeout(1500);
 await shot('12-pano-viewer');
 
