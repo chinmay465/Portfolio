@@ -1,7 +1,7 @@
 // End-to-end check of the web build in a phone-sized Chromium with a faked GPS position.
 // Stamps Sinhagad from its top, fails a check from Pune city, adds a friend from a link,
 // opens the share card and switches to English. Then backs up and restores the stamps, goes
-// offline, reloads and stamps Raigad with no network (service worker), and reads Raigad's history offline. Saves a screenshot of each screen to
+// offline, reloads and stamps Raigad with no network (service worker), and reads Raigad's history offline. Online again, opens Nagardhan's 360° photo. Saves a screenshot of each screen to
 // e2e/screens/ (uploaded by CI). Real GPS on a phone at a fort is not covered here.
 //
 //   node e2e/screens.mjs http://localhost:4320
@@ -137,6 +137,20 @@ await page.getByText('‹ Back').first().click();
 await page.goto(`${base}/?f=${FRIEND}`);
 await expectText('Asha');
 await context.setOffline(false);
+
+// Back online: Nagardhan's free 360° photo from Wikimedia Commons opens in the viewer.
+await page.goto(base);
+await tab('Passport');
+await page.getByRole('textbox').fill('Nagardhan');
+await page.getByRole('button', { name: /^Nagardhan/ }).first().click();
+await expectText('360° views');
+await page.getByText('360° photo 1').first().click();
+const pano = page.frameLocator('iframe');
+await pano.locator('.pnlm-render-container').waitFor({ timeout: 20_000 });
+await pano.locator('.pnlm-load-box').waitFor({ state: 'hidden', timeout: 60_000 });
+if (await pano.locator('.pnlm-error-msg').isVisible()) throw new Error('360° viewer showed an error');
+await page.waitForTimeout(1500);
+await shot('12-pano-viewer');
 
 await browser.close();
 if (errors.length) {

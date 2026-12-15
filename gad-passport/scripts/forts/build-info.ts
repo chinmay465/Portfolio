@@ -40,7 +40,7 @@ export function buildInfo(raw: Record<string, FortInfo>): Record<string, FortInf
         width,
         height,
         page,
-        original,
+        original: original.split(/[?#]/)[0],
         artist,
         license,
         licenseUrl,

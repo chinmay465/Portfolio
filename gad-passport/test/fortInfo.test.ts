@@ -63,3 +63,20 @@ test('360° photos from the wider search join the fort, without duplicates', () 
   assert.equal(out.a.en?.title, 'Rajgad');
   assert.equal(out.b.panos?.[0].file, 'Rajgad 360.jpg');
 });
+
+test('360° photo address drops tracking parameters before making the thumbnail address', () => {
+  const p: Pano = {
+    file: '360° view.jpg',
+    width: 7168,
+    height: 3584,
+    page: 'https://commons.wikimedia.org/wiki/File:360%C2%B0_view.jpg',
+    original: 'https://upload.wikimedia.org/wikipedia/commons/3/3c/360%C2%B0_view.jpg?utm_source=commons.wikimedia.org',
+    artist: 'A',
+    license: 'CC BY-SA 4.0',
+    licenseUrl: null,
+  };
+  assert.equal(
+    panoImageUrl(p, 4000),
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/360%C2%B0_view.jpg/4000px-360%C2%B0_view.jpg',
+  );
+});

@@ -13,9 +13,10 @@ export interface Pano {
 
 /** Commons serves a scaled copy at …/thumb/x/xy/Name.jpg/4000px-Name.jpg; big enough to look sharp, small enough to load on a phone. */
 export function panoImageUrl(p: Pano, width = 4000): string {
-  if (p.width <= width) return p.original;
-  const m = p.original.match(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/(.+)\/([^/]+)$/);
-  if (!m) return p.original;
+  const original = p.original.split(/[?#]/)[0];
+  if (p.width <= width) return original;
+  const m = original.match(/^(https:\/\/upload\.wikimedia\.org\/wikipedia\/commons)\/(.+)\/([^/]+)$/);
+  if (!m) return original;
   return `${m[1]}/thumb/${m[2]}/${m[3]}/${width}px-${m[3]}`;
 }
 
