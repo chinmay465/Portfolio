@@ -8,6 +8,10 @@ name: Gad Passport fort data
 
 on:
   workflow_dispatch:
+    inputs:
+      job:
+        description: 'Which job to run: all, fetch, info or panos'
+        default: all
   push:
     paths:
       - gad-passport/scripts/forts/fetch.mjs
@@ -26,7 +30,7 @@ jobs:
   # History text and 360° photos for each fort in the app's fort list (Wikipedia, Commons),
   # printed as gzip+base64 between GAD-INFO markers, for scripts/forts/info-raw.json.
   info:
-    if: github.event_name == 'workflow_dispatch' || contains(join(github.event.commits.*.modified, ' '), 'fetch-info.mjs')
+    if: (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","info"]'), inputs.job)) || contains(join(github.event.commits.*.modified, ' '), 'fetch-info.mjs')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -51,7 +55,7 @@ jobs:
   # Wider search for 360° photos (Commons by place, name and category), printed between
   # GAD-PANOS markers, for scripts/forts/panos-raw.json.
   panos:
-    if: github.event_name == 'workflow_dispatch' || contains(join(github.event.commits.*.added, ' '), 'fetch-panos.mjs') || contains(join(github.event.commits.*.modified, ' '), 'fetch-panos.mjs')
+    if: (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","panos"]'), inputs.job)) || contains(join(github.event.commits.*.modified, ' '), 'fetch-panos.mjs')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -69,7 +73,7 @@ jobs:
           sha256sum /tmp/panos-raw.json
 
   fetch:
-    if: github.event_name == 'workflow_dispatch' || contains(join(github.event.commits.*.modified, ' '), 'fetch.mjs')
+    if: (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","fetch"]'), inputs.job)) || contains(join(github.event.commits.*.modified, ' '), 'fetch.mjs')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
