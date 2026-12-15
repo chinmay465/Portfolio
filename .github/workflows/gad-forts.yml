@@ -63,6 +63,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check Commons answers
+        run: |
+          curl -sS -i -A 'gad-passport-dataset/1.0 (+https://github.com/chinmay465/Portfolio)' \
+            'https://commons.wikimedia.org/w/api.php?action=query&meta=siteinfo&format=json' | head -c 800; echo
+          curl -sS -A 'gad-passport-dataset/1.0 (+https://github.com/chinmay465/Portfolio)' \
+            'https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=Raigad&srnamespace=6&srlimit=2&format=json' | head -c 800; echo
       - name: Search Commons for 360° photos
         run: node gad-passport/scripts/forts/fetch-panos.mjs /tmp/panos-raw.json
       - name: Print panos (gzip + base64)

@@ -28,6 +28,10 @@ async function api(params) {
       const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
       const text = await res.text();
       if (res.ok) {
+        if (text.trimStart().startsWith('<')) {
+          const title = text.match(/<title>([^<]*)/i)?.[1] ?? '';
+          throw new Error(`HTML instead of JSON: ${title} ${text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300)}`);
+        }
         const j = JSON.parse(text);
         if (j.error?.code === 'maxlag') throw new Error('maxlag');
         if (j.error) throw new Error(JSON.stringify(j.error).slice(0, 200));
@@ -42,6 +46,9 @@ async function api(params) {
   throw new Error(`commons failed: ${url}`);
 }
 
+// First pass: only size and place, which is cheap for hundreds of files.
+const LIGHT = { prop: 'imageinfo|coordinates', iiprop: 'size|mime', colimit: 'max' };
+// Second pass, only for 2:1 files: what Commons says the file is, and its credits.
 const FILE_PROPS = {
   prop: 'imageinfo|categories|coordinates|templates',
   iiprop: 'url|size|mime|extmetadata',
@@ -88,13 +95,13 @@ function judge(p) {
 }
 
 async function nearby(fort) {
-  const j = await api({ generator: 'geosearch', ggscoord: `${fort.lat}|${fort.lng}`, ggsradius: '2500', ggsnamespace: '6', ggslimit: '300', ...FILE_PROPS });
+  const j = await api({ generator: 'geosearch', ggscoord: `${fort.lat}|${fort.lng}`, ggsradius: '2500', ggsnamespace: '6', ggslimit: '300', ...LIGHT });
   return j.query?.pages ?? [];
 }
 
 async function byName(name) {
   if (!name || name.replace(/\s/g, '').length < 4) return [];
-  const j = await api({ generator: 'search', gsrsearch: `filetype:bitmap "${name}"`, gsrnamespace: '6', gsrlimit: '100', ...FILE_PROPS });
+  const j = await api({ generator: 'search', gsrsearch: `filetype:bitmap "${name}"`, gsrnamespace: '6', gsrlimit: '100', ...LIGHT });
   return j.query?.pages ?? [];
 }
 
@@ -109,8 +116,8 @@ async function byCategory(name) {
   if (!cat) return [];
   const out = [];
   let cont = {};
-  for (let page = 0; page < 4; page++) {
-    const j = await api({ generator: 'categorymembers', gcmtitle: cat, gcmtype: 'file', gcmlimit: '200', ...FILE_PROPS, ...cont });
+  for (let page = 0; page < 3; page++) {
+    const j = await api({ generator: 'categorymembers', gcmtitle: cat, gcmtype: 'file', gcmlimit: '300', ...LIGHT, ...cont });
     out.push(...(j.query?.pages ?? []));
     if (!j.continue) break;
     cont = j.continue;
@@ -118,6 +125,8 @@ async function byCategory(name) {
   return out.map((p) => ({ ...p, fromCategory: cat }));
 }
 
+// Stop early when Commons answers nothing usable, instead of retrying for an hour.
+let failures = 0;
 const result = {};
 const maybe = [];
 const stats = { forts: forts.length, panoForts: 0, panos: 0, maybe: 0 };
@@ -135,14 +144,32 @@ for (const fort of forts) {
       for (const p of await fn(arg)) pages.push({ how, p });
     } catch (e) {
       console.warn(`${fort.id} ${how}: ${e.message}`);
+      if (++failures >= 12 && i <= 5) throw new Error('Commons keeps failing, stopping');
     }
     await sleep(60);
   }
   const seen = new Set();
-  const found = [];
+  const wide = [];
   for (const { how, p } of pages) {
     if (seen.has(p.title)) continue;
     seen.add(p.title);
+    const ii = p.imageinfo?.[0];
+    const r = ii ? ii.width / ii.height : 0;
+    if (ii && /^image\/(jpeg|png)$/.test(ii.mime) && r > 1.97 && r < 2.03 && ii.width >= 3000) wide.push({ how, title: p.title });
+  }
+  const full = new Map();
+  for (let k = 0; k < wide.length; k += 40) {
+    try {
+      const j = await api({ titles: wide.slice(k, k + 40).map((w) => w.title).join('|'), ...FILE_PROPS });
+      for (const p of j.query?.pages ?? []) full.set(p.title, p);
+    } catch (e) {
+      console.warn(`${fort.id} details: ${e.message}`);
+    }
+  }
+  const found = [];
+  for (const { how, title } of wide) {
+    const p = full.get(title);
+    if (!p) continue;
     const v = judge(p);
     if (!v) continue;
     const { lat, lng } = v.item;
