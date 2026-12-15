@@ -237,7 +237,20 @@ async function heights(pts) {
 
 /** Points inside an outline (shrunk towards its centre) where we look for the summit. */
 function samples(c, ring) {
-  if (!ring || ring.length < 3) return [c];
+  if (!ring || ring.length < 3) {
+    // A point only: often placed at the gate or the middle of the fort, not the top.
+    // Look 150 m and 300 m out in eight directions for higher ground.
+    const out = [c];
+    const kLat = 1 / 111_320;
+    const kLon = 1 / (111_320 * Math.cos((c[0] * Math.PI) / 180));
+    for (const m of [150, 300]) {
+      for (let a = 0; a < 8; a++) {
+        const t = (a * Math.PI) / 4;
+        out.push([c[0] + Math.cos(t) * m * kLat, c[1] + Math.sin(t) * m * kLon]);
+      }
+    }
+    return out;
+  }
   const step = Math.max(1, Math.floor(ring.length / 8));
   const out = [c];
   for (let i = 0; i < ring.length; i += step) {
