@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Gad Passport",
+    "slug": "gad-passport",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "gadpassport",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.chinmay465.gadpassport"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#F5EFE3",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.chinmay465.gadpassport",
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
+      "blockedPermissions": ["ACCESS_BACKGROUND_LOCATION"]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Gad Passport: Maharashtra fort stamps",
+      "shortName": "Gad Passport",
+      "description": "Climb a Maharashtra fort, stamp it when your GPS shows you at the top, and compare passports with friends.",
+      "themeColor": "#8E1F1F",
+      "backgroundColor": "#F5EFE3",
+      "lang": "mr"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Gad Passport checks your location only when you press Check, to see whether you are at a fort."
+        }
+      ],
+      "expo-sharing"
+    ]
+  }
+}
