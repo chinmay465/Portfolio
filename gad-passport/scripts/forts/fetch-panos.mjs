@@ -22,7 +22,7 @@ const forts = JSON.parse(readFileSync(new URL('../../src/data/forts.json', impor
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function api(params) {
-  const url = 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ format: 'json', formatversion: '2', maxlag: '5', ...params });
+  const url = 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', maxlag: '5', ...params });
   for (let attempt = 1; attempt <= 5; attempt++) {
     try {
       const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
