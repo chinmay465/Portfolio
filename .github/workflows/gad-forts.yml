@@ -1,0 +1,40 @@
+name: Gad Passport fort data
+
+# Downloads the raw fort candidates (Wikidata, OpenStreetMap, district outlines and SRTM
+# heights) with gad-passport/scripts/forts/fetch.mjs. The result is uploaded as the
+# gad-forts-candidates artifact and printed to the log as gzip+base64 between
+# GAD-CANDIDATES markers, to be copied into gad-passport/scripts/forts/candidates.json
+# and turned into the app's fort list with `npm run forts:build`. See gad-passport/README.md.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - gad-passport/scripts/forts/fetch.mjs
+      - .github/workflows/gad-forts.yml
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch candidates
+        run: node gad-passport/scripts/forts/fetch.mjs /tmp/candidates.json
+      - name: Print candidates (gzip + base64)
+        run: |
+          echo "GAD-CANDIDATES-BEGIN"
+          gzip -9c /tmp/candidates.json | base64 -w 4000
+          echo "GAD-CANDIDATES-END"
+          sha256sum /tmp/candidates.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gad-forts-candidates
+          path: /tmp/candidates.json
+          retention-days: 14
