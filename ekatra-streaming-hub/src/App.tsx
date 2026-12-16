@@ -212,7 +212,8 @@ export default function App() {
 
     setSignals((s) => {
       const watched = { ...s.watched }
-      for (const [id, plays] of Object.entries(matched)) watched[id] = (watched[id] ?? 0) + plays
+      // Netflix exports are cumulative, so an import is a snapshot: take the larger count, never add to it.
+      for (const [id, plays] of Object.entries(matched)) watched[id] = Math.max(watched[id] ?? 0, plays)
       return { ...s, watched }
     })
     setLibrary((lib) => ({ ...lib, ...Object.fromEntries(found.map((t) => [t.id, t])) }))
