@@ -35,11 +35,39 @@ object DomainRules {
      */
     fun normalize(input: String): String? {
         var s = input.trim().lowercase()
-        s = s.substringAfter("://")
+        s = stripScheme(s)
         s = s.substringBefore('/').substringBefore('?').substringBefore('#')
         s = s.substringAfterLast('@').substringBefore(':')
         s = s.removePrefix("*.").removePrefix(".").trimEnd('.')
+        if (s in PUBLIC_SUFFIXES) return null
         if ('*' in s) return if (DomainSet.isSafePattern(s)) s else null
         return if (VALID.matches(s)) s else null
     }
+
+    /** Drops "scheme://" only when it starts the input, not when it sits inside a path or query. */
+    private fun stripScheme(s: String): String {
+        val i = s.indexOf("://")
+        if (i < 0) return s
+        val firstDelimiter = s.indexOfAny(charArrayOf('/', '?', '#'))
+        return if (firstDelimiter in 0 until i) s else s.substring(i + 3)
+    }
+
+    /**
+     * Multi-label public suffixes. Blocking one would block every site under it
+     * (amazon.co.in, bbc.co.uk), so these are rejected as rules. Single-label
+     * TLDs are already rejected by [VALID].
+     */
+    private val PUBLIC_SUFFIXES = setOf(
+        "co.in", "net.in", "org.in", "firm.in", "gen.in", "ind.in", "ac.in", "edu.in",
+        "res.in", "gov.in", "nic.in", "mil.in",
+        "co.uk", "org.uk", "me.uk", "ltd.uk", "plc.uk", "net.uk", "ac.uk", "gov.uk", "sch.uk",
+        "com.au", "net.au", "org.au", "edu.au", "gov.au", "asn.au", "id.au",
+        "co.nz", "net.nz", "org.nz", "govt.nz", "ac.nz",
+        "co.jp", "or.jp", "ne.jp", "ac.jp", "go.jp",
+        "co.za", "org.za", "gov.za", "ac.za", "net.za",
+        "com.br", "net.br", "org.br", "gov.br", "edu.br",
+        "com.cn", "net.cn", "org.cn", "gov.cn", "edu.cn",
+        "com.sg", "com.hk", "com.tw", "com.my", "com.mx", "com.ar", "com.tr", "com.pk", "com.bd", "com.ng",
+        "co.kr", "or.kr", "co.id", "co.il", "co.th", "co.ke",
+    )
 }
