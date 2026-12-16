@@ -225,6 +225,26 @@ describe('importing Netflix history (demo catalog)', () => {
     expect(screen.getByText('2 episodes watched')).toBeTruthy()
   })
 
+  it('treats an import as a snapshot: importing the same file twice leaves counts unchanged', async () => {
+    const csv = 'Title,Date\n"Dark: Season 1: Secrets","11/05/26"\n"Dark: Season 1: Lies","11/06/26"\n"Dark: Season 1: Past","11/07/26"\n'
+    render(<App />)
+    await upload(new File([csv], 'h.csv'))
+    await upload(new File([csv], 'h.csv'))
+
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Library' })).getByRole('button', { name: /History/ }))
+    expect(screen.getByText('3 episodes watched')).toBeTruthy()
+    expect(screen.queryByText('6 episodes watched')).toBeNull()
+  })
+
+  it('keeps a higher count the user already has when a smaller snapshot is imported', async () => {
+    localStorage.setItem('ekatra:signals', JSON.stringify({ liked: [], disliked: [], watchlist: [], watched: { 'demo:dark': 5 } }))
+    render(<App />)
+    await upload(new File(['Title,Date\n"Dark: Season 1: Secrets","11/05/26"\n'], 'h.csv'))
+
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Library' })).getByRole('button', { name: /History/ }))
+    expect(screen.getByText('5 episodes watched')).toBeTruthy()
+  })
+
   it('suggests the live catalog when nothing matches the demo', async () => {
     render(<App />)
     await upload(new File(['Title,Date\n"Some Show: Season 1: Pilot","11/05/26"\n'], 'h.csv'))
