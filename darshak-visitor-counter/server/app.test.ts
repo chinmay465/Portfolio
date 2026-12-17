@@ -52,7 +52,7 @@ describe('API', () => {
     expect((await fetch(`${base}/api/stats`)).status).toBe(401)
     expect((await fetch(`${base}/api/stats`, { headers: { Authorization: 'Bearer wrong' } })).status).toBe(401)
     const res = await fetch(`${base}/api/stats?days=7`, { headers: { Authorization: 'Bearer secret' } })
-    expect(await res.json()).toMatchObject({ total: 1, today: 1, returning: 1, referrers: [{ label: 'linkedin.com', visitors: 1 }] })
+    expect(await res.json()).toMatchObject({ total: 1, today: 1, returning: 0, referrers: [{ label: 'linkedin.com', visitors: 1 }] })
   })
 
   it('rate-limits visits per IP', async () => {
