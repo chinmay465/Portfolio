@@ -5,7 +5,7 @@ import net from 'node:net'
 import type { AddressInfo } from 'node:net'
 import zlib from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { requestViaProxy } from './httpClient.ts'
+import { InvalidRequestError, requestViaProxy } from './httpClient.ts'
 
 const port = (s: net.Server) => (s.address() as AddressInfo).port
 const listen = (s: net.Server) => new Promise<void>((r) => s.listen(0, '127.0.0.1', () => r()))
@@ -69,4 +69,27 @@ describe('requestViaProxy with a truncated compressed body', () => {
       expect(Date.now() - started).toBeLessThan(1500)
     }, 10000)
   }
+})
+
+describe('requestViaProxy with an invalid header', () => {
+  it('rejects without opening a connection through the proxy', async () => {
+    let connects = 0
+    proxy.on('connect', () => connects++)
+    const url = new URL(`http://127.0.0.1:${port(target)}/gzip`)
+    for (const headers of [{ 'bad name': 'x' }, { 'X-Test': 'a\r\nB: c' }]) {
+      await expect(requestViaProxy({ host: '127.0.0.1', port: port(proxy) }, url, { headers, timeoutMs: 2000 })).rejects.toBeInstanceOf(InvalidRequestError)
+    }
+    expect(connects).toBe(0)
+  })
+
+  it('destroys the socket when http.request throws after the tunnel is open', async () => {
+    const open: net.Socket[] = []
+    proxy.on('connect', (_req, sock: net.Socket) => open.push(sock))
+    const url = new URL(`http://127.0.0.1:${port(target)}/gzip`)
+    // An invalid method gets past the header check and makes http.request throw.
+    await expect(requestViaProxy({ host: '127.0.0.1', port: port(proxy) }, url, { method: 'BAD METHOD', timeoutMs: 2000 })).rejects.toThrow()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(open.length).toBe(1)
+    expect(open.every((s) => s.destroyed)).toBe(true)
+  })
 })

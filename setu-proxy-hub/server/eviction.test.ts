@@ -7,6 +7,7 @@ import net from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { proxiedFetch } from './fetcher.ts'
+import { InvalidRequestError } from './httpClient.ts'
 import { ProxyPool } from './pool.ts'
 
 const open = { allowHttp: true, allowPrivate: true }
@@ -215,5 +216,22 @@ describe('target statuses are not proxy failures', () => {
     } finally {
       await close(stingy)
     }
+  })
+})
+
+describe('invalid request headers', () => {
+  const badHeaders = [{ 'bad name': 'x' }, { 'X-Test': 'line\r\nInjected: 1' }]
+
+  it('are rejected before any tunnel is opened and never count against a proxy', async () => {
+    const pool = makePool()
+    for (let i = 0; i < 3; i++) {
+      for (const headers of badHeaders) {
+        await expect(proxiedFetch(pool, pageUrl(), { guard: open, attempts: 1, timeoutMs: 2000, headers })).rejects.toBeInstanceOf(InvalidRequestError)
+      }
+    }
+    expect(ids(pool)).toEqual([flaky.id, steadyA.id, steadyB.id].sort())
+    expect(pool.health()).toMatchObject({ poolSize: 3, healthy: 3 })
+    expect(pool.snapshot().proxies.every((p) => p.failures === 0 && p.consecutiveFails === 0)).toBe(true)
+    expect(flaky.connects + steadyA.connects + steadyB.connects).toBe(0)
   })
 })
