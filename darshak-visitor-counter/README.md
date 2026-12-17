@@ -6,7 +6,7 @@ Counts the people who visit the portfolio site (`portfolio-home`), with **one en
 
 1. On its first visit, a browser gets a random id (`crypto.randomUUID()`), kept in `localStorage` as `darshak:id`.
 2. Once per browser session, `portfolio-home` (`src/lib/visitor.ts`) sends `{ id, path, referrer }` to `POST /api/visit`. Route changes inside the site send nothing.
-3. The server upserts on that id: a new id adds a row, a known id only bumps `sessions` and `last_seen`. One row per visitor, always.
+3. The server upserts on that id: a new id adds a row, a known id updates `last_seen`, and bumps `sessions` only if the last beacon was more than 30 minutes ago, so a second tab opened soon after doesn't make a visitor "returning". One row per visitor, always.
 
 Skipped: dev and preview builds, automated browsers (`navigator.webdriver`), bot user agents (crawlers, link previews, headless Chrome) and browsers that opted out. Open the site once with `?notrack` to stop counting your own visits; `?track` undoes it.
 
