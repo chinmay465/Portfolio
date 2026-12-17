@@ -1,7 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http'
 import { checkTarget, GuardError } from './guard.ts'
 import type { GuardOptions } from './guard.ts'
-import { isInterception, requestViaProxy } from './httpClient.ts'
+import { InvalidRequestError, isInterception, requestViaProxy } from './httpClient.ts'
 import type { ProxyPool } from './pool.ts'
 
 export const BROWSER_UA =
@@ -114,6 +114,8 @@ export async function proxiedFetch(pool: ProxyPool, rawUrl: string, opts: Proxie
     } catch (err) {
       // A guard failure on a redirect is the caller's problem, not the proxy's.
       if (err instanceof GuardError) throw err
+      // Same for a malformed request (bad header): no proxy is to blame, so none is charged.
+      if (err instanceof InvalidRequestError) throw err
       lastError = err instanceof Error ? err : new Error(String(err))
       if (isInterception(err)) pool.ban(proxy.id)
       else pool.reportFailure(proxy.id, true)
