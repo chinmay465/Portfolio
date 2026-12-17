@@ -5,6 +5,7 @@ import path from 'node:path'
 import express from 'express'
 import type { NextFunction, Request, Response } from 'express'
 import { proxiedFetch, NoProxyError } from './fetcher.ts'
+import { InvalidRequestError } from './httpClient.ts'
 import { GuardError } from './guard.ts'
 import type { GuardOptions } from './guard.ts'
 import type { ProxyPool } from './pool.ts'
@@ -85,7 +86,7 @@ function parseHeaders(raw: unknown): Record<string, string> | string {
 }
 
 function errorStatus(err: unknown): number {
-  if (err instanceof GuardError) return 400
+  if (err instanceof GuardError || err instanceof InvalidRequestError) return 400
   if (err instanceof NoProxyError) return 503
   return 502
 }
