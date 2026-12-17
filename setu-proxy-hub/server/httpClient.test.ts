@@ -76,7 +76,8 @@ describe('requestViaProxy with an invalid header', () => {
     let connects = 0
     proxy.on('connect', () => connects++)
     const url = new URL(`http://127.0.0.1:${port(target)}/gzip`)
-    for (const headers of [{ 'bad name': 'x' }, { 'X-Test': 'a\r\nB: c' }]) {
+    const bad: Record<string, string>[] = [{ 'bad name': 'x' }, { 'X-Test': 'a\r\nB: c' }]
+    for (const headers of bad) {
       await expect(requestViaProxy({ host: '127.0.0.1', port: port(proxy) }, url, { headers, timeoutMs: 2000 })).rejects.toBeInstanceOf(InvalidRequestError)
     }
     expect(connects).toBe(0)
