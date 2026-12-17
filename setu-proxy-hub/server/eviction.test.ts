@@ -220,7 +220,7 @@ describe('target statuses are not proxy failures', () => {
 })
 
 describe('invalid request headers', () => {
-  const badHeaders = [{ 'bad name': 'x' }, { 'X-Test': 'line\r\nInjected: 1' }]
+  const badHeaders: Record<string, string>[] = [{ 'bad name': 'x' }, { 'X-Test': 'line\r\nInjected: 1' }]
 
   it('are rejected before any tunnel is opened and never count against a proxy', async () => {
     const pool = makePool()
