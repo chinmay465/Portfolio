@@ -27,7 +27,7 @@ describe('VisitorStore', () => {
     const { rows } = await db.query<{ n: number; sessions: number; landing_path: string }>(
       'SELECT count(*) OVER ()::int AS n, sessions, landing_path FROM visitors',
     )
-    expect(rows).toEqual([{ n: 1, sessions: 3, landing_path: '/' }])
+    expect(rows).toEqual([{ n: 1, sessions: 2, landing_path: '/' }])
   })
 
   it('counts unique visitors by IST day', async () => {
@@ -46,6 +46,35 @@ describe('VisitorStore', () => {
       { label: 'desktop', visitors: 2 },
       { label: 'mobile', visitors: 1 },
     ])
+  })
+})
+
+describe('VisitorStore sessions', () => {
+  const visit = { id: A, path: '/', referrer: null, device: 'desktop' as const }
+  const sessionsAfter = async (...times: string[]) => {
+    const own = await openDb(undefined, 'memory://')
+    const s = new VisitorStore(own)
+    await s.migrate()
+    for (const t of times) await s.record(visit, new Date(t))
+    const { rows } = await own.query<{ sessions: number }>('SELECT sessions FROM visitors')
+    const { returning } = await s.stats(7, new Date('2026-12-03T00:00:00Z'))
+    await own.close()
+    return { sessions: rows[0].sessions, returning }
+  }
+
+  it('does not count a second tab a minute later as returning', async () => {
+    expect(await sessionsAfter('2026-12-01T06:00:00Z', '2026-12-01T06:01:00Z')).toEqual({ sessions: 1, returning: 0 })
+  })
+
+  it('counts a visit a day later as returning', async () => {
+    expect(await sessionsAfter('2026-12-01T06:00:00Z', '2026-12-02T06:00:00Z')).toEqual({ sessions: 2, returning: 1 })
+  })
+
+  it('measures the gap from the last beacon, so steady activity stays one session', async () => {
+    expect(
+      await sessionsAfter('2026-12-01T06:00:00Z', '2026-12-01T06:25:00Z', '2026-12-01T06:50:00Z'),
+    ).toEqual({ sessions: 1, returning: 0 })
+    expect(await sessionsAfter('2026-12-01T06:00:00Z', '2026-12-01T06:31:00Z')).toEqual({ sessions: 2, returning: 1 })
   })
 })
 
