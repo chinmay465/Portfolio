@@ -4,7 +4,7 @@ The fake is built from the snapshot, then altered the way the real world drifts:
 a train withdrawn, a train that no longer runs daily, and a brand-new train.
 """
 
-from datetime import date
+from datetime import date, timedelta
 
 import httpx
 import pytest
@@ -426,6 +426,78 @@ def test_seat_class_per_leg(api_with_live):
     r = api_with_live.post("/api/seats", json={"quota": "GN", "legs": legs}).json()["results"]
     assert [x["cls"] for x in r] == ["SL", "2S"] and [x["checked_cls"] for x in r] == ["SL", "2S"]
     assert [c["classCode"] for c in SEAT_CALLS] == ["SL", "2S"] or sorted(c["classCode"] for c in SEAT_CALLS) == ["2S", "SL"]
+
+
+@pytest.fixture
+def seat_api(tmp_path, monkeypatch):
+    """The API plus the fake RailRadar behind it, so a test can count upstream calls."""
+    fake = Fake()
+    rr = client_for(fake, tmp_path)
+    monkeypatch.setattr(main, "live", lambda: rr)
+    return TestClient(main.app), fake
+
+
+def _seat_leg(day, **extra):
+    return {"train": "17307", "from": "SBC", "to": "SUR", "date": day, **extra}
+
+
+def test_seats_refuses_more_than_20_legs_before_any_upstream_call(seat_api):
+    api, fake = seat_api
+    legs = [_seat_leg((date(2026, 10, 20) + timedelta(days=i)).isoformat()) for i in range(21)]
+    r = api.post("/api/seats", json={"cls": "3A", "legs": legs})
+    assert r.status_code == 400 and "20 legs" in r.json()["detail"]
+    assert fake.calls == 0
+
+
+def test_seats_accepts_exactly_20_legs(seat_api):
+    api, fake = seat_api
+    legs = [_seat_leg((date(2026, 10, 20) + timedelta(days=i)).isoformat()) for i in range(20)]
+    r = api.post("/api/seats", json={"cls": "3A", "legs": legs})
+    assert r.status_code == 200 and len(r.json()["results"]) == 20
+
+
+@pytest.mark.parametrize("body", [
+    {"cls": "ZZ", "legs": [_seat_leg("2026-10-20")]},
+    {"cls": "3A", "legs": [_seat_leg("2026-10-20", cls="XX")]},
+])
+def test_seats_refuses_unknown_class_before_any_upstream_call(seat_api, body):
+    api, fake = seat_api
+    r = api.post("/api/seats", json=body)
+    assert r.status_code == 400 and "Unknown class" in r.json()["detail"]
+    assert fake.calls == 0
+
+
+def test_seats_still_accepts_a_lowercase_class(seat_api):
+    api, _ = seat_api
+    r = api.post("/api/seats", json={"cls": "sl", "legs": [_seat_leg("2026-10-20")]})
+    assert r.status_code == 200 and r.json()["results"][0]["cls"] == "SL"
+
+
+def test_seats_refuses_a_past_leg_date(seat_api):
+    api, fake = seat_api
+    r = api.post("/api/seats", json={"legs": [_seat_leg("2026-10-18")]})
+    assert r.status_code == 400 and "in the past" in r.json()["detail"]
+    assert fake.calls == 0
+
+
+def test_seats_refuses_a_date_before_its_booking_window_opens(seat_api):
+    api, fake = seat_api
+    # 17307 leaves SBC on day 1, so general booking for 2027-01-15 opens 60 days earlier, on 2026-11-16.
+    r = api.post("/api/seats", json={"legs": [_seat_leg("2027-01-15")]})
+    assert r.status_code == 400 and "opens 2026-11-16" in r.json()["detail"]
+    assert fake.calls == 0
+
+
+def test_booking_window_is_counted_from_the_origin_date(seat_api):
+    api, fake = seat_api
+    # Today is pinned to 2026-10-19, so a leg whose origin date is 2026-12-18 or earlier is open.
+    assert api.post("/api/seats", json={"legs": [_seat_leg("2026-12-18")]}).status_code == 200
+    before = fake.calls
+    assert api.post("/api/seats", json={"legs": [_seat_leg("2026-12-19")]}).status_code == 400
+    assert fake.calls == before
+    # 12627 boards at BPL on its second day, so its origin is 2026-12-18 and the window is open.
+    day_two = {"train": "12627", "from": "BPL", "to": "SBC", "date": "2026-12-19"}
+    assert api.post("/api/seats", json={"legs": [day_two]}).status_code == 200
 
 
 def test_unreadable_response_is_a_live_error_and_not_cached(tmp_path):
