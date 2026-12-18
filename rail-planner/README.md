@@ -47,6 +47,7 @@ An alternate is either a direct train from or to a nearby station, or a route wi
 - Cost control: each leg is one API request, cached for 15 minutes (`SEATS_TTL`). Only the first N routes are checked automatically (**Auto-check first**, default 3, 0 turns it off). If the filter hides some, the next ones are checked, up to about 3×N routes per search. Other routes have a "Check seats" button, "Check seats for the next 10" covers the next ten unchecked routes, and "Refresh" skips the cache.
 - Rate limits: RailRadar answers HTTP 429 both for per-second limits and for the monthly quota. After a rate-limit 429 the client pauses every call (honouring `Retry-After`, otherwise 1 → 2 → 4 s) and retries up to 3 times. It runs at most 2 calls in parallel (`RAILRADAR_CONCURRENCY`). A quota message stops all calls until next month. RailRadar's own error text is shown in the UI.
 - `GET /api/seats?train=17307&from=SBC&to=SUR&date=2026-10-20&cls=3A&quota=GN` checks one leg.
+- `POST /api/seats` takes at most 20 legs per request, each with a known class code and a date that isn't in the past and whose general booking is already open (60 days before the train leaves its origin). Breaking any of these gets a 400 before RailRadar is called, so it costs no quota.
 - Statuses come from RailRadar, not directly from IRCTC, so confirm on IRCTC or RailOne before paying.
 
 **Live running status** (needs `RAILRADAR_API_KEY`), from RailRadar's `GET /v1/trains/{number}/live`
