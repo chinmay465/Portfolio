@@ -9,6 +9,8 @@ const RANK: Record<SeatCategory, number> = { available: 0, rac: 1, unknown: 2, w
 /** Cheapest first (typical fare order); "Best" walks it backwards. */
 export const FARE_ORDER = ["2S", "SL", "FC", "3E", "CC", "3A", "2A", "EC", "1A"];
 const BERTHS = new Set(["SL", "FC", "3E", "3A", "2A", "1A"]);
+/** The API takes at most this many legs per request (MAX_SEAT_LEGS in backend/app/main.py). */
+const SEAT_BATCH = 20;
 // When we don't know a train's classes, offer the classes most long-distance trains carry.
 const UNKNOWN_CLASSES = ["SL", "3A", "2A"];
 
@@ -57,6 +59,9 @@ export function journeySeat(j: Journey, seats: Record<string, SeatState>, choice
   return worst;
 }
 
+/** The API refuses legs whose general booking window hasn't opened (or has passed), so don't ask for them. */
+const windowOpen = (leg: Leg) => leg.booking_windows.find((w) => w.kind === "general")?.status === "open";
+
 export function isBookable(s: SeatResult, racOk: boolean): boolean {
   return s.category === "available" || (racOk && s.category === "rac") || s.category === "unknown";
 }
@@ -74,6 +79,7 @@ export function useSeats() {
     for (const p of picks) {
       if (inflight.current.has(p.key) || send.some((t) => t.key === p.key)) continue;
       if (!fresh && known.current[p.key]) continue;
+      if (!windowOpen(p.leg)) continue;
       send.push(p);
     }
     if (!send.length) return;
@@ -83,38 +89,43 @@ export function useSeats() {
       return next;
     });
     send.forEach((p) => inflight.current.add(p.key));
-    const legs: SeatLegReq[] = send.map(({ leg, cls }) => ({
-      train: leg.train.number,
-      from: leg.from.code,
-      to: leg.to.code,
-      date: legDate(leg),
-      cls,
-      classes: leg.train.classes.length ? leg.train.classes : undefined,
-    }));
-    const clear = () =>
-      setSeats((prev) => {
-        const next = { ...prev };
-        send.forEach((p) => next[p.key] === "loading" && delete next[p.key]);
-        return next;
-      });
-    try {
-      const res = await api.seats(quota, legs, fresh);
-      if (res.source === null) {
-        setUsage({ error: res.message });
+
+    // One API request per batch, in order; each batch settles (or fails) on its own.
+    for (let i = 0; i < send.length; i += SEAT_BATCH) {
+      const part = send.slice(i, i + SEAT_BATCH);
+      const legs: SeatLegReq[] = part.map(({ leg, cls }) => ({
+        train: leg.train.number,
+        from: leg.from.code,
+        to: leg.to.code,
+        date: legDate(leg),
+        cls,
+        classes: leg.train.classes.length ? leg.train.classes : undefined,
+      }));
+      const clear = () =>
+        setSeats((prev) => {
+          const next = { ...prev };
+          part.forEach((p) => next[p.key] === "loading" && delete next[p.key]);
+          return next;
+        });
+      try {
+        const res = await api.seats(quota, legs, fresh);
+        if (res.source === null) {
+          setUsage({ error: res.message });
+          clear();
+        } else {
+          setUsage({ month: res.month_requests });
+          setSeats((prev) => {
+            const next = { ...prev };
+            for (const r of res.results) next[seatKey(r.train, r.from, r.to, r.date, r.cls, r.quota)] = r;
+            return next;
+          });
+        }
+      } catch (e) {
+        setUsage((u) => ({ ...u, error: (e as Error).message }));
         clear();
-        return;
+      } finally {
+        part.forEach((p) => inflight.current.delete(p.key));
       }
-      setUsage({ month: res.month_requests });
-      setSeats((prev) => {
-        const next = { ...prev };
-        for (const r of res.results) next[seatKey(r.train, r.from, r.to, r.date, r.cls, r.quota)] = r;
-        return next;
-      });
-    } catch (e) {
-      setUsage((u) => ({ ...u, error: (e as Error).message }));
-      clear();
-    } finally {
-      send.forEach((p) => inflight.current.delete(p.key));
     }
   }, []);
 
