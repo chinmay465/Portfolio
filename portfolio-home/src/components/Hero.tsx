@@ -15,16 +15,24 @@ export default function Hero() {
   const { reduced, health } = useSite()
   const [skill, setSkill] = useState(0)
   const [paused, setPaused] = useState(false)
+  const [held, setHeld] = useState(false) // keyboard focus is inside the dock
+  const [spoken, setSpoken] = useState('') // caption for screen readers: only what the user chose
   const dockRef = useRef<HTMLUListElement>(null)
   const [focus, setFocus] = useState<ProjectId | null>(null)
   const primary = useMagnetic<HTMLAnchorElement>(0.3)
   const secondary = useMagnetic<HTMLAnchorElement>(0.3)
 
   useEffect(() => {
-    if (reduced || focus || paused) return
+    if (reduced || focus || paused || held) return
     const t = setInterval(() => setSkill((c) => (c + 1) % heroSkills.length), CYCLE_MS)
     return () => clearInterval(t)
-  }, [reduced, focus, paused, skill])
+  }, [reduced, focus, paused, held, skill])
+
+  /** A change the user made (focus, hover, click): shown, and announced. */
+  const pick = (i: number) => {
+    setSkill(i)
+    setSpoken(heroSkills[i].detail)
+  }
 
   // On narrow screens the chips scroll sideways: keep the current one in view.
   useEffect(() => {
@@ -48,8 +56,11 @@ export default function Hero() {
       <div className="hero-field" style={{ '--accent': word.accent } as React.CSSProperties}>
         <GlyphField word={word.glyph} accent={word.accent} reduced={reduced} label={`${word.glyph}. ${word.caption}`} />
         <div className="skill-board">
-          <p className="skill-caption" aria-live="polite">
+          <p className="skill-caption" aria-hidden="true">
             <span key={word.caption}>{word.caption}</span>
+          </p>
+          <p className="sr-only" aria-live="polite">
+            {spoken}
           </p>
           <ul
             ref={dockRef}
@@ -57,6 +68,10 @@ export default function Hero() {
             aria-label="Skills"
             onPointerEnter={() => setPaused(true)}
             onPointerLeave={() => setPaused(false)}
+            onFocus={() => setHeld(true)}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) setHeld(false)
+            }}
           >
             {heroSkills.map((sk, i) => {
               const on = !focus && i === skill
@@ -67,16 +82,16 @@ export default function Hero() {
                     className={on ? 'on' : undefined}
                     aria-pressed={on}
                     style={{ '--accent': sk.accent } as React.CSSProperties}
-                    onPointerEnter={() => setSkill(i)}
-                    onFocus={() => setSkill(i)}
-                    onClick={() => setSkill(i)}
+                    onPointerEnter={() => pick(i)}
+                    onFocus={() => pick(i)}
+                    onClick={() => pick(i)}
                   >
                     {sk.label}
                     {on && !reduced && (
                       <i
                         className="skill-timer"
                         key={skill}
-                        style={{ animationDuration: `${CYCLE_MS}ms`, animationPlayState: paused ? 'paused' : 'running' }}
+                        style={{ animationDuration: `${CYCLE_MS}ms`, animationPlayState: paused || held ? 'paused' : 'running' }}
                         aria-hidden="true"
                       />
                     )}
