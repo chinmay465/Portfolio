@@ -29,6 +29,12 @@ TT = StaticTimetable()
 TUESDAY = date(2026, 10, 20)
 assert TUESDAY.weekday() == 1
 
+
+@pytest.fixture(autouse=True)
+def pin_today(monkeypatch):
+    """The fixture world is October 2026; pin "today" so the seat booking-window check doesn't depend on the real clock."""
+    monkeypatch.setattr(main, "today_ist", lambda: date(2026, 10, 19))
+
 WITHDRAWN = "16530"  # SBC-PUNE direct in the snapshot
 NOT_TUESDAY = "11014"  # SBC-PUNE direct; make it Mon/Thu only
 NEW_TRAIN = {"number": "20671", "name": "Test Vande Bharat", "type": "Vande Bharat", "runDays": ["tue", "sun"]}
