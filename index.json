@@ -1,0 +1,27 @@
+{
+ "version": 1,
+ "updatedAt": "2026-12-19T09:22:25.244Z",
+ "source": "https://gr.maharashtra.gov.in/1145/Government-Resolutions",
+ "days": [
+  {
+   "date": "2026-12-17",
+   "count": 67,
+   "file": "days/2026-12-17.json"
+  },
+  {
+   "date": "2026-12-16",
+   "count": 13,
+   "file": "days/2026-12-16.json"
+  }
+ ],
+ "lastRun": {
+  "at": "2026-12-19T09:22:25.244Z",
+  "pages": 15,
+  "rowsSeen": 150,
+  "newItems": 80,
+  "warnings": [
+   "Stopped after 15 pages.",
+   "70 newer GRs left for the next run."
+  ]
+ }
+}
