@@ -195,10 +195,13 @@ def multi_search(
                         if not runs(o, 0) or o.dep % 1440 < earliest_dep:
                             continue
                         day, changes = 0, 0
-                    elif o.train.number == cur[0].train.number:
-                        # Stay on the same run; only worth modelling right after a via station,
-                        # and not when you planned to stop there.
-                        if not just_hit_via or o.dep < cur[0].arr or via_stays.get(st.station, 0) > 0:
+                    elif o.train.number == cur[0].train.number and not (
+                        just_hit_via and via_stays.get(st.station, 0) > 0
+                    ):
+                        # Stay on the same run; only worth modelling right after a via station.
+                        # After a planned stop there, the same train number is a new boarding on a
+                        # later run and is handled as a change below.
+                        if not just_hit_via or o.dep < cur[0].arr:
                             continue
                         day, changes = cur[1] + (o.dep // 1440 - cur[0].dep // 1440), st.changes
                     else:
@@ -252,13 +255,20 @@ def multi_search(
 
 
 def _merge(legs: list) -> list:
-    """Join consecutive legs on the same train run (stayed on through a via station)."""
+    """Join consecutive legs on the same train run (stayed on through a via station).
+
+    Two legs of one train number on different runs (a planned stop, then the next day's train)
+    stay separate.
+    """
     from .search import Leg  # local import to avoid a cycle
+
+    def run_date(leg) -> date:  # the date this run leaves the train's origin
+        return leg.board_date - timedelta(days=leg.dep // 1440)
 
     out = [legs[0]]
     for leg in legs[1:]:
         prev = out[-1]
-        if leg.train.number == prev.train.number and leg.dep >= prev.arr:
+        if leg.train.number == prev.train.number and leg.dep >= prev.arr and run_date(leg) == run_date(prev):
             out[-1] = Leg(
                 prev.train, prev.from_code, leg.to_code, prev.dep, leg.arr, prev.km + leg.km, prev.board_date,
                 passes=(*prev.passes, prev.to_code, *leg.passes),
