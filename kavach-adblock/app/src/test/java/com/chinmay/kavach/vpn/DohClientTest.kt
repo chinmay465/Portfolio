@@ -11,6 +11,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
+import java.util.Collections
 import kotlin.concurrent.thread
 
 class DohClientTest {
@@ -45,6 +47,48 @@ class DohClientTest {
                 val head = "HTTP/1.1 $status X\r\nContent-Type: $type\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n"
                 s.getOutputStream().apply { write(head.toByteArray()); write(body); flush() }
             }
+        }
+        return "http://127.0.0.1:${server.localPort}/dns-query"
+    }
+
+    /** Answers every request with [status]/[type]/[body]; counts the requests in [hits]. */
+    private fun serveForever(status: Int, type: String, body: ByteArray, hits: MutableList<Unit>): String {
+        val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        servers += server
+        thread(isDaemon = true) {
+            while (true) {
+                val s = try { server.accept() } catch (_: IOException) { break }
+                s.use {
+                    val input = s.getInputStream()
+                    var len = 0
+                    readLine(input) // request line
+                    while (true) {
+                        val line = readLine(input)
+                        if (line.isEmpty()) break
+                        val (k, v) = line.split(":", limit = 2)
+                        if (k.trim().equals("content-length", ignoreCase = true)) len = v.trim().toInt()
+                    }
+                    var read = 0
+                    while (read < len) {
+                        val n = input.read(ByteArray(len - read))
+                        if (n < 0) break
+                        read += n
+                    }
+                    hits += Unit
+                    val head = "HTTP/1.1 $status X\r\nContent-Type: $type\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+                    s.getOutputStream().apply { write(head.toByteArray()); write(body); flush() }
+                }
+            }
+        }
+        return "http://127.0.0.1:${server.localPort}/dns-query"
+    }
+
+    /** Accepts connections and never answers, like a DoH server that has stalled; counts connections. */
+    private fun serveStalled(connections: MutableList<Socket>): String {
+        val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        servers += server
+        thread(isDaemon = true) {
+            while (true) connections += try { server.accept() } catch (_: IOException) { break }
         }
         return "http://127.0.0.1:${server.localPort}/dns-query"
     }
@@ -86,6 +130,64 @@ class DohClientTest {
 
         assertArrayEquals(answer, result)
         assertEquals(1, seen.size)
+    }
+
+    @Test
+    fun skipsStalledEndpointOnNextQuery() {
+        val stalledConns = Collections.synchronizedList(mutableListOf<Socket>())
+        val goodHits = Collections.synchronizedList(mutableListOf<Unit>())
+        val stalled = serveStalled(stalledConns)
+        val good = serveForever(200, "application/dns-message", answer, goodHits)
+        val client = DohClient(listOf(stalled, good), 1_500, requireHttps = false)
+
+        try {
+            assertArrayEquals(answer, client.resolve(query)) // waits out the stalled endpoint once
+
+            val start = System.nanoTime()
+            assertArrayEquals(answer, client.resolve(query))
+            val tookMs = (System.nanoTime() - start) / 1_000_000
+            assertTrue("second query took $tookMs ms", tookMs < 1_000)
+            assertEquals(1, stalledConns.size)
+            assertEquals(2, goodHits.size)
+        } finally {
+            stalledConns.forEach { it.close() }
+        }
+    }
+
+    @Test
+    fun retriesFailedEndpointAfterBackoff() {
+        val brokenHits = Collections.synchronizedList(mutableListOf<Unit>())
+        val broken = serveForever(500, "text/plain", "nope".toByteArray(), brokenHits)
+        val good = serveForever(200, "application/dns-message", answer, mutableListOf())
+        var now = 0L
+        val client = DohClient(listOf(broken, good), 2_000, 2_000, 30_000, requireHttps = false, nowMs = { now })
+
+        client.resolve(query)
+        assertEquals(1, brokenHits.size)
+
+        now += 29_000
+        client.resolve(query)
+        assertEquals("still backing off", 1, brokenHits.size)
+
+        now += 2_000
+        client.resolve(query)
+        assertEquals("re-checked once the backoff is over", 2, brokenHits.size)
+    }
+
+    @Test
+    fun triesFailedEndpointsWhenAllHaveFailed() {
+        val brokenHits = Collections.synchronizedList(mutableListOf<Unit>())
+        val broken = serveForever(500, "text/plain", "nope".toByteArray(), brokenHits)
+        val client = DohClient(listOf(broken), 2_000, requireHttps = false)
+
+        repeat(2) {
+            try {
+                client.resolve(query)
+                fail("expected IOException")
+            } catch (_: IOException) {
+            }
+        }
+        assertEquals(2, brokenHits.size)
     }
 
     @Test
