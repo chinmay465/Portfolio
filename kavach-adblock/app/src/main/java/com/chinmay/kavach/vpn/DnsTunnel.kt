@@ -2,6 +2,7 @@ package com.chinmay.kavach.vpn
 
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
@@ -12,7 +13,6 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
 /**
@@ -31,7 +31,7 @@ class DnsTunnel(
 
     private val input = FileInputStream(tun.fileDescriptor)
     private val output = FileOutputStream(tun.fileDescriptor)
-    private val forwarders: ExecutorService = Executors.newFixedThreadPool(8)
+    private val forwarders: ExecutorService = newForwarderPool(FORWARDER_THREADS, FORWARD_QUEUE_SIZE)
 
     // Closing the write end wakes the poll() loop so we can stop cleanly.
     private val wakePipe: Array<FileDescriptor> = Os.pipe()
@@ -94,14 +94,17 @@ class DnsTunnel(
         }
 
         AdBlockState.onQuery(domain, wasBlocked = false)
+        val queuedAt = SystemClock.elapsedRealtime()
         try {
-            forwarders.execute { forward(query) }
+            forwarders.execute { forward(query, queuedAt) }
         } catch (_: RejectedExecutionException) {
             // Shutting down.
         }
     }
 
-    private fun forward(query: Packets.DnsQuery) {
+    private fun forward(query: Packets.DnsQuery, queuedAt: Long) {
+        // The app's resolver has already given up on this one or sent it again.
+        if (isStale(queuedAt, SystemClock.elapsedRealtime(), STALE_QUERY_MS)) return
         val response = try {
             doh.resolve(query.dnsPayload())
         } catch (_: IOException) {
@@ -129,5 +132,10 @@ class DnsTunnel(
 
     private companion object {
         const val TAG = "KavachDns"
+        const val FORWARDER_THREADS = 8
+        const val FORWARD_QUEUE_SIZE = 128
+
+        /** Android's resolver waits about 5 s per attempt; a query older than this isn't worth sending. */
+        const val STALE_QUERY_MS = 4_000L
     }
 }
