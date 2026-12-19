@@ -2,7 +2,7 @@
   "expo": {
     "name": "Gad Passport",
     "slug": "gad-passport",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "gadpassport",
@@ -19,8 +19,14 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.chinmay465.gadpassport",
-      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
-      "blockedPermissions": ["ACCESS_BACKGROUND_LOCATION"]
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ],
+      "blockedPermissions": [
+        "ACCESS_BACKGROUND_LOCATION"
+      ],
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png",
