@@ -17,12 +17,14 @@ export default function ProjectDetail() {
   const p = projects[i]
   usePageMeta(p ? p.name : 'Not found', p ? `${p.name}: ${p.tagline}` : 'This project does not exist.')
   const hasDemo = Boolean(p?.demo)
-  // "Try the demo" links land on the demo.
+  const hasExplainer = Boolean(p?.explainer)
+  // "Try the demo" and "How it works" links land on their section.
   useEffect(() => {
-    if (hash !== '#demo' || !hasDemo) return
-    const t = setTimeout(() => document.getElementById('demo')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }), 120)
+    const target = hash === '#demo' && hasDemo ? 'demo' : hash === '#how' && hasExplainer ? 'how' : null
+    if (!target) return
+    const t = setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }), 120)
     return () => clearTimeout(t)
-  }, [hash, hasDemo, reduced])
+  }, [hash, hasDemo, hasExplainer, reduced])
   if (!p) return <NotFound />
 
   const prev = projects[(i - 1 + projects.length) % projects.length]
@@ -54,6 +56,18 @@ export default function ProjectDetail() {
           <Suspense fallback={<div className="sd-phone" aria-hidden="true" />}>
             <SwarDemo reduced={reduced} />
           </Suspense>
+        </section>
+      )}
+      {p.explainer && (
+        <section id="how" className="sec sec-tight how" aria-labelledby="how-title" style={{ '--accent': p.accent } as React.CSSProperties}>
+          <h2 id="how-title">How it works</h2>
+          <p>{p.explainer.intro}</p>
+          <ol>
+            {p.explainer.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <small>{p.explainer.note}</small>
         </section>
       )}
       <nav className="sec sec-tight pager" aria-label="More projects">

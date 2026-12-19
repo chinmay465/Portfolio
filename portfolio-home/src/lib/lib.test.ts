@@ -42,8 +42,8 @@ describe('format', () => {
 describe('projects', () => {
   it('links every public project to its folder, and every web app to its live URL', () => {
     for (const p of projects) {
-      if (p.demo) {
-        // Private repository: no source or APK link, an interactive demo instead.
+      if (p.demo || p.explainer) {
+        // Private repository: no source or APK link, a demo or an explainer instead.
         expect(p.code).toBeUndefined()
         expect(p.download).toBeUndefined()
         continue
@@ -62,10 +62,17 @@ describe('projects', () => {
     expect(swar?.demo).toBe(true)
     expect(JSON.stringify(swar)).not.toContain('github.com')
   })
+  it('keeps Rakshak private: an explainer, no repository or APK link', () => {
+    const rakshak = projects.find((p) => p.id === 'rakshak')
+    expect(rakshak?.explainer?.steps.length).toBeGreaterThan(0)
+    expect(rakshak?.demo).toBeUndefined()
+    expect(JSON.stringify(rakshak)).not.toContain('github.com')
+  })
   it('only pings projects that have a live URL', () => {
     expect(webProjects.map((p) => p.id)).toEqual(['rail', 'bachat', 'ekatra', 'ank', 'nirnay', 'gad', 'shodh', 'setu'])
     expect(projects.map((p) => p.id)).toContain('kavach')
     expect(projects.map((p) => p.id)).toContain('swar')
+    expect(projects.map((p) => p.id)).toContain('rakshak')
   })
 })
 
