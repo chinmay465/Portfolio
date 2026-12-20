@@ -30,6 +30,8 @@ export interface PastebinOptions {
 
 /** Paste keys remembered, so a later poll never downloads the same body again. */
 export const READ_MEMORY = 1000
+/** Each paste body fetch, headers and body together, gives up after this long. */
+export const ITEM_TIMEOUT_MS = 20_000
 
 /** Whole number within [min, max], or `fallback` when `value` isn't a number. */
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
@@ -86,21 +88,28 @@ export function createPastebinProvider(opts: PastebinOptions = {}, fetchImpl: ty
 
       const out: Paste[] = []
       for (const it of todo) {
-        let content = ''
         try {
-          const r = await fetchImpl(`${ITEM_URL}?i=${encodeURIComponent(it.key)}`, { headers, signal: AbortSignal.timeout(20_000) })
-          if (r.ok) content = await r.text()
+          const r = await fetchImpl(`${ITEM_URL}?i=${encodeURIComponent(it.key)}`, { headers, signal: AbortSignal.timeout(ITEM_TIMEOUT_MS) })
+          // Rate limited or a server error: try this paste again next poll.
+          if (r.status === 429 || r.status >= 500) continue
+          // Any other error answer is final. Don't emit an empty paste, or the
+          // poller would mark it seen without ever reading its text.
+          if (!r.ok) {
+            remember(it.key)
+            continue
+          }
+          const content = await r.text()
+          remember(it.key)
+          out.push({
+            id: it.key,
+            title: it.title || '(untitled)',
+            url: it.full_url ?? null,
+            content,
+            timestamp: Number(it.date) > 0 ? Number(it.date) * 1000 : Date.now(),
+          })
         } catch {
-          // keep the metadata even if the body fetch failed
+          // Network failure, timeout or a cut-off body: tried again next poll.
         }
-        remember(it.key)
-        out.push({
-          id: it.key,
-          title: it.title || '(untitled)',
-          url: it.full_url ?? null,
-          content,
-          timestamp: Number(it.date) > 0 ? Number(it.date) * 1000 : Date.now(),
-        })
       }
       return out
     },
