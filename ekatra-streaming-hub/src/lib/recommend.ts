@@ -135,14 +135,15 @@ export function recommend(
     if (seen.has(t.id) || !onServices(t, services) || !matches(t, filter)) continue
     const vec = vectorize(t)
     const quality = t.rating !== undefined ? t.rating / 10 : t.popularity
+    // Applies with or without likes, so a lone dislike still pushes similar titles down.
+    const avoid = negatives.reduce((m, n) => Math.max(m, cosine(n, vec)), 0)
     let score: number
     let reason: Reason
     if (profile.size === 0) {
-      score = 0.7 * t.popularity + 0.3 * quality
+      score = 0.7 * t.popularity + 0.3 * quality - 0.3 * avoid
       reason = { type: 'popular', provider: firstOn(t, services) }
     } else {
       const taste = cosine(profile, vec)
-      const avoid = negatives.reduce((m, n) => Math.max(m, cosine(n, vec)), 0)
       score = 0.7 * taste + 0.2 * t.popularity + 0.1 * quality - 0.3 * avoid
       reason = explain(vec, seeds) ?? { type: 'popular', provider: firstOn(t, services) }
     }
