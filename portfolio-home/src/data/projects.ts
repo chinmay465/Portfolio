@@ -1,4 +1,4 @@
-export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'ank' | 'nirnay' | 'gad' | 'shodh' | 'setu'
+export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'ank' | 'nirnay' | 'gad' | 'disha' | 'shodh' | 'setu'
 
 export interface Project {
   id: ProjectId
@@ -174,6 +174,24 @@ export const projects: Project[] = [
     live: 'https://gad-passport.onrender.com',
     code: `${repo}/tree/main/gad-passport`,
     accent: '#d9b77e',
+  },
+  {
+    id: 'disha',
+    name: 'Disha',
+    glyph: 'दिशा',
+    meaning: 'direction',
+    tagline: 'A free 24-week course from senior frontend developer to Forward Deployed Engineer, built from real FDE job posts.',
+    points: [
+      'A week-by-week roadmap in seven phases, with your progress saved in the browser',
+      '11 modules with concepts, exercises and checklists, plus about 120 free resources',
+      '7 customer-style portfolio projects and 50 interview questions modelled on reported Palantir, OpenAI and Anthropic loops',
+      '15 downloadable templates, from a discovery call guide, scoping doc, eval plan and runbook to a STAR story bank and an application tracker, with search and backup',
+    ],
+    stack: ['React 19', 'TypeScript', 'React Router', 'Vite', 'Vitest'],
+    kind: 'Static site',
+    live: 'https://disha-fde-course.onrender.com',
+    code: `${repo}/tree/main/disha-fde-course`,
+    accent: '#ffb347',
   },
   {
     id: 'shodh',

@@ -1312,6 +1312,128 @@ kbd {
   }
 }
 
+/* Disha */
+.vis-disha {
+  background: linear-gradient(160deg, #2a1a06, #120a04 70%);
+}
+.di-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.di-mast {
+  font: 700 30px/1 var(--deva);
+  color: var(--accent);
+}
+.di-week {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.di-path {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin: 14px auto 6px;
+  overflow: visible;
+}
+.di-track,
+.di-done {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.di-track {
+  stroke: var(--line-2);
+  stroke-width: 2;
+  stroke-dasharray: 4 6;
+}
+.di-done {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.di-mark circle {
+  fill: #120a04;
+  stroke: var(--line-2);
+  stroke-width: 2;
+  transition: fill 0.4s var(--ease), stroke 0.4s var(--ease);
+}
+.di-mark.done circle,
+.di-mark.now circle {
+  stroke: var(--accent);
+}
+.di-mark.done circle {
+  fill: var(--accent);
+}
+.di-mark text {
+  fill: var(--ink-3);
+  font-size: 11px;
+}
+.di-mark.now text {
+  fill: var(--accent);
+  font-weight: 700;
+}
+.di-mark .di-pulse {
+  fill: color-mix(in srgb, var(--accent) 30%, transparent);
+  stroke: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: di-pulse 1.6s var(--ease) infinite;
+}
+@keyframes di-pulse {
+  from {
+    transform: scale(0.8);
+    opacity: 1;
+  }
+  to {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+.di-goal {
+  fill: var(--accent);
+  opacity: 0.85;
+}
+.di-phase {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  animation: di-in 0.5s var(--ease) both;
+}
+.di-phase span {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.di-phase strong {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+@keyframes di-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .di-mark .di-pulse,
+  .di-phase {
+    animation: none;
+  }
+  .di-mark circle {
+    transition: none;
+  }
+}
+
 /* Bachat */
 .vis-bachat {
   background: linear-gradient(160deg, #1c1a08, #0e0c15 70%);
