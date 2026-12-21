@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import type { Project } from '../data/projects'
+import { offlineLabel, type Project } from '../data/projects'
 import { healthLabel } from '../hooks/usePings'
 import { useSite } from '../context/site'
 import { VISUALS } from './visuals'
@@ -20,7 +20,7 @@ export default function ProjectCard({ project: p, index = 0 }: { project: Projec
   const [scale, setScale] = useState(0.6)
   const Visual = VISUALS[p.id]
   const h = health[p.id]
-  const status = p.live ? (h ? healthLabel(h) : 'Checking') : 'Android app'
+  const status = p.live ? (h ? healthLabel(h) : 'Checking') : offlineLabel(p)
 
   useEffect(() => {
     const el = screenRef.current
@@ -73,7 +73,7 @@ export default function ProjectCard({ project: p, index = 0 }: { project: Projec
           </h3>
           <span className={`pcx-status dot-wrap`} title={status}>
             <i className={`dot dot-${p.live ? (h?.state ?? 'checking') : 'native'}`} aria-hidden="true" />
-            {p.live ? (h?.state === 'online' ? 'Live' : status) : 'Android'}
+            {p.live ? (h?.state === 'online' ? 'Live' : status) : p.kind === 'Android app' ? 'Android' : 'Private'}
           </span>
         </div>
         <p className="pcx-tagline">{p.tagline}</p>

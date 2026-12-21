@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { ProjectId } from '../data/projects'
-import { REPO_URL, projects } from '../data/projects'
+import { REPO_URL, offlineLabel, projects } from '../data/projects'
 import type { Health } from '../hooks/usePings'
 import { healthLabel } from '../hooks/usePings'
 import { education } from '../data/profile'
@@ -74,7 +74,7 @@ export default function ProfileCard({ health, onFocus }: Props) {
             <ul className="pcard-projects">
               {projects.map((p) => {
                 const h = health[p.id]
-                const label = p.live ? (h ? healthLabel(h) : 'Checking') : 'Android app'
+                const label = p.live ? (h ? healthLabel(h) : 'Checking') : offlineLabel(p)
                 return (
                   <li key={p.id}>
                     <Link

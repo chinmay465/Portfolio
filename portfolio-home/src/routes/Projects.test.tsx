@@ -29,9 +29,9 @@ describe('/projects filter', () => {
     expect(selected()).toBe('All')
   })
 
-  it('?type=web shows only the web apps', async () => {
+  it('?type=web shows only the web apps, the private one included', async () => {
     await open('/projects?type=web')
-    expect(cards()).toEqual(names(['rail', 'bachat', 'ekatra', 'ank', 'nirnay', 'gad', 'shodh', 'setu']))
+    expect(cards()).toEqual(names(['rail', 'bachat', 'ekatra', 'disha', 'ank', 'nirnay', 'gad', 'shodh', 'setu']))
     expect(selected()).toBe('Web')
     expect(screen.getByRole('region', { name: 'Web apps' })).toBeTruthy()
   })
@@ -52,7 +52,7 @@ describe('/projects filter', () => {
     await open('/projects')
     const count = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}`) }).querySelector('span')?.textContent
     expect(count('All')).toBe(String(projects.length))
-    expect(count('Web')).toBe('8')
+    expect(count('Web')).toBe('9')
     expect(count('Android')).toBe('3')
   })
 
@@ -60,7 +60,7 @@ describe('/projects filter', () => {
     await open('/projects')
     const coded = projects.filter((p) => p.code).length
     expect(document.body.textContent).toContain(`${coded} of them share`)
-    expect(document.body.textContent).toContain("Swar's code is private")
+    expect(document.body.textContent).toContain('the code for Swar and Disha is private')
   })
 
   it('updates the URL and the cards when a filter is pressed', async () => {

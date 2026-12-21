@@ -1,4 +1,4 @@
-export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'ank' | 'nirnay' | 'gad' | 'shodh' | 'setu'
+export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'disha' | 'ank' | 'nirnay' | 'gad' | 'shodh' | 'setu'
 
 export interface Project {
   id: ProjectId
@@ -11,7 +11,7 @@ export interface Project {
   points: string[]
   stack: string[]
   kind: 'Static site' | 'Node web service' | 'Python web service' | 'Android app'
-  /** Deployed web app. Pinged by the status console. Absent for the Android apps. */
+  /** Deployed web app. Pinged by the status console. Absent for the Android apps and private apps. */
   live?: string
   /** Where to get the Android APK (built by CI). A web app can have one too (Bachat). */
   download?: string
@@ -122,6 +122,25 @@ export const projects: Project[] = [
     accent: '#ff5c8a',
   },
   {
+    id: 'disha',
+    name: 'Disha',
+    glyph: 'दिशा',
+    meaning: 'direction',
+    tagline: 'A private, self-paced course for moving from senior frontend developer to forward deployed engineer.',
+    points: [
+      'A 24-week roadmap of about 295 hours, 11 to 13 hours a week, with coding practice every week',
+      '96 lessons across 11 modules, from Python, SQL and cloud to LLM apps, RAG, evals, system design, customer work and fintech',
+      'Every lesson has diagrams, exercises with hidden solutions, a quiz that keeps your best score and a cheat sheet',
+      '471 Python and SQL examples you can edit and run in the page: Python on Pyodide in a Web Worker, SQL on PGlite',
+      'Shaped by 21 real job posts, with 53 interview questions, 15 document templates, search and dark and light themes',
+      'Progress stays in the browser and nothing leaves it; tested with Vitest and Playwright in GitHub Actions',
+    ],
+    stack: ['React 19', 'TypeScript', 'Vite', 'Pyodide', 'PGlite', 'mermaid', 'Vitest', 'Playwright'],
+    kind: 'Static site',
+    demo: true,
+    accent: '#e879f9',
+  },
+  {
     id: 'ank',
     name: 'Ank',
     glyph: 'अंक',
@@ -212,6 +231,9 @@ export const projects: Project[] = [
     accent: '#b9a4ff',
   },
 ]
+
+/** What to call an app with no live URL: an Android app, or a web app kept private. */
+export const offlineLabel = (p: Project) => (p.kind === 'Android app' ? 'Android app' : 'Private web app')
 
 /** Projects with a live web URL to ping and open. */
 export const webProjects = projects.filter((p): p is Project & { live: string } => Boolean(p.live))

@@ -8,6 +8,7 @@ import ProjectPanel from '../components/ProjectPanel'
 import NotFound from './NotFound'
 
 const SwarDemo = lazy(() => import('../components/demos/SwarDemo'))
+const DishaDemo = lazy(() => import('../components/demos/DishaDemo'))
 
 export default function ProjectDetail() {
   const { id } = useParams()
@@ -53,6 +54,30 @@ export default function ProjectDetail() {
           </div>
           <Suspense fallback={<div className="sd-phone" aria-hidden="true" />}>
             <SwarDemo reduced={reduced} />
+          </Suspense>
+        </section>
+      )}
+      {p.id === 'disha' && (
+        <section id="demo" className="sec sec-tight demo demo-wide" aria-labelledby="demo-title">
+          <div className="demo-copy">
+            <h2 id="demo-title">Try it</h2>
+            <p>
+              A small working copy of Disha, with two weeks of the roadmap and one lesson. The course itself lives in a
+              private repository, so this is the way to see it.
+            </p>
+            <ul>
+              <li>Tick tasks on the roadmap and watch the progress bar move.</li>
+              <li>Open the cosine similarity lesson and press Run on its example.</li>
+              <li>Try the exercise, then show the solution.</li>
+              <li>Answer the quiz and check your score; your best score is kept.</li>
+              <li>Mark the lesson done and it is ticked on the roadmap too.</li>
+            </ul>
+            <small>
+              Code output is worked out ahead of time here. In the course, Python and SQL really run in your browser.
+            </small>
+          </div>
+          <Suspense fallback={<div className="dd-window" aria-hidden="true" />}>
+            <DishaDemo reduced={reduced} />
           </Suspense>
         </section>
       )}
