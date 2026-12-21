@@ -10,7 +10,7 @@ Live: https://disha-fde-course.onrender.com
 - **Modules:** 11 skills (Python, backend APIs, SQL and data, cloud, LLM apps and agents, RAG, evals, system design, FDE craft, interviews, fintech), each with why FDE teams care, what carries over from frontend work, concepts in order, exercises, common mistakes and a "done when" checklist.
 - **Projects:** 7 portfolio projects written as briefs from fictional practice customers, with requirements in priority order, stretch goals, a 5-minute demo outline and a review rubric.
 - **Resources:** about 120 free links (official docs, open courses, free books, talks), filterable by module and type.
-- **Interview prep:** reported loops at Palantir, OpenAI and Anthropic, a decomposition framework, 50 practice questions with approach, signals and traps, and a mock interview plan.
+- **Interview prep:** reported loops at Palantir, OpenAI and Anthropic, a decomposition framework, 53 practice questions with approach, signals and traps, and a mock interview plan.
 - **Career:** resume principles, bullet rewrites, LinkedIn headline and About, outreach messages, and a target company list for India and remote.
 - **Docs:** 15 Markdown templates and a CSV tracker (discovery call guide, scoping doc, eval plan, runbook, postmortem, handover, demo script, STAR bank and more) to read, print or download.
 - **Progress:** every checkbox is saved in the browser's localStorage. Nothing is sent anywhere. Backup and restore as a JSON file.

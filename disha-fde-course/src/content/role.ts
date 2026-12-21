@@ -11,14 +11,14 @@ const A16Z: Source = { label: 'a16z: Services-led growth', url: 'https://a16z.co
 const PYMNTS: Source = { label: 'PYMNTS: FDEs among AI\'s fastest-growing jobs', url: 'https://www.pymnts.com/artificial-intelligence-2/2026/forward-deployed-engineers-emerge-as-one-of-ais-fastest-growing-jobs/' }
 const LEADDEV: Source = { label: 'LeadDev: The reality of being an FDE', url: 'https://leaddev.com/career-development/the-reality-of-being-a-forward-deployed-engineer-fde' }
 const INTERVIEW_KICKSTART: Source = { label: 'Interview Kickstart: FDE skills from job posts', url: 'https://interviewkickstart.com/blogs/articles/forward-deployed-engineer-skills-job-posting-analysis' }
-const HACKERRANK: Source = { label: 'HackerRank FDE posting (YC)', url: 'https://www.ycombinator.com/companies/hackerrank/jobs/6yUyOZa-forward-deployed-engineer' }
+const HACKERRANK: Source = { label: 'HackerRank jobs on YC (FDE post seen 21 Dec 2026, since removed)', url: 'https://www.ycombinator.com/companies/hackerrank/jobs' }
 const LEVELS: Source = { label: 'Levels.fyi: FDE, India', url: 'https://www.levels.fyi/t/software-engineer/title/forward-deployed-engineer/locations/india' }
 const BUILD_FAST: Source = { label: 'Build Fast with AI: FDE salary in India', url: 'https://www.buildfastwithai.com/blogs/forward-deployed-engineer-salary-india' }
 const SCALER: Source = { label: 'Scaler: FDE salary and roles', url: 'https://www.scaler.com/topics/forward-deployed-engineer-salary-roles-responsibilities/' }
 const OPENAI_JD: Source = { label: 'OpenAI FDE posting', url: 'https://openai.com/careers/forward-deployed-engineer-(fde)-sf-san-francisco/' }
 const ANTHROPIC_JD: Source = { label: 'Anthropic FDE posting', url: 'https://job-boards.greenhouse.io/anthropic/jobs/4985877008' }
 const PALANTIR_JD: Source = { label: 'Palantir FDSE posting', url: 'https://jobs.lever.co/palantir/7ea66860-ae93-4139-9388-b7284cb33f37' }
-const DATABRICKS_JD: Source = { label: 'Databricks AI FDE posting', url: 'https://www.databricks.com/company/careers/professional-services-operations/ai-engineer--forward-deployed-engineering-ai-fde-8546367002' }
+const DATABRICKS_JD: Source = { label: 'Databricks FDE posting (the AI FDE post seen 21 Dec 2026 was removed)', url: 'https://www.databricks.com/company/careers/engineering---pipeline/forward-deployed-engineer-8984921002' }
 const RAZORPAY_JD: Source = { label: 'Razorpay FDE posting', url: 'https://job-boards.greenhouse.io/razorpaysoftwareprivatelimited/jobs/4702817005' }
 const NANONETS_JD: Source = { label: 'Nanonets FDE posting', url: 'https://jobs.accel.com/companies/nanonets/jobs/71054302-forward-deployed-engineer' }
 
