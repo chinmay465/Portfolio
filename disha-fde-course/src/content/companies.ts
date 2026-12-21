@@ -43,7 +43,7 @@ export const companies: Company[] = [
     name: 'HackerRank',
     role: 'Forward Deployed Engineer',
     location: 'Bengaluru',
-    fit: 'Discovery, pilots, demos and onsite customer work, with full-stack configure, debug and explain, plus API scripts. The only India post in the research with a posted range: ₹30 to 45 lakh (period not stated). That post has since come down; the link opens HackerRank's current openings. Asks for 3+ years. Ruby is in the stack, which you would need to pick up.',
+    fit: 'Discovery, pilots, demos and onsite customer work, with full-stack configure, debug and explain, plus API scripts. The only India post in the research with a posted range: ₹30 to 45 lakh (period not stated). That post has since come down; the link opens HackerRank\'s current openings. Asks for 3+ years. Ruby is in the stack, which you would need to pick up.',
     stack: ['Python', 'SQL', 'Ruby', 'ATS and developer tools'],
     tier: 2,
     url: 'https://www.ycombinator.com/companies/hackerrank/jobs',
