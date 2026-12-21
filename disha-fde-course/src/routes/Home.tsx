@@ -17,6 +17,7 @@ export default function Home() {
   const current = weeks.find((w) => w.tasks.some((t) => !p.done[t.id])) ?? weeks[weeks.length - 1]
   const started = doneAll > 0
   const left = current.tasks.filter((t) => !p.done[t.id])
+  const weekDone = current.tasks.length - left.length
 
   return (
     <div className="page home">
@@ -79,7 +80,7 @@ export default function Home() {
         </div>
         {left.length > 0 ? (
           <ul className="tasks">
-            {left.slice(0, 4).map((t) => (
+            {current.tasks.map((t) => (
               <TaskRow key={t.id} task={t} />
             ))}
           </ul>
@@ -87,7 +88,9 @@ export default function Home() {
           <p>Every task is done. Well done: keep applying and running mocks.</p>
         )}
         <p className="now-foot">
-          <Link to={`/roadmap#week-${current.n}`}>All of week {current.n}</Link>
+          <Link to={`/roadmap#week-${current.n}`}>
+            Week {current.n} in the roadmap ({weekDone}/{current.tasks.length} done)
+          </Link>
           <span className="muted">Deliverable: {current.deliverable}</span>
         </p>
       </section>
