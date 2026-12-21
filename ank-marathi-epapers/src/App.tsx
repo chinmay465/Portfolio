@@ -3,7 +3,7 @@ import { PaperCard } from './components/PaperCard'
 import { CITIES, PAPERS, type CityId, type Lang, type Paper } from './data/papers'
 import { t } from './i18n'
 import { dayKey, formatDate, matchesQuery, num } from './lib/format'
-import { isAvailableIn, parseIssueDate, toIssueDate } from './lib/links'
+import { chooseIssue, isAvailableIn, storedIssueValue, toIssueDate } from './lib/links'
 import { useOnline } from './lib/online'
 import { useStoredState, type Validator } from './lib/storage'
 
@@ -48,6 +48,7 @@ export default function App() {
   const [city, setCity] = useStoredState<CityId | null>('ank:city', 'pune', isCity)
   const [log, setLog] = useStoredState<ReadLog>('ank:read', { day: '', ids: [] }, isReadLog)
   const [query, setQuery] = useState('')
+  // The picked date, or '' for today's issue. Today is never stored as a date (see storedIssueValue).
   const [issueValue, setIssueValue] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -59,10 +60,7 @@ export default function App() {
   const todayIssue = toIssueDate(now)
   const readIds = log.day === today ? log.ids : []
   const { weekday, date } = formatDate(todayIssue, lang)
-  // Empty or invalid input (or a future date) means "today's issue".
-  const picked = parseIssueDate(issueValue)
-  const issueDate = picked && issueValue <= today ? picked : todayIssue
-  const isToday = !picked || issueValue >= today
+  const { issueDate, isToday } = chooseIssue(issueValue, today, todayIssue)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -248,7 +246,7 @@ export default function App() {
               type="date"
               max={today}
               value={isToday ? today : issueValue}
-              onChange={(e) => setIssueValue(e.target.value)}
+              onChange={(e) => setIssueValue(storedIssueValue(e.target.value, today))}
             />
             {!isToday && (
               <button type="button" className="field__reset" onClick={() => setIssueValue('')}>
