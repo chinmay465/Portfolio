@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PAPERS } from '../data/papers'
-import { isAvailableIn, parseIssueDate, resolveLink } from './links'
+import { dayKey } from './format'
+import { chooseIssue, isAvailableIn, parseIssueDate, resolveLink, storedIssueValue, toIssueDate } from './links'
 
 const paper = (id: string) => PAPERS.find((p) => p.id === id)!
 const date = { y: 2026, m: 11, d: 7 }
@@ -88,5 +89,40 @@ describe('parseIssueDate', () => {
     expect(parseIssueDate('2026-13-01')).toBeNull()
     expect(parseIssueDate('2026-11-7')).toBeNull()
     expect(parseIssueDate('')).toBeNull()
+  })
+})
+
+describe('issue date across IST midnight', () => {
+  // 23:59 IST on 21 Dec 2026, and 00:01 IST on 22 Dec, as instants.
+  const lateOn21 = new Date('2026-12-21T18:29:00Z')
+  const justAfterMidnight = new Date('2026-12-21T18:31:00Z')
+
+  it('keeps today as today after picking it, once the day rolls over', () => {
+    const stored = storedIssueValue('2026-12-21', dayKey(lateOn21))
+    expect(stored).toBe('')
+    expect(chooseIssue(stored, dayKey(lateOn21), toIssueDate(lateOn21))).toEqual({
+      issueDate: { y: 2026, m: 12, d: 21 },
+      isToday: true,
+    })
+    expect(chooseIssue(stored, dayKey(justAfterMidnight), toIssueDate(justAfterMidnight))).toEqual({
+      issueDate: { y: 2026, m: 12, d: 22 },
+      isToday: true,
+    })
+  })
+
+  it('keeps a day picked before today on that day after midnight', () => {
+    const stored = storedIssueValue('2026-12-20', dayKey(lateOn21))
+    expect(stored).toBe('2026-12-20')
+    expect(chooseIssue(stored, dayKey(justAfterMidnight), toIssueDate(justAfterMidnight))).toEqual({
+      issueDate: { y: 2026, m: 12, d: 20 },
+      isToday: false,
+    })
+  })
+
+  it('stores nothing for a future or invalid pick, so it shows today', () => {
+    expect(storedIssueValue('2026-12-22', dayKey(lateOn21))).toBe('')
+    expect(storedIssueValue('2026-02-30', dayKey(lateOn21))).toBe('')
+    expect(storedIssueValue('', dayKey(lateOn21))).toBe('')
+    expect(chooseIssue('2026-12-22', dayKey(lateOn21), toIssueDate(lateOn21)).isToday).toBe(true)
   })
 })
