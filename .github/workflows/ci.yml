@@ -159,12 +159,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Screenshots
         run: npm run screenshots -- screenshots
-      - name: Print screenshots for review (temporary)
-        run: |
-          for f in screenshots/*.png; do
-            case "$f" in *full-*) continue;; esac
-            python3 -c "import sys,base64,zlib;d=open(sys.argv[1],'rb').read();print('SHOT-BEGIN',sys.argv[1]);b=base64.b64encode(zlib.compress(d,9)).decode();[print('SHOT',b[i:i+8000]) for i in range(0,len(b),8000)];print('SHOT-END')" "$f"
-          done
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

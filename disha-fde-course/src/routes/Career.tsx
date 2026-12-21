@@ -13,7 +13,7 @@ export default function Career() {
         lede="Hiring managers read an FDE resume for three things: did you ship to production, did you work with the people who use it, and can you handle ambiguity. Your work already has all three. This page helps you say it."
       >
         <p>
-          <Link to="/docs/resume-fde-guide">Resume guide (download)</Link> · <Link to="/docs/linkedin-fde-kit">LinkedIn kit (download)</Link> ·{' '}
+          <Link to="/docs/resume-fde-guide">Resume guide</Link> · <Link to="/docs/linkedin-fde-kit">LinkedIn kit</Link> ·{' '}
           <Link to="/companies">Target companies</Link>
         </p>
       </PageHead>

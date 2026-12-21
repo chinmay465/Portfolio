@@ -51,6 +51,7 @@ export default function Layout() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false)
       if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement))) {
         e.preventDefault()
         setSearchOpen(true)
@@ -142,7 +143,7 @@ export default function Layout() {
           <Search onClose={() => setSearchOpen(false)} />
         </Suspense>
       )}
-      <ScrollRestoration />
+      <ScrollRestoration getKey={(location) => location.pathname} />
     </>
   )
 }
