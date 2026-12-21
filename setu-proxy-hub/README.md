@@ -51,6 +51,9 @@ Free proxies are run by strangers. Setu is built around that:
   (IPv4 or IPv6, in any spelling such as `2130706433`, `::127.0.0.1` or the 6to4/Teredo/NAT64
   forms of a private IPv4) are refused before any proxy is contacted,
   on every redirect hop too. Names are resolved by the upstream proxy, never by Setu itself.
+- **Credentials stay with their site.** `Authorization`, `Cookie` and `Proxy-*` headers you send to
+  `/api/fetch` are dropped when a redirect changes the scheme, host or port, and they don't come back
+  if a later redirect returns to the first site. Same-site redirects keep them.
 - **Tunnel is loopback-only.** It binds `127.0.0.1` and only allows ports 443/8443 (80 with `SETU_ALLOW_HTTP`).
 - **Public deploys are locked by default.** On Render, `/api/fetch` and `/api/search`
   only work with `SETU_TOKEN`. Without it Setu won't act as an open relay. Relay calls are
