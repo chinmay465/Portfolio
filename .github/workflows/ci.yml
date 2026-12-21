@@ -56,7 +56,7 @@ jobs:
             paths: >-
               / /about /experience /projects /contact
               /projects/rail /projects/kavach /projects/swar /projects/ekatra
-              /projects/ank /projects/nirnay /projects/gad /projects/shodh /projects/setu /no-such-page
+              /projects/ank /projects/nirnay /projects/gad /projects/disha /projects/shodh /projects/setu /no-such-page
           - app: ekatra-streaming-hub
             serve: npx vite preview --port 4300 --strictPort
             paths: /
@@ -75,6 +75,11 @@ jobs:
           - app: gad-passport
             serve: python3 -m http.server 4300 -d dist
             paths: /
+          - app: disha-fde-course
+            serve: npx vite preview --port 4300 --strictPort
+            paths: >-
+              / /role /roadmap /modules /modules/llm-apps /projects /projects/support-agent
+              /resources /interview /career /companies /docs /docs/discovery-call-guide /progress /no-such-page
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -123,6 +128,54 @@ jobs:
           for i in $(seq 1 20); do curl -fs localhost:4173/ > /dev/null && break; sleep 1; done
           curl -fs localhost:4173/ | grep -q '<div id="root">'
           curl -fs localhost:4173/sw.js | grep -q '"./index.html"'
+
+  # Disha: the FDE course site. Screenshots of the main pages (desktop, mobile, light and
+  # dark) are uploaded as an artifact for review. The link check fails only on links that
+  # are clearly gone (404, 410, unknown host); bot walls and timeouts are warnings.
+  disha:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: disha-fde-course
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: disha-fde-course/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Smoke test
+        run: |
+          npx vite preview --port 4310 --strictPort &
+          for i in $(seq 1 20); do curl -fs localhost:4310/ > /dev/null && break; sleep 1; done
+          curl -fs localhost:4310/ | grep -q '<div id="root">'
+          curl -fs localhost:4310/roadmap | grep -q '<div id="root">'
+          curl -fs localhost:4310/docs/study-plan.md | grep -q '24-week'
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Screenshots
+        run: npm run screenshots -- screenshots
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: disha-screenshots
+          path: disha-fde-course/screenshots
+          retention-days: 5
+      - name: Link check
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        run: npm run check-links -- --json link-report.json
+      - name: Upload link report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: disha-link-report
+          path: disha-fde-course/link-report.json
+          retention-days: 5
 
   ekatra:
     runs-on: ubuntu-latest
