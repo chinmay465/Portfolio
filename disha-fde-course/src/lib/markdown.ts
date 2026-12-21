@@ -6,6 +6,10 @@ const escapeHtml = (s: string) =>
 const marked = new Marked({
   gfm: true,
   renderer: {
+    // Task-list boxes are for print and download; on screen a labelled visual box is clearer than a dead input.
+    checkbox({ checked }: Tokens.Checkbox) {
+      return `<span class="md-box${checked ? ' is-checked' : ''}" aria-hidden="true"></span><span class="sr-only">${checked ? 'Done: ' : 'To do: '}</span>`
+    },
     // Docs are our own files, but raw HTML is shown as text anyway so nothing in a doc can run.
     html(token: Tokens.HTML | Tokens.Tag) {
       return escapeHtml(token.text)

@@ -17,7 +17,7 @@ Friday is a buffer. Use it only to catch up, never to get ahead.
 
 - [ ] Read this week's row in the study plan and the module page for this week.
 - [ ] Write the week's deliverable at the top of your learning log in one sentence.
-- [ ] Break the deliverable into 3 to 5 tasks small enough to finish in one session each.
+- [ ] Break the deliverable into 3 to 5 tasks small enough to finish in one session each, and write your hour estimate next to each.
 - [ ] Do the first reading or tutorial session.
 
 ## Tuesday to Thursday: learn by doing
@@ -45,8 +45,9 @@ Friday is a buffer. Use it only to catch up, never to get ahead.
 ## Sunday review (1 hour)
 
 - [ ] Tick the week in the study plan only if the deliverable is pushed.
-- [ ] Answer in your log: what took longer than planned, and why?
+- [ ] Compare actual hours with Monday's estimates. Answer in your log: what took longer than planned, and why?
 - [ ] Answer in your log: what would you explain differently to a customer now?
+- [ ] Write a five-line status update as if to a customer: done, next, risks, asks, and whether the plan date moved. It is practice for the weekly updates FDEs send.
 - [ ] Add one STAR story or one detail to an existing story from this week's work.
 - [ ] Write a short public build note (LinkedIn or a README changelog): what you built, one thing you learned, a link.
 - [ ] Look at next week's row and block the calendar slots now.

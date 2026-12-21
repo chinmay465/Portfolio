@@ -49,6 +49,7 @@ Write it for the person who will own the system after you leave, not for yoursel
 - List every account, API key and service the system depends on, who owns it and where the credentials are stored. Never paste secret values here.
 - List monthly running costs by item (hosting, model API, monitoring) and what drives them up.
 - Confirm every credential has been transferred to the customer or rotated, and your personal access is removed on a stated date.
+- List any copies of customer data outside their environment (exports, test fixtures, screenshots, laptop files) and confirm each is deleted.
 
 ## 7. Known limitations and risks
 
@@ -81,6 +82,7 @@ List improvements in priority order, each with the expected benefit and rough ef
 - [ ] The new owner has rolled back once on their own.
 - [ ] The new owner has run the eval suite and understands the results.
 - [ ] All credentials are owned by the customer, and personal access has an end date.
+- [ ] You hold no copies of customer data outside their environment.
 - [ ] The runbook and this doc live in the customer's own repository or wiki.
 - [ ] A final review call is booked for the end of the support window.
 

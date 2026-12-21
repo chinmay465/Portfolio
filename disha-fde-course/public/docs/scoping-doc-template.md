@@ -93,6 +93,7 @@ Include at least one data risk, one adoption risk (users not trusting it) and on
 
 - Plan a demo at the end of every week.
 - Mark the go or no-go decision point and what it depends on.
+- Estimate each task as a range in hours or days, not a single number. Add time for access requests, data cleaning and customer reviews, and say which assumption would move the dates most.
 
 ## 11. After go-live
 
@@ -109,6 +110,17 @@ List each question, who owns it and the date you need an answer.
 | Name | Role | Decision (approved, approved with changes, not approved) | Date |
 |---|---|---|---|
 | | | | |
+
+## Appendix: weekly status update
+
+Send this to the sponsor at the end of every week, even a quiet one. Keep it under 150 words, so it can be read in one minute.
+
+- **Status:** on track, at risk or off track, in one word, then one sentence on why.
+- **Done this week:** two or three items, each tied to a milestone in section 10.
+- **Next week:** two or three items.
+- **Risks:** anything that could move the plan, with what you are doing about it.
+- **Asks:** decisions or access you need, from whom, and by when.
+- **Plan date:** the current go-live date. If it moved, say from what to what and why.
 
 ---
 

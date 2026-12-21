@@ -4,7 +4,7 @@ Purpose: the whole Disha course on one printable page, so you always know this w
 
 ## How to use this plan
 
-- Budget: about 12 hours a week for 24 weeks, alongside a full-time job. The plan adds up to 289.5 hours.
+- Budget: about 12 hours a week for 24 weeks, alongside a full-time job. The plan adds up to 293 hours.
 - Every week includes about 1.5 hours for 2 to 3 coding problems from the [NeetCode Roadmap](https://neetcode.io/roadmap) or [Grind 75](https://www.techinterviewhandbook.org/grind75/). Solve them in Python from Week 2 onwards.
 - Every week ends with a deliverable that exists outside your head: a repo, a deployed URL, a doc or a recorded demo.
 - If you fall behind, cut reading first, never the deliverable. Capstone requirements are listed in priority order, so if a capstone week runs short, ship the first requirements and leave the rest for later.
@@ -31,8 +31,8 @@ Purpose: the whole Disha course on one printable page, so you always know this w
 |---|---|---|---|---|---|
 | 1 | Orientation and Python for TypeScript developers | Understand the FDE role and your gaps, set up your learning repo, and write your first typed Python. | 12 | A public learning repo with a typed Python CSV cleaner, pytest tests, your self-assessment scores and a list of 10 target companies. | ☐ |
 | 2 | Async Python and FastAPI | Learn asyncio and build your first FastAPI service with typed models, validation errors and tests. | 12.5 | A FastAPI CRUD service with typed models, consistent validation errors and passing tests, pushed to your learning repo. | ☐ |
-| 3 | Postgres, auth and webhooks | Add a real database, learn OAuth and webhook security, and start the kyc-webhooks capstone. | 12.5 | kyc-webhooks with a signed webhook receiver, a raw event table, dedupe and a state machine, all covered by pytest. | ☐ |
-| 4 | Reliability and the first capstone | Make outbound calls reliable, finish kyc-webhooks with an admin view, and record your first demo. | 12 | kyc-webhooks v1 pushed with a README, a one-command Docker Compose setup and a 5-minute recorded demo. | ☐ |
+| 3 | Postgres, auth and webhooks | Add a real database, learn OAuth and webhook security, and start the kyc-webhooks capstone. | 13 | kyc-webhooks with a signed webhook receiver, a raw event table, dedupe and a state machine, all covered by pytest. | ☐ |
+| 4 | Reliability and the first capstone | Make outbound calls reliable, finish kyc-webhooks with an admin view, and record your first demo. | 13 | kyc-webhooks v1 pushed with a README, a one-command Docker Compose setup and a 5-minute recorded demo. | ☐ |
 
 ### Phase 2: SQL and data (Weeks 5 to 7)
 
@@ -55,7 +55,7 @@ Purpose: the whole Disha course on one printable page, so you always know this w
 |---|---|---|---|---|---|
 | 10 | LLM API fundamentals and the agent UI kit | Learn how LLMs work and how to call them reliably, and start a reusable React kit for agent interfaces. | 12 | agent-ui-kit v0.1 with Storybook stories for streaming, tool calls, approvals and errors, plus the invoice extractor with its accuracy on 20 samples. | ☐ |
 | 11 | Tool use and MCP | Learn tool calling, agent patterns and MCP, publish the UI kit, and build the support agent's tools. | 12 | agent-ui-kit published as a versioned package, and an MCP server exposing get_order, track_shipment, check_refund_eligibility and create_refund_request. | ☐ |
-| 12 | Agents with guardrails and evals | Build the support agent with human approval and injection defences, and measure it. | 12 | support-agent v1 with an eval report: task pass rate, injection pass rate, cost per resolved ticket and p95 latency. | ☐ |
+| 12 | Agents with guardrails and evals | Build the support agent with human approval and injection defences, and measure it. | 12.5 | support-agent v1 with an eval report: task pass rate, injection pass rate, cost per resolved ticket and p95 latency. | ☐ |
 | 13 | Retrieval | Learn embeddings, chunking and hybrid search, and build the retrieval half of policy-rag. | 12 | policy-rag ingestion and hybrid retrieval with a debug view that shows retrieved chunks and scores, plus a note defending your chunk size. | ☐ |
 | 14 | Evals as a release gate | Do error analysis, build a golden set and a calibrated judge, and block regressions in CI. | 12 | policy-rag v1 with an eval harness that blocks regressions in CI and a short eval report with real numbers. | ☐ |
 
@@ -64,7 +64,7 @@ Purpose: the whole Disha course on one printable page, so you always know this w
 | Wk | Title | Focus | Hrs | Deliverable | Done |
 |---|---|---|---|---|---|
 | 15 | System design fundamentals | Learn a repeatable design framework and the core building blocks, and write up two designs. | 12 | Two written designs, one page each, with diagrams, estimates and trade-offs. | ☐ |
-| 16 | LLM system design | Design LLM systems under latency, cost and compliance limits, and decide which steps stay deterministic. | 11.5 | Three LLM system designs written up, one of them recorded as a 45-minute mock with your own review notes. | ☐ |
+| 16 | LLM system design | Design LLM systems under latency, cost and compliance limits, and decide which steps stay deterministic. | 13 | Three LLM system designs written up, one recorded as a 45-minute mock with your review notes, and a one-page map of how httpx sends a request. | ☐ |
 | 17 | Decomposition practice | Break vague, Palantir-style prompts into user-first designs and one-week plans, out loud and on the clock. | 12 | Four timed decompositions written up, two recorded and reviewed, and your third self-assessment saved. | ☐ |
 
 ### Phase 6: FDE craft and the field capstone (Weeks 18 to 20)
@@ -72,7 +72,7 @@ Purpose: the whole Disha course on one printable page, so you always know this w
 | Wk | Title | Focus | Hrs | Deliverable | Done |
 |---|---|---|---|---|---|
 | 18 | Discovery and scoping | Run the mock discovery call with Kosh Finance, get the scoping doc signed off, and prepare sample data. | 12 | A discovery transcript or recording, a signed-off scoping doc and a synthetic sample document set. | ☐ |
-| 19 | Build and evaluate | Build the extraction workflow with validation and human review, integrate it, and measure it against the scoping doc. | 12.5 | A working extraction flow integrated with the mock loan system, with a first eval report against the success metrics. | ☐ |
+| 19 | Build and evaluate | Build the extraction workflow with validation and human review, integrate it, and measure it against the scoping doc. | 12.5 | A working extraction flow integrated with the mock loan system, a first eval report against the success metrics, and your first status update sent. | ☐ |
 | 20 | Deploy, demo and hand over | Deploy the field capstone safely, give the demo, handle a scope request, and leave it runnable without you. | 12 | field-deployment complete: demo recording, eval report, handover doc, postmortem and a written scope-pushback reply. | ☐ |
 
 ### Phase 7: Interviews, resume and applications (Weeks 21 to 24)
@@ -89,7 +89,7 @@ Purpose: the whole Disha course on one printable page, so you always know this w
 - End of Week 4: can you explain idempotency, signature checks and backoff without notes?
 - End of Week 9: is every capstone so far deployed from CI with a working URL?
 - End of Week 14: do your agent and RAG projects each have an eval report with real numbers?
-- End of Week 17: can you do a 45-minute decomposition out loud and finish with a one-week plan?
+- End of Week 17: can you do a 60-minute decomposition out loud and finish with a one-week plan?
 - End of Week 20: would you be comfortable showing the field capstone to a hiring manager tomorrow?
 
 ---

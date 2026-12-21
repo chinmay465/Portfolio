@@ -21,7 +21,7 @@ export function Check({ id, label, children, className }: { id: string; label: s
   const done = Boolean(p.done[id])
   return (
     <label className={`check ${done ? 'is-done' : ''} ${className ?? ''}`}>
-      <input type="checkbox" checked={done} onChange={() => progress.toggle(id)} aria-label={children ? label : undefined} />
+      <input type="checkbox" checked={done} onChange={() => progress.toggle(id)}/>
       <span className="check-box" aria-hidden="true" />
       <span className="check-body">{children ?? label}</span>
     </label>

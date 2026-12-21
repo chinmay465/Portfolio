@@ -33,7 +33,7 @@ export const docs: Doc[] = [
   {
     id: 'scoping-doc-template',
     title: 'Scoping doc template',
-    summary: 'Turn a discovery call into an agreed problem, success metrics, scope, risks and a plan the customer signs off.',
+    summary: 'Turn a discovery call into an agreed problem, success metrics, scope, risks and a plan the customer signs off, plus a weekly status update format.',
     file: 'scoping-doc-template.md',
     usedIn: 'Phase 6: field capstone',
   },

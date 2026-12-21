@@ -67,7 +67,7 @@ export default function Layout() {
       </a>
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to="/" className="brand" aria-label="Disha home" onClick={() => setMenuOpen(false)}>
+          <Link to="/" className="brand" onClick={() => setMenuOpen(false)}>
             <span className="brand-mark" lang="mr" aria-hidden="true">
               दिशा
             </span>
@@ -82,14 +82,17 @@ export default function Layout() {
             ))}
           </nav>
           <div className="topbar-tools">
-            <button type="button" className="search-btn" onClick={() => setSearchOpen(true)} aria-label="Search the course">
+            <button type="button" className="search-btn" onClick={() => setSearchOpen(true)} title="Search the course (press /)">
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
               <span className="search-label">Search</span>
-              <kbd>/</kbd>
+              <kbd aria-hidden="true">/</kbd>
             </button>
-            <Link to="/progress" className="progress-chip" aria-label={`Your progress: ${pct}% of weekly tasks done`}>
+            <Link to="/progress" className="progress-chip" title="Your progress">
               <span className="progress-ring" style={{ ['--p' as string]: `${pct}` }} aria-hidden="true" />
-              <span>{pct}%</span>
+              <span>
+                <span className="sr-only">Progress: </span>
+                {pct}%
+              </span>
             </Link>
             <ThemeToggle />
             <button

@@ -311,9 +311,16 @@ kbd {
 
 @media (max-width: 1080px) {
   .brand-sub,
-  .search-label,
   .search-btn kbd {
     display: none;
+  }
+  .search-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
   }
 }
 
@@ -1664,17 +1671,24 @@ tbody th {
   margin: 0.3em 0;
 }
 
-.prose li:has(> input[type='checkbox']) {
+.prose li:has(> .md-box) {
   list-style: none;
   margin-left: -1.3em;
 }
 
-.prose input[type='checkbox'] {
+.md-box {
+  display: inline-block;
   width: 16px;
   height: 16px;
-  margin-right: 8px;
-  vertical-align: -2px;
-  accent-color: var(--done);
+  margin-right: 10px;
+  vertical-align: -3px;
+  border: 2px solid var(--line-2);
+  border-radius: 5px;
+}
+
+.md-box.is-checked {
+  background: var(--done);
+  border-color: var(--done);
 }
 
 .prose blockquote {

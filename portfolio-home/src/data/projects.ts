@@ -184,7 +184,7 @@ export const projects: Project[] = [
     points: [
       'A week-by-week roadmap in seven phases, with your progress saved in the browser',
       '11 modules with concepts, exercises and checklists, plus about 120 free resources',
-      '7 customer-style portfolio projects and 50 interview questions modelled on reported Palantir, OpenAI and Anthropic loops',
+      '7 customer-style portfolio projects and 53 interview questions modelled on reported Palantir, OpenAI and Anthropic loops',
       '15 downloadable templates, from a discovery call guide, scoping doc, eval plan and runbook to a STAR story bank and an application tracker, with search and backup',
     ],
     stack: ['React 19', 'TypeScript', 'React Router', 'Vite', 'Vitest'],

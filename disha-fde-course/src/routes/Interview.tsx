@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { decompositionFramework, loops, mockPlan, questions } from '../content/interview.ts'
+import { counts } from '../content/counts.ts'
 import type { QuestionKind } from '../content/types.ts'
 import { Check, Meter, PageHead, Section } from '../components/ui.tsx'
 import { usePageMeta } from '../lib/meta.ts'
@@ -16,7 +17,7 @@ const kinds: { id: QuestionKind; label: string }[] = [
 ]
 
 export default function Interview() {
-  usePageMeta('Interview prep', 'How FDE interview loops work at Palantir, OpenAI and Anthropic, a decomposition framework and 50 practice questions.')
+  usePageMeta('Interview prep', `How FDE interview loops work at Palantir, OpenAI and Anthropic, a decomposition framework and ${counts.questions} practice questions.`)
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const kind = (params.get('kind') ?? '') as QuestionKind | ''

@@ -547,6 +547,29 @@ export const questions: Question[] = [
       'Ignoring NULL revenue.',
     ],
   },
+  {
+    id: 'q-cod-10',
+    kind: 'coding',
+    prompt: 'Here is an open-source package installer you have never seen. Using only its docs and code, add support for installing packages from several repositories in parallel.',
+    seenAt: 'Palantir learning round (reported: multi-repo package installer with multithreading)',
+    approach: [
+      'Spend the first five minutes on the README and the tests. Run the tests so you know the starting state.',
+      'Find the entry point and follow one install from start to finish. Say out loud what each module does.',
+      'Find the one place where repositories are fetched, and decide where parallel work belongs before you write code.',
+      'Use a thread pool with a small cap, and keep shared state (the installed set, the logs) safe with a lock or by collecting results in the main thread.',
+      'Write a test with two fake repositories, including one that fails, and check that one failure does not stop the others.',
+      'Explain what you would add with more time: retries, timeouts and a progress display.',
+    ],
+    signals: [
+      'Reads tests and docs before editing.',
+      'Narrates how they navigate the code.',
+      'Handles shared state and partial failure in concurrent code.',
+    ],
+    traps: [
+      'Rewriting the installer instead of extending it.',
+      'Unbounded threads, or a shared list updated from many threads without care.',
+    ],
+  },
 
   // ---------------- System design ----------------
   {
@@ -1100,6 +1123,48 @@ export const questions: Question[] = [
     traps: [
       'Two weeks of meetings with no prototype.',
       'Waiting for perfect data before building anything.',
+    ],
+  },
+  {
+    id: 'q-cus-09',
+    kind: 'customer',
+    prompt: 'After one discovery call, the sponsor asks: "So how long will this take?"',
+    approach: [
+      'Do not give a single number on the spot. Say you will send a range within a day or two, and say what it depends on.',
+      'Name the unknowns that move the estimate most: data quality, access to systems, who reviews outputs, and integration points.',
+      'Offer a fixed first step instead: "In two weeks I can show you a working prototype on sample data, and then give you a firm plan."',
+      'Send the written range with assumptions, and say which assumption, if wrong, would move the date.',
+      'Re-estimate after the first week and tell the sponsor straight away if the range changes.',
+    ],
+    signals: [
+      'Gives ranges with assumptions, not promises.',
+      'Offers a short, fixed first milestone.',
+      'Plans to update the estimate as facts arrive.',
+    ],
+    traps: [
+      'Saying "two weeks" to sound confident, then slipping.',
+      'Refusing to estimate at all.',
+    ],
+  },
+  {
+    id: 'q-cus-10',
+    kind: 'customer',
+    prompt: 'To help you debug, a customer\'s ops lead emails you a spreadsheet of 5,000 real borrowers with names, PAN and phone numbers. What do you do?',
+    approach: [
+      'Do not open it on a personal device or paste it into any tool. Thank them, and explain why you cannot work with it this way.',
+      'Tell your own lead or security contact, and follow the customer\'s data handling process, which may mean reporting it.',
+      'Ask the customer to delete the email from their sent items, and delete your copy, including from downloads and trash.',
+      'Offer a safer route: a masked or synthetic sample, or debugging inside the customer\'s environment with their access controls.',
+      'Afterwards, write down a data handling note for the engagement so the next request goes the right way.',
+    ],
+    signals: [
+      'Treats customer PII as the customer\'s, not a convenience.',
+      'Fixes the immediate problem and the process.',
+      'Stays helpful while saying no.',
+    ],
+    traps: [
+      'Using the file "just this once" because it is faster.',
+      'Scolding the ops lead instead of offering a safer route.',
     ],
   },
 

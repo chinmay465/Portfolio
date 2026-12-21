@@ -293,6 +293,7 @@ export const capstones: Capstone[] = [
     requirements: [
       'Run a 30-minute mock discovery call with a friend or an LLM playing Kosh Finance\'s ops head, using the Disha discovery call guide, and record it (with consent) or keep a full transcript.',
       'Write a scoping doc with the Disha template: current workflow, pain in numbers, users, fields in scope, out-of-scope items, success metrics, risks and a 3-week plan. Get your "customer" to sign off on it.',
+      'Estimate each task in your 3-week plan as a range in hours, and send your "customer" a short status update at the end of each build week (done, next, risks, asks) with the template in the scoping doc.',
       'Generate your own sample documents (at least 30 invoices and 15 bank statements as PDFs or images, with varied layouts, some scanned-looking and some with missing fields). Never use real customer documents.',
       'Build an extraction workflow that returns typed JSON for each document (for example GSTIN, invoice number, date, amounts, account number masked to the last 4 digits) with a per-field confidence score.',
       'Validate outputs with deterministic rules (GSTIN format, totals add up, dates in range) and send low-confidence or failed-rule documents to a human review queue.',
@@ -300,7 +301,7 @@ export const capstones: Capstone[] = [
       'Write an eval plan with the Disha template, build a labelled test set, and report field-level accuracy, straight-through rate and time per document against the success metrics in your scoping doc.',
       'Deploy it with CI, traces and a runbook (reuse ship-it), and mask sensitive fields in logs and traces.',
       'Give a 10-minute demo to your "customer" using the Disha demo script template and capture their objections and your answers.',
-      'Write a handover doc with the Disha template so Kosh Finance\'s team can run, monitor and change it without you.',
+      'Write a handover doc with the Disha template so Kosh Finance\'s team can run, monitor and change it without you, including the date your access ends.',
       'Write a blameless postmortem with the Disha template for one real failure you hit during the build.',
     ],
     stretch: [

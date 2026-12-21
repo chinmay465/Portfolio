@@ -28,7 +28,7 @@ for (const size of sizes) {
       if (path === '/') {
         // Tick a few tasks so progress UI shows state.
         const boxes = page.locator('.tasks input[type=checkbox]')
-        if ((await boxes.count()) > 1) await boxes.nth(0).check()
+        if ((await boxes.count()) > 1) await boxes.nth(0).check({ force: true })
       }
       const name = `${size.name}-${theme}${path.replace(/\//g, '_') || '_home'}.png`
       await page.screenshot({ path: `${out}/${name}`, fullPage: size.name === 'desktop' ? false : false })

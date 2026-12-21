@@ -4,7 +4,7 @@ import type { ModuleId } from './types.ts'
  * Small summary so the home page doesn't load every module, project and question.
  * src/test/content.test.ts fails if these drift from the real data.
  */
-export const counts = { modules: 11, capstones: 7, questions: 50, docs: 15, jobPosts: 21 }
+export const counts = { modules: 11, capstones: 7, questions: 53, docs: 15, jobPosts: 21 }
 
 export const moduleTitles: Record<ModuleId, string> = {
   python: 'Python for TypeScript engineers',

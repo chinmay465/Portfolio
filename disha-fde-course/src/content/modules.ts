@@ -98,6 +98,11 @@ export const modules: Module[] = [
         detail:
           'Use the logging module with a request id and customer id on every line. When something breaks on a customer server, logs are often the only thing you can see.',
       },
+      {
+        title: 'Debugging with breakpoint()',
+        detail:
+          'Put breakpoint() where you want to stop, run the test, then use n (next line), s (step into), p (print) and c (continue). It beats print statements when you cannot guess which value is wrong.',
+      },
     ],
     exercises: [
       {
@@ -256,7 +261,7 @@ export const modules: Module[] = [
         id: 'backend-ex1',
         title: 'Typed CRUD service',
         brief:
-          'Build a FastAPI service for "merchants" with create, get, list (cursor pagination) and update. Use Pydantic models, a Postgres database through SQLAlchemy, Alembic migrations and pytest tests against a real database in Docker.',
+          'Build a FastAPI service for "merchants" with create, get, list (cursor pagination) and update, using Pydantic models and SQLite. In Week 3, move it to Postgres running in Docker, with SQLAlchemy, Alembic migrations and pytest tests against the real database.',
         hours: 4,
       },
       {
@@ -473,7 +478,7 @@ export const modules: Module[] = [
     ],
     goals: [
       'You can write a small, secure Dockerfile and a compose file for an API, a worker and Postgres.',
-      'You can deploy a containerised service to a managed platform and to AWS, with secrets, health checks and logs.',
+      'You can deploy a containerised service to a managed platform with secrets, health checks and logs, and explain how the same service would run on AWS.',
       'You can set up CI that tests, builds an image and deploys on merge, with a rollback path.',
       'You can add structured logs, metrics and traces, and find a slow request from a trace.',
       'You can list the questions to ask before deploying into a customer VPC.',
@@ -564,7 +569,7 @@ export const modules: Module[] = [
         id: 'cloud-ex3',
         title: 'Same service on AWS with Terraform',
         brief:
-          'Follow the Terraform AWS tutorial, then describe a minimal deployment of your container (compute, managed Postgres, secrets) in Terraform. Run plan and apply in a free-tier account, record what it cost after a day, then destroy it.',
+          'Optional in the 24-week plan: do it if you have spare hours or a target post names AWS. Follow the Terraform AWS tutorial, then describe a minimal deployment of your container (compute, managed Postgres, secrets) in Terraform. Run plan and apply in a free-tier account, record what it cost after a day, then destroy it.',
         hours: 4,
       },
       {
@@ -578,7 +583,7 @@ export const modules: Module[] = [
     checkpoint: [
       'Your capstone runs with docker compose up on a fresh machine using only the README.',
       'Merging to main deploys automatically, and you can roll back to the previous version in under five minutes.',
-      'You can explain the IAM role and network path your service uses to reach its database.',
+      'You can sketch the IAM roles and network path your service would use on AWS to reach its database.',
       'You can find a specific failed request in logs by request id and see its trace.',
       'You have a deployment runbook that someone else could follow.',
     ],
@@ -595,6 +600,7 @@ export const modules: Module[] = [
       'aws-skill-builder-digital-training',
       'google-skills-learning-paths',
       'study-guide-for-exam-az-900-azure-fundamentals',
+      'owasp-secrets-management',
     ],
     pitfalls: [
       'Learning three clouds shallowly. Go deep on one (AWS is the most requested) and map the others later.',
@@ -1188,15 +1194,15 @@ export const modules: Module[] = [
         id: 'system-design-ex4',
         title: 'Decomposition drills',
         brief:
-          'Do three decomposition prompts in 45 minutes each, out loud and recorded: syncing two employee-record systems, improving traffic in a large city, and a driver-focused product from a taxi dataset shippable in a week. Review each recording against the decomposition article.',
-        hours: 4,
+          'Do four decomposition prompts out loud, 60 minutes each to match Palantir\'s round: syncing two employee-record systems, improving traffic in a large city, a driver-focused product from a taxi dataset shippable in a week, and cutting the KYC backlog at Kosh Finance (fictional). Record at least two and review them against the decomposition article.',
+        hours: 5,
       },
     ],
     checkpoint: [
       'You can run a full mock design round inside 45 minutes without losing the structure.',
       'Your estimates are written down and drive at least one design decision in each mock.',
       'You can explain which steps of an LLM system stay deterministic and why.',
-      'You have three recorded decomposition attempts and notes on what you would change.',
+      'You have at least two recorded decomposition attempts and notes on what you would change.',
       'You can name the failure mode of every arrow in your diagram.',
     ],
     resourceIds: [
@@ -1240,6 +1246,8 @@ export const modules: Module[] = [
       'You can write a one-to-two-page scoping doc with in-scope, out-of-scope, risks and a dated plan.',
       'You can give a five-minute demo that starts from the customer\'s problem, not your architecture.',
       'You can push back on scope creep in writing without damaging the relationship.',
+      'You can estimate work as a range, and write a weekly status update a sponsor can read in one minute.',
+      'You can work inside a customer\'s repo and data rules without leaving secrets or copies of their data behind.',
       'You can hand over a deployment with a runbook, a handover doc and named owners.',
     ],
     concepts: [
@@ -1274,9 +1282,34 @@ export const modules: Module[] = [
           'Show something working with synthetic or sample data within days, agree it is the right thing, then spend the time on security, data quality and reliability.',
       },
       {
+        title: 'Estimating',
+        detail:
+          'Split the work into tasks of a day or less, estimate each as a range, and add time for things outside your control: access requests, data cleaning and customer reviews. Re-estimate after discovery and after the first week, and say so when the range changes.',
+      },
+      {
         title: 'Writing for busy readers',
         detail:
-          'Lead with the decision or the ask, keep paragraphs short, use tables for options, and write a weekly status note with done, next, risks and asks.',
+          'Lead with the decision or the ask, keep paragraphs short and use tables for options.',
+      },
+      {
+        title: 'Weekly status updates',
+        detail:
+          'Send one every week, even when nothing went wrong: done, next, risks, asks, and the planned finish date, with any change called out. Keep it under 150 words. A sponsor should know in one minute whether to worry.',
+      },
+      {
+        title: 'Working with non-engineers',
+        detail:
+          'Use their words for things, not yours. Show screens and sample outputs instead of diagrams. After you explain something, ask them to say back what happens next, and confirm decisions in writing the same day.',
+      },
+      {
+        title: 'Working in a customer\'s codebase',
+        detail:
+          'Read their README, contributing guide and CI rules first, and follow their conventions even where you would choose differently. Work on a branch, keep pull requests small with a clear description, never force-push a shared branch, and never commit credentials.',
+      },
+      {
+        title: 'Customer data and access',
+        detail:
+          'Ask for the least access you need, use the customer\'s environment instead of copying data to your laptop, never paste their data into personal AI tools, and keep personal data out of logs and test fixtures. At handover, give back access and delete any copies you hold.',
       },
       {
         title: 'Demos',
@@ -1333,18 +1366,27 @@ export const modules: Module[] = [
           'Record a five-minute demo of one capstone for a non-technical audience using the demo script template. Watch it back and cut every sentence about implementation that the audience did not need.',
         hours: 2,
       },
+      {
+        id: 'fde-craft-ex5',
+        title: 'Estimate, then report',
+        brief:
+          'Before the field capstone build starts, estimate each task in your 3-week plan as a range in hours. At the end of each build week, send your "customer" a status update with the template in the scoping doc. At the end, compare estimates with actual hours and write three lines on what you underestimated.',
+        hours: 1.5,
+      },
     ],
     checkpoint: [
       'You have a recorded discovery call and the one-page summary that came out of it.',
       'Your scoping doc has an explicit out-of-scope list and measurable success criteria.',
       'You have a five-minute demo recording that a non-engineer understood.',
       'You have written one bad-news update and one scope pushback that you would be comfortable sending.',
+      'You have sent weekly status updates for the field capstone and compared your estimates with actual hours.',
       'Your field capstone has a handover doc and runbook someone else could use.',
     ],
     resourceIds: [
       'what-are-forward-deployed-engineers-and-why-are',
       'startup-school-how-to-talk-to-users',
       'ask-teresa-what-are-the-best-customer-interview',
+      'missing-semester-version-control',
       'design-docs-at-google',
       'technical-writing-courses',
       'di-taxis',
@@ -1358,6 +1400,7 @@ export const modules: Module[] = [
       'Agreeing to every request, then becoming the permanent glue between the customer and the product.',
       'Demoing architecture to business stakeholders.',
       'Hiding a slipping date until the review meeting.',
+      'Giving a single-number estimate on the first call, then spending the engagement defending it.',
       'Leaving a deployment that only you can operate.',
     ],
   },
@@ -1402,7 +1445,7 @@ export const modules: Module[] = [
       {
         title: 'Learning and debugging rounds',
         detail:
-          'Read unfamiliar code top-down: entry point, data structures, then the failing path. Reproduce the bug with a test before changing anything, and say your hypothesis out loud.',
+          'Read unfamiliar code top-down: entry point, data structures, then the failing path. Use grep, git log and git blame to find where a behaviour lives, and breakpoint() to watch it run. Reproduce the bug with a test before changing anything, and say your hypothesis out loud.',
       },
       {
         title: 'Decomposition rounds',
@@ -1442,7 +1485,7 @@ export const modules: Module[] = [
       {
         title: 'Recorded mock interviews',
         detail:
-          'Record yourself on every mock and review the first five minutes. Most fixable problems are in how you start: skipping clarifying questions or jumping into code.',
+          'Record yourself on every mock and review the opening: the first five minutes of a coding round, the first ten of a design round. Most fixable problems are in how you start: skipping clarifying questions or jumping into code.',
       },
     ],
     exercises: [
@@ -1471,12 +1514,19 @@ export const modules: Module[] = [
         id: 'interview-ex4',
         title: 'Story bank',
         brief:
-          'Write eight STAR stories using the story bank template, one per prompt in it: for example a KYC or payments launch, a production incident, a disagreement with a PM or designer, a failure, design-system work other teams depended on, explaining a technical constraint to a business stakeholder, learning a new domain fast, and one story from a capstone.',
+          'Write eight STAR stories with the story bank template so that every trait in it has at least two stories (one story can cover two or three traits). Good sources: a KYC or payments launch, a production incident, a disagreement with a PM or designer, a failure, design-system work other teams depended on, explaining a technical constraint to a business stakeholder, and learning a new domain fast. Make at least two of the eight come from your capstones.',
         hours: 4,
+      },
+      {
+        id: 'interview-ex5',
+        title: 'Learning round',
+        brief:
+          'Pick a small open-source Python library you have never used. In 60 minutes, using only its README, docs and tests, add one small feature with a test, for example a new option on an existing function. Narrate where you look and why. Do the Week 16 code-reading warm-up first if this feels hard.',
+        hours: 1.5,
       },
     ],
     checkpoint: [
-      'You have solved at least 60 list problems in Python over the course, with redo notes.',
+      'You have solved at least 50 list problems in Python over the course, with redo notes.',
       'You have done at least two recorded mocks each of coding, decomposition and LLM system design.',
       'You have one completed take-home with README, tests and a walkthrough video.',
       'You can tell each of your eight stories in under three minutes.',
@@ -1491,6 +1541,7 @@ export const modules: Module[] = [
       'the-system-design-primer',
       'patterns-for-building-llm-based-systems-products',
       'building-effective-ai-agents',
+      'missing-semester-debugging',
     ],
     pitfalls: [
       'Only grinding list problems and skipping practical and debugging prompts, which FDE loops use heavily.',
@@ -1637,6 +1688,7 @@ export const modules: Module[] = [
       'account-aggregator-ecosystem-api-specifications',
       'sahamati-documentation',
       'rbi-kyc-master-direction',
+      'owasp-logging-cheat-sheet',
       'ondc-official-github',
     ],
     pitfalls: [
