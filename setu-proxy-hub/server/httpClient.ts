@@ -14,6 +14,20 @@ export interface TunnelRequestOptions {
   maxBytes?: number
 }
 
+/** The caller's request is malformed (e.g. an invalid header). Not the proxy's fault. */
+export class InvalidRequestError extends Error {}
+
+function checkHeaders(headers: Record<string, string>): void {
+  for (const [name, value] of Object.entries(headers)) {
+    try {
+      http.validateHeaderName(name)
+      http.validateHeaderValue(name, value)
+    } catch (err) {
+      throw new InvalidRequestError(err instanceof Error ? err.message : String(err))
+    }
+  }
+}
+
 export interface TunnelResponse {
   status: number
   headers: IncomingHttpHeaders
@@ -33,6 +47,8 @@ export async function requestViaProxy(proxy: ProxyAddress, url: URL, opts: Tunne
   const host = url.hostname.replace(/^\[|\]$/g, '')
   const port = Number(url.port) || (isHttps ? 443 : 80)
   const deadline = Date.now() + timeoutMs
+  // Before any socket is opened: a bad header must not cost a tunnel.
+  checkHeaders(opts.headers ?? {})
 
   const raw = await openTunnel(proxy, host, port, timeoutMs)
   let socket: import('node:net').Socket = raw
@@ -55,12 +71,19 @@ export async function requestViaProxy(proxy: ProxyAddress, url: URL, opts: Tunne
       Connection: 'close',
       ...opts.headers,
     }
-    const req = http.request({
-      method: opts.method ?? 'GET',
-      path: `${url.pathname}${url.search}`,
-      headers,
-      createConnection: () => socket,
-    })
+    let req: http.ClientRequest
+    try {
+      req = http.request({
+        method: opts.method ?? 'GET',
+        path: `${url.pathname}${url.search}`,
+        headers,
+        createConnection: () => socket,
+      })
+    } catch (err) {
+      // http.request throws synchronously on a bad method or header: free the tunnel.
+      socket.destroy()
+      return reject(err)
+    }
     let settled = false
     const fail = (e: Error) => {
       if (settled) return

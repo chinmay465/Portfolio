@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { Link } from 'react-router'
-import type { Project } from '../data/projects'
+import { offlineLabel, type Project } from '../data/projects'
 import { healthLabel, type Health } from '../hooks/usePings'
 import { useInView, useMagnetic, useRevealed } from '../hooks/motion'
 import Tilt from './Tilt'
@@ -8,7 +8,7 @@ import { VISUALS } from './visuals'
 
 interface Props {
   project: Project
-  /** Ping result for web apps; absent for the Android apps. */
+  /** Ping result for web apps; absent for the Android apps and private apps. */
   health?: Health
   reduced: boolean
 }
@@ -46,12 +46,16 @@ export default function ProjectPanel({ project: p, health, reduced }: Props) {
           ) : (
             <span className="pill pill-native">
               <i aria-hidden="true" />
-              Android app
+              {offlineLabel(p)}
             </span>
           )}
         </div>
         <p className="panel-meaning">
-          {p.glyph} means {p.meaning}. {p.live ? `${p.kind} on Render.` : `${p.kind}, built and privacy-checked in CI.`}
+          {p.glyph} means {p.meaning}. {p.live
+            ? `${p.kind} on Render.`
+            : p.kind === 'Android app'
+              ? `${p.kind}, built and privacy-checked in CI.`
+              : `${p.kind} in a private repository, tested in CI.`}
         </p>
         <p className="panel-tagline">{p.tagline}</p>
         <ul className="panel-points">

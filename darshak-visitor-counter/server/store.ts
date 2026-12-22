@@ -37,9 +37,13 @@ function istDayStart(today: string, daysBack: string): string {
   return `((${today} - ${daysBack})::timestamp AT TIME ZONE '${TZ}')`
 }
 
+/** A repeat visit counts as a new session only after this long without a beacon (a second tab isn't one). */
+export const SESSION_GAP_MINUTES = 30
+
 /**
- * One row per visitor. The browser sends its random id once per session; a repeat id
- * only bumps `sessions` and `last_seen`, so moving between pages, reloading or coming
+ * One row per visitor. The browser sends its random id once per tab session; a repeat id
+ * only updates `last_seen`, and bumps `sessions` when the visitor was away for more than
+ * SESSION_GAP_MINUTES, so moving between pages, reloading, opening a second tab or coming
  * back next week never adds a second row.
  */
 export class VisitorStore {
@@ -65,15 +69,17 @@ export class VisitorStore {
 
   /** Returns true when this is the visitor's first ever entry. */
   async record(visit: Visit, now = new Date()): Promise<boolean> {
-    const { rows } = await this.db.query<{ sessions: number }>(
+    const { rows } = await this.db.query<{ inserted: boolean }>(
       `INSERT INTO visitors (id, first_seen, last_seen, landing_path, referrer, device)
        VALUES ($1, $2, $2, $3, $4, $5)
        ON CONFLICT (id) DO UPDATE
-         SET last_seen = EXCLUDED.last_seen, sessions = visitors.sessions + 1
-       RETURNING sessions`,
-      [visit.id, now.toISOString(), visit.path, visit.referrer, visit.device],
+         SET last_seen = EXCLUDED.last_seen,
+             sessions = visitors.sessions
+               + CASE WHEN EXCLUDED.last_seen - visitors.last_seen > make_interval(mins => $6) THEN 1 ELSE 0 END
+       RETURNING (xmax = 0) AS inserted`,
+      [visit.id, now.toISOString(), visit.path, visit.referrer, visit.device, SESSION_GAP_MINUTES],
     )
-    return rows[0]?.sessions === 1
+    return rows[0]?.inserted === true
   }
 
   /**

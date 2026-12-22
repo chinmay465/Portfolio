@@ -68,11 +68,19 @@ describe('projects', () => {
     expect(rakshak?.demo).toBeUndefined()
     expect(JSON.stringify(rakshak)).not.toContain('github.com')
   })
+  it('keeps Disha private: a demo, no repository or live link', () => {
+    const disha = projects.find((p) => p.id === 'disha')
+    expect(disha?.demo).toBe(true)
+    expect(disha?.live).toBeUndefined()
+    expect(disha?.code).toBeUndefined()
+    expect(JSON.stringify(disha)).not.toContain('github.com')
+  })
   it('only pings projects that have a live URL', () => {
     expect(webProjects.map((p) => p.id)).toEqual(['rail', 'bachat', 'ekatra', 'ank', 'nirnay', 'gad', 'shodh', 'setu'])
     expect(projects.map((p) => p.id)).toContain('kavach')
     expect(projects.map((p) => p.id)).toContain('swar')
     expect(projects.map((p) => p.id)).toContain('rakshak')
+    expect(projects.map((p) => p.id)).toContain('disha')
   })
 })
 

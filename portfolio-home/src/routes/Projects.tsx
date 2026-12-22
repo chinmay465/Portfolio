@@ -8,7 +8,7 @@ import PreviewHint from '../components/PreviewHint'
 // Short button labels keep all three on one line on a phone; the list's name says it in full.
 const FILTERS: { id: string; label: string; region: string; test: (p: Project) => boolean }[] = [
   { id: 'all', label: 'All', region: 'All projects', test: () => true },
-  { id: 'web', label: 'Web', region: 'Web apps', test: (p) => Boolean(p.live) },
+  { id: 'web', label: 'Web', region: 'Web apps', test: (p) => p.kind !== 'Android app' },
   { id: 'android', label: 'Android', region: 'Android apps', test: (p) => p.kind === 'Android app' || Boolean(p.download) },
 ]
 
@@ -18,10 +18,13 @@ export default function Projects() {
   const current = FILTERS.find((f) => f.id === params.get('type')) ?? FILTERS[0]
   const list = projects.filter(current.test)
   const coded = projects.filter((p) => p.code).length
-  const closed = projects
-    .filter((p) => !p.code)
-    .map((p) => `${p.name}'s`)
-    .join(' and ')
+  const closedNames = projects.filter((p) => !p.code).map((p) => p.name)
+  const closed =
+    closedNames.length === 0
+      ? ''
+      : closedNames.length === 1
+        ? `${closedNames[0]}'s code is private`
+        : `the code for ${closedNames.slice(0, -1).join(', ')} and ${closedNames[closedNames.length - 1]} is private`
 
   return (
     <>
@@ -33,7 +36,7 @@ export default function Projects() {
             <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
               one public repository
             </a>
-            {closed && `; ${closed} code is private`}. <PreviewHint /> Open a card for the full story.
+            {closed && `; ${closed}`}. <PreviewHint /> Open a card for the full story.
           </>
         }
       >

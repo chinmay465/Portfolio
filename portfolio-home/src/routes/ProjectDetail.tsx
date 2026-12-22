@@ -8,6 +8,7 @@ import ProjectPanel from '../components/ProjectPanel'
 import NotFound from './NotFound'
 
 const SwarDemo = lazy(() => import('../components/demos/SwarDemo'))
+const DishaDemo = lazy(() => import('../components/demos/DishaDemo'))
 
 export default function ProjectDetail() {
   const { id } = useParams()
@@ -68,6 +69,31 @@ export default function ProjectDetail() {
             ))}
           </ol>
           <small>{p.explainer.note}</small>
+        </section>
+      )}
+      {p.id === 'disha' && (
+        <section id="demo" className="sec sec-tight demo demo-wide" aria-labelledby="demo-title">
+          <div className="demo-copy">
+            <h2 id="demo-title">Try it</h2>
+            <p>
+              A small working copy of Disha with one short sample lesson. The course itself lives in a private
+              repository, so this is the way to see it.
+            </p>
+            <ul>
+              <li>Today shows the next lesson, your streak, XP against the daily goal and your level.</li>
+              <li>Press Play: the diagram moves one step per line and the caption highlights each word.</li>
+              <li>Pause, skip scenes, change the speed or jump with the scene bar.</li>
+              <li>At Your turn the video waits: answer the check, then guess the output and press Run.</li>
+              <li>Finish the lesson to see the XP you earned, then find it added on Today.</li>
+            </ul>
+            <small>
+              The course narrates every lesson in a recorded voice and really runs Python and SQL in your browser. This demo
+              shows captions only, and its code output is worked out ahead of time.
+            </small>
+          </div>
+          <Suspense fallback={<div className="dd-window" aria-hidden="true" />}>
+            <DishaDemo reduced={reduced} />
+          </Suspense>
         </section>
       )}
       <nav className="sec sec-tight pager" aria-label="More projects">

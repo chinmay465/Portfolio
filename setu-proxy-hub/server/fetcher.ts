@@ -1,7 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http'
 import { checkTarget, GuardError } from './guard.ts'
 import type { GuardOptions } from './guard.ts'
-import { isInterception, requestViaProxy } from './httpClient.ts'
+import { InvalidRequestError, isInterception, requestViaProxy } from './httpClient.ts'
 import type { ProxyPool } from './pool.ts'
 
 export const BROWSER_UA =
@@ -39,6 +39,19 @@ export class NoProxyError extends Error {}
 /** Statuses that usually mean "this IP is blocked/throttled" — worth another proxy. */
 const RETRY_STATUS = new Set([403, 407, 429, 502, 503, 504])
 
+/** Headers that carry credentials (the caller's, or a proxy's). They never go to another origin. */
+const CREDENTIAL_HEADER = /^(authorization|cookie|proxy-.*)$/i
+
+/**
+ * Caller headers for the next redirect hop. Credentials stay with the origin they were
+ * sent to: a redirect that changes the scheme, host or port drops them. The caller keeps
+ * the stripped set for every later hop, so a hop back to the first origin does not restore them.
+ */
+export function headersAfterRedirect(headers: Record<string, string>, from: URL, to: URL): Record<string, string> {
+  if (from.origin === to.origin) return headers
+  return Object.fromEntries(Object.entries(headers).filter(([name]) => !CREDENTIAL_HEADER.test(name)))
+}
+
 /**
  * Fetch a URL through the pool, rotating to a new proxy on network errors and
  * block-ish statuses. Redirects are followed manually so every hop passes the
@@ -64,6 +77,7 @@ export async function proxiedFetch(pool: ProxyPool, rawUrl: string, opts: Proxie
       let url = checkTarget(rawUrl, opts.guard)
       let method = opts.method ?? 'GET'
       let body = opts.body
+      let callerHeaders = opts.headers ?? {}
       let res = null
       for (let hop = 0; ; hop++) {
         res = await requestViaProxy(proxy, url, {
@@ -76,12 +90,14 @@ export async function proxiedFetch(pool: ProxyPool, rawUrl: string, opts: Proxie
             Accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
             'Accept-Language': 'en-IN,en;q=0.9',
             ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
-            ...opts.headers,
+            ...callerHeaders,
           },
         })
         const loc = res.headers.location
         if (res.status >= 300 && res.status < 400 && loc && hop < maxRedirects) {
-          url = checkTarget(new URL(loc, url).toString(), opts.guard)
+          const next = checkTarget(new URL(loc, url).toString(), opts.guard)
+          callerHeaders = headersAfterRedirect(callerHeaders, url, next)
+          url = next
           if (res.status !== 307 && res.status !== 308) {
             method = 'GET'
             body = undefined
@@ -114,6 +130,8 @@ export async function proxiedFetch(pool: ProxyPool, rawUrl: string, opts: Proxie
     } catch (err) {
       // A guard failure on a redirect is the caller's problem, not the proxy's.
       if (err instanceof GuardError) throw err
+      // Same for a malformed request (bad header): no proxy is to blame, so none is charged.
+      if (err instanceof InvalidRequestError) throw err
       lastError = err instanceof Error ? err : new Error(String(err))
       if (isInterception(err)) pool.ban(proxy.id)
       else pool.reportFailure(proxy.id, true)

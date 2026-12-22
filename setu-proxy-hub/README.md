@@ -51,6 +51,9 @@ Free proxies are run by strangers. Setu is built around that:
   (IPv4 or IPv6, in any spelling such as `2130706433`, `::127.0.0.1` or the 6to4/Teredo/NAT64
   forms of a private IPv4) are refused before any proxy is contacted,
   on every redirect hop too. Names are resolved by the upstream proxy, never by Setu itself.
+- **Credentials stay with their site.** `Authorization`, `Cookie` and `Proxy-*` headers you send to
+  `/api/fetch` are dropped when a redirect changes the scheme, host or port, and they don't come back
+  if a later redirect returns to the first site. Same-site redirects keep them.
 - **Tunnel is loopback-only.** It binds `127.0.0.1` and only allows ports 443/8443 (80 with `SETU_ALLOW_HTTP`).
 - **Public deploys are locked by default.** On Render, `/api/fetch` and `/api/search`
   only work with `SETU_TOKEN`. Without it Setu won't act as an open relay. Relay calls are
@@ -98,7 +101,7 @@ curl -X POST http://localhost:3001/api/fetch -H 'Content-Type: application/json'
 
 Response headers `X-Setu-Proxy`, `X-Setu-Exit-Ip` and `X-Setu-Final-Url` say which
 proxy served it. `method` is `GET` or `POST` (a `body` is only sent with `POST`), `headers`
-must be valid HTTP header names and values (hop-by-hop ones like `Host` are dropped), and
+must be valid HTTP header names and values (hop-by-hop ones like `Host` are dropped; an invalid name or value, such as a space in the name or a line break in the value, returns `400` and never counts against a proxy), and
 `sticky` takes `1`/`true`. `format=json` returns `{ meta, body }`, and `format=reader` returns
 `{ meta, page: { title, blocks, links } }`.
 

@@ -41,3 +41,26 @@ export function parseIssueDate(value: string): IssueDate | null {
   const check = new Date(Date.UTC(y, m - 1, d))
   return check.getUTCMonth() === m - 1 && check.getUTCDate() === d ? { y, m, d } : null
 }
+
+/**
+ * The value the date picker should keep for a chosen date. Today (or a later date) is kept
+ * as '', so the issue keeps following today past IST midnight instead of staying on the day
+ * that was picked. Earlier dates are kept as they are.
+ */
+export function storedIssueValue(chosen: string, today: string): string {
+  return parseIssueDate(chosen) && chosen < today ? chosen : ''
+}
+
+/**
+ * The issue to show for the picker's stored value, and whether it is today's. Empty, today or
+ * a future date all mean today's issue.
+ */
+export function chooseIssue(
+  stored: string,
+  today: string,
+  todayIssue: IssueDate,
+): { issueDate: IssueDate; isToday: boolean } {
+  const picked = parseIssueDate(stored)
+  if (!picked || stored >= today) return { issueDate: todayIssue, isToday: true }
+  return { issueDate: picked, isToday: false }
+}

@@ -6107,3 +6107,1175 @@ form.sd-dialog {
 .filters button:focus-visible {
   outline-offset: -2px;
 }
+
+/* ---------- Disha sketch: a mini lesson player ---------- */
+.vis-disha {
+  background: linear-gradient(160deg, #24102b, #0f0814 70%);
+}
+.di-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.di-mast {
+  font: 700 32px/1 var(--deva);
+  color: var(--accent);
+}
+.di-pills {
+  display: flex;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.di-pills span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+}
+.di-player {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(10, 6, 16, 0.6);
+}
+.di-chip {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+}
+.di-chip b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+}
+.di-flow {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 30px;
+}
+.di-flow > i {
+  padding: 10px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink-3);
+  transition:
+    border-color 0.4s var(--ease),
+    color 0.4s var(--ease),
+    background 0.4s var(--ease);
+}
+.di-flow > i.on {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.di-packet {
+  position: absolute;
+  bottom: 0;
+  left: var(--to);
+  transform: translateX(calc(var(--to) * -1));
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #1a0b1f;
+  font: 600 11.5px/1.4 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  white-space: nowrap;
+  animation: di-travel 0.9s var(--ease) both;
+}
+.vis-disha[data-active='false'] .di-packet {
+  animation: none;
+}
+@keyframes di-travel {
+  from {
+    left: var(--from);
+    transform: translateX(calc(var(--from) * -1));
+    opacity: 0.3;
+  }
+}
+.di-cap {
+  margin: 0;
+  min-height: 2.8em;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+.di-cap .said {
+  color: var(--ink);
+}
+.di-cap .now {
+  color: var(--ink);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.di-segs {
+  display: flex;
+  gap: 4px;
+}
+.di-segs i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.di-segs i.done {
+  background: var(--accent);
+}
+.di-segs i.now {
+  background: linear-gradient(90deg, var(--accent) 50%, rgba(255, 255, 255, 0.1) 50%);
+}
+.di-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.di-play {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #1a0b1f;
+  box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.di-xp {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .di-packet {
+    animation: none;
+  }
+  .di-flow > i {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   Disha demo: Today and a video-like lesson player in a browser window
+   ------------------------------------------------------------------------ */
+.demo-wide {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .demo-wide {
+    grid-template-columns: 1fr;
+    justify-items: stretch;
+  }
+}
+.dd {
+  --dd-bg: #0f1016;
+  --dd-panel: #171925;
+  --dd-ink: #f3f1fa;
+  --dd-dim: #b4b2c8;
+  --dd-mute: #7d7b93;
+  --dd-line: rgba(200, 190, 255, 0.16);
+  --dd-accent: #e879f9;
+  --dd-on-accent: #1a0b1f;
+  --dd-good: #5eead4;
+  --dd-bad: #fca5a5;
+  --dd-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--dd-ink);
+  width: 100%;
+}
+.dd-window {
+  container-type: inline-size;
+  width: 100%;
+  min-height: 560px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--dd-bg);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 0 60px rgba(232, 121, 249, 0.14);
+}
+.dd-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  background: #1b1d2a;
+  border-bottom: 1px solid var(--dd-line);
+  font-size: 12px;
+  color: var(--dd-dim);
+}
+.dd-bar i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #3a3c4e;
+}
+.dd-bar span {
+  margin-left: 10px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  flex: 1;
+  max-width: 300px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:where(.dd) button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.dd button:disabled {
+  cursor: default;
+}
+.dd button:focus-visible,
+.dd .dd-code:focus-visible,
+.dd [tabindex='-1']:focus-visible {
+  outline: 2px solid var(--dd-accent);
+  outline-offset: 2px;
+}
+.dd [tabindex='-1']:focus:not(:focus-visible) {
+  outline: none;
+}
+.dd-icon {
+  flex: none;
+  display: block;
+}
+
+/* top bar */
+.dd-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--dd-line);
+  background: var(--dd-panel);
+}
+.dd-brand {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.dd-brand span {
+  font-family: var(--deva);
+  color: var(--dd-accent);
+  margin-right: 4px;
+}
+.dd-nav {
+  display: flex;
+  gap: 4px;
+}
+.dd-nav button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--dd-dim);
+  font-size: 14px;
+}
+.dd-nav button:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.dd-nav button[aria-current='page'] {
+  background: color-mix(in srgb, var(--dd-accent) 18%, transparent);
+  color: var(--dd-ink);
+}
+.dd-pills {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.dd-pills > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--dd-line);
+  font-size: 13px;
+  font-weight: 600;
+}
+.dd-pills > span:first-child .dd-icon {
+  color: #fb923c;
+}
+.dd-pills > span:last-child .dd-icon {
+  color: var(--dd-accent);
+}
+
+.dd-main {
+  padding: 18px 20px 22px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  animation: dd-in 0.35s var(--ease) both;
+}
+@keyframes dd-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.dd-main p {
+  margin: 0;
+}
+.dd-eyebrow {
+  color: var(--dd-accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dd-h {
+  margin: 2px 0;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.dd-sub,
+.dd-meta,
+.dd-crumb {
+  color: var(--dd-dim);
+  font-size: 13px;
+}
+.dd-main .dd-crumb {
+  margin-bottom: 4px;
+}
+
+/* buttons */
+.dd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 9px;
+  border: 0;
+  background: var(--dd-accent);
+  color: var(--dd-on-accent);
+  font-weight: 650;
+  font-size: 13.5px;
+}
+.dd-btn:disabled {
+  opacity: 0.45;
+}
+.dd-btn-big {
+  padding: 10px 20px;
+  font-size: 15px;
+  box-shadow: 0 8px 24px rgba(232, 121, 249, 0.28);
+}
+.dd-btn-ghost {
+  background: none;
+  border: 1px solid var(--dd-line);
+  color: var(--dd-ink);
+}
+.dd-link {
+  border: 0;
+  background: none;
+  padding: 4px;
+  color: var(--dd-ink);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: var(--dd-line);
+  text-underline-offset: 4px;
+}
+
+/* Today */
+.dd-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 16px 0 12px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--dd-accent) 45%, transparent);
+  background:
+    radial-gradient(circle at 85% 50%, rgba(232, 121, 249, 0.18), transparent 55%),
+    linear-gradient(160deg, #1d1a2c, #13141d);
+}
+.dd-main .dd-module {
+  margin-top: 6px;
+  color: var(--dd-dim);
+  font-size: 13px;
+}
+.dd-hero h4 {
+  margin: 2px 0 4px;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.dd-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+.dd-bigplay {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dd-accent);
+  color: var(--dd-on-accent);
+  box-shadow: 0 0 0 0 rgba(232, 121, 249, 0.45), 0 12px 32px rgba(232, 121, 249, 0.35);
+  animation: dd-pulse 2.4s ease-out infinite;
+}
+.dd-bigplay .dd-icon {
+  margin-left: 4px;
+}
+@keyframes dd-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(232, 121, 249, 0.45), 0 12px 32px rgba(232, 121, 249, 0.35);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 18px rgba(232, 121, 249, 0), 0 12px 32px rgba(232, 121, 249, 0.35);
+  }
+}
+.dd-stats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.dd-stats li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--dd-line);
+  background: var(--dd-panel);
+  font-size: 12.5px;
+  color: var(--dd-dim);
+  line-height: 1.3;
+}
+.dd-stats li > span:last-child {
+  min-width: 0;
+}
+.dd-stats b {
+  display: block;
+  color: var(--dd-ink);
+  font-size: 18px;
+}
+.dd-stat-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+}
+.dd-stats li:first-child .dd-stat-ico {
+  color: #fb923c;
+}
+.dd-stat-star {
+  background: color-mix(in srgb, var(--dd-accent) 22%, transparent);
+  color: var(--dd-accent);
+}
+.dd-ring {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  transform: rotate(-90deg);
+}
+.dd-ring circle {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 4;
+}
+.dd-ring .dd-ring-on {
+  stroke: var(--dd-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.6s var(--ease);
+}
+.dd-bar-mini {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.dd-bar-mini i {
+  display: block;
+  height: 100%;
+  background: var(--dd-accent);
+  transition: width 0.6s var(--ease);
+}
+
+/* lesson header */
+.dd-lesson-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.dd-tabs {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--dd-line);
+  background: var(--dd-panel);
+}
+.dd-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--dd-dim);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.dd-tabs button[aria-pressed='true'] {
+  background: var(--dd-accent);
+  color: var(--dd-on-accent);
+}
+.dd-notes {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--dd-line);
+  background: var(--dd-panel);
+  color: var(--dd-dim);
+  line-height: 1.6;
+}
+
+/* player */
+.dd-player {
+  border-radius: 16px;
+  border: 1px solid var(--dd-line);
+  background: linear-gradient(180deg, #161824, #11121a);
+  overflow: hidden;
+}
+.dd-scene-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 0;
+}
+.dd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--dd-line);
+  font-size: 13px;
+  font-weight: 650;
+}
+.dd-chip b {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dd-accent) 22%, transparent);
+  color: var(--dd-accent);
+  font-size: 12px;
+}
+.dd-turn-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--dd-accent);
+  color: var(--dd-on-accent);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.dd-stage {
+  display: grid;
+  align-items: center;
+  min-height: 230px;
+  padding: 14px;
+}
+
+/* flow diagram */
+.dd-flow {
+  position: relative;
+}
+.dd-nodes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.dd-node {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin: 0 7%;
+  padding: 14px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--dd-line);
+  background: rgba(255, 255, 255, 0.03);
+  text-align: center;
+  opacity: 0.55;
+  transition:
+    opacity 0.4s var(--ease),
+    border-color 0.4s var(--ease),
+    background 0.4s var(--ease),
+    transform 0.4s var(--ease);
+}
+.dd-node strong {
+  font-size: 14px;
+  line-height: 1.2;
+}
+.dd-node span:not(.dd-wire) {
+  color: var(--dd-dim);
+  font-size: 11.5px;
+}
+.dd-node[data-focus='true'] {
+  opacity: 1;
+  border-color: var(--dd-accent);
+  background: color-mix(in srgb, var(--dd-accent) 13%, #171925);
+  box-shadow: 0 0 22px rgba(232, 121, 249, 0.2);
+  transform: translateY(-2px);
+}
+/* The wire to the next box: from this box's right edge across the gap to the next one. */
+.dd-wire {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: 16.5%;
+  height: 2px;
+  background: var(--dd-line);
+}
+.dd-wire[data-on='true'] {
+  background: repeating-linear-gradient(90deg, var(--dd-accent) 0 6px, transparent 6px 10px);
+  background-size: 20px 2px;
+  animation: dd-dash 0.6s linear infinite;
+}
+@keyframes dd-dash {
+  to {
+    background-position: 20px 0;
+  }
+}
+.dd-lane {
+  position: relative;
+  height: 44px;
+  margin-top: 14px;
+}
+.dd-packet {
+  position: absolute;
+  top: 6px;
+  left: var(--to);
+  transform: translateX(calc(var(--to) * -1));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 8px;
+  border-radius: 999px;
+  background: var(--dd-accent);
+  color: var(--dd-on-accent);
+  font: 650 12.5px/1.3 var(--dd-mono);
+  white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(232, 121, 249, 0.35);
+  animation: dd-travel 1s var(--ease) both;
+}
+.dd-packet i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dd-on-accent);
+}
+@keyframes dd-travel {
+  from {
+    left: var(--from);
+    transform: translateX(calc(var(--from) * -1));
+    opacity: 0.2;
+  }
+}
+
+/* caption */
+.dd-cap {
+  min-height: 3.6em;
+  padding: 12px 16px;
+  border-top: 1px solid var(--dd-line);
+  background: rgba(255, 255, 255, 0.02);
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--dd-mute);
+}
+.dd-cap .said {
+  color: var(--dd-ink);
+}
+.dd-cap .now {
+  color: var(--dd-ink);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dd-accent) 26%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dd-accent) 26%, transparent);
+}
+.dd-cap-quiet {
+  font-size: 15px;
+  color: var(--dd-dim);
+}
+
+/* segmented progress and controls */
+.dd-segs {
+  display: flex;
+  gap: 4px;
+  padding: 12px 14px 0;
+  border-top: 1px solid var(--dd-line);
+}
+.dd-seg {
+  position: relative;
+  flex: 1;
+  height: 16px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+}
+.dd-seg::before {
+  content: '';
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.dd-seg[data-turn='true']::before {
+  background: color-mix(in srgb, var(--dd-accent) 28%, rgba(255, 255, 255, 0.06));
+}
+.dd-seg i {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--dd-accent);
+  transition: width 0.3s linear;
+}
+.dd-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 12px;
+  font-size: 13px;
+}
+.dd-ctl {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--dd-ink);
+}
+.dd-ctl:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+}
+.dd-ctl:disabled {
+  opacity: 0.35;
+}
+.dd-ctl.dd-ctl-play,
+.dd-ctl.dd-ctl-play:hover:not(:disabled) {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--dd-accent);
+  color: var(--dd-on-accent);
+}
+.dd-count {
+  margin-left: 4px;
+  color: var(--dd-dim);
+  font-family: var(--dd-mono);
+  white-space: nowrap;
+}
+.dd-xp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dd-accent) 16%, transparent);
+  color: var(--dd-accent);
+  font: 700 12.5px/1.2 var(--dd-mono);
+  white-space: nowrap;
+}
+.dd-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--dd-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.dd-voice-short {
+  display: none;
+}
+.dd-speed {
+  border: 1px solid var(--dd-line);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+/* Your turn scenes */
+.dd-turn {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.dd-turn h4 {
+  margin: 0;
+  font-size: 18px;
+}
+.dd-options {
+  display: grid;
+  gap: 8px;
+}
+.dd-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--dd-line);
+  background: rgba(255, 255, 255, 0.03);
+  text-align: left;
+  font-size: 15px;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.dd-option:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--dd-accent) 60%, transparent);
+}
+.dd-option[aria-pressed='true'] {
+  border-color: var(--dd-accent);
+  background: color-mix(in srgb, var(--dd-accent) 12%, transparent);
+}
+.dd-option[data-state='right'] {
+  border-color: var(--dd-good);
+  background: color-mix(in srgb, var(--dd-good) 14%, transparent);
+}
+.dd-option[data-state='wrong'] {
+  border-color: var(--dd-bad);
+  background: color-mix(in srgb, var(--dd-bad) 12%, transparent);
+}
+.dd-option:disabled {
+  color: inherit;
+}
+.dd-option:disabled:not([aria-pressed='true']) {
+  opacity: 0.55;
+}
+.dd-option code {
+  font: 13.5px/1.3 var(--dd-mono);
+}
+.dd-letter {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--dd-dim);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.dd-option[data-state='right'] .dd-letter {
+  background: var(--dd-good);
+  color: #062a24;
+}
+.dd-feedback-slot {
+  min-height: 1.5em;
+}
+.dd-feedback {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.dd-right {
+  border: 1px solid color-mix(in srgb, var(--dd-good) 55%, transparent);
+  background: color-mix(in srgb, var(--dd-good) 10%, transparent);
+}
+.dd-right b {
+  color: var(--dd-good);
+}
+.dd-wrong {
+  border: 1px solid color-mix(in srgb, var(--dd-bad) 55%, transparent);
+  background: color-mix(in srgb, var(--dd-bad) 8%, transparent);
+}
+.dd-wrong b {
+  color: var(--dd-bad);
+}
+.dd-hint {
+  color: var(--dd-dim);
+  font-size: 13px;
+}
+.dd-continue {
+  justify-self: end;
+  padding: 9px 18px;
+}
+.dd-turn-code {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.dd-guess {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.dd-runner {
+  align-self: start;
+  border: 1px solid var(--dd-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.dd-runner-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 6px 12px;
+  background: var(--dd-panel);
+  border-bottom: 1px solid var(--dd-line);
+  color: var(--dd-accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dd-runner-bar .dd-btn {
+  padding: 4px 12px;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.dd-code,
+.dd-out pre {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font: 12.5px/1.55 var(--dd-mono);
+  background: #0b0c12;
+}
+.dd-k {
+  color: #f0abfc;
+}
+.dd-s {
+  color: #86efac;
+}
+.dd-n {
+  color: #fdba74;
+}
+.dd-c {
+  color: #8a8ca3;
+  font-style: italic;
+}
+.dd-out {
+  border-top: 1px dashed var(--dd-line);
+}
+.dd-out pre {
+  color: #86efac;
+  background: #08090e;
+}
+
+/* done */
+.dd-done {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.dd-done-badge {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--dd-good);
+  color: #062a24;
+  animation: dd-pop 0.5s var(--ease) both;
+}
+@keyframes dd-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+.dd-done h4 {
+  margin: 4px 0 0;
+  font-size: 20px;
+}
+.dd-done-xp {
+  color: var(--dd-accent);
+  font: 800 28px/1.1 var(--dd-mono);
+}
+.dd-done ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  color: var(--dd-dim);
+  font-size: 13px;
+}
+.dd-done ul b {
+  color: var(--dd-ink);
+  font-family: var(--dd-mono);
+}
+.dd-levelup {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dd-accent) 18%, transparent);
+  color: var(--dd-accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+.dd-done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* narrow windows: the demo column, not the page, decides */
+@container (max-width: 620px) {
+  .dd-turn-code {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dd-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dd-voice-long {
+    display: none;
+  }
+  .dd-voice-short {
+    display: inline;
+  }
+}
+@container (max-width: 460px) {
+  .dd-top {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 10px 12px;
+  }
+  .dd-main {
+    padding: 14px 12px 18px;
+  }
+  .dd-hero {
+    padding: 16px;
+  }
+  .dd-hero h4,
+  .dd-h {
+    font-size: 19px;
+  }
+  .dd-bigplay {
+    display: none;
+  }
+  .dd-lesson-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dd-tabs button {
+    flex: 1;
+    justify-content: center;
+  }
+  .dd-stage {
+    min-height: 210px;
+    padding: 12px 8px;
+  }
+  .dd-node {
+    margin: 0 4%;
+    padding: 10px 2px;
+  }
+  .dd-node strong {
+    font-size: 12px;
+  }
+  .dd-node span:not(.dd-wire) {
+    font-size: 10px;
+  }
+  .dd-wire {
+    width: 9%;
+  }
+  .dd-packet {
+    font-size: 11px;
+  }
+  .dd-cap {
+    font-size: 16px;
+  }
+  .dd-controls {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .dd-code,
+  .dd-out pre {
+    font-size: 11.5px;
+  }
+}
+
+/* reduced motion: no travelling, pulsing or sliding, same information */
+.dd[data-reduced='true'] .dd-main,
+.dd[data-reduced='true'] .dd-packet,
+.dd[data-reduced='true'] .dd-bigplay,
+.dd[data-reduced='true'] .dd-wire,
+.dd[data-reduced='true'] .dd-done-badge {
+  animation: none;
+}
+.dd[data-reduced='true'] .dd-node,
+.dd[data-reduced='true'] .dd-seg i,
+.dd[data-reduced='true'] .dd-ring-on,
+.dd[data-reduced='true'] .dd-bar-mini i,
+.dd[data-reduced='true'] .dd-option {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dd-main,
+  .dd-packet,
+  .dd-bigplay,
+  .dd-wire,
+  .dd-done-badge {
+    animation: none;
+  }
+  .dd-node,
+  .dd-seg i,
+  .dd-ring-on,
+  .dd-bar-mini i,
+  .dd-option {
+    transition: none;
+  }
+}

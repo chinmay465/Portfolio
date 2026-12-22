@@ -157,6 +157,17 @@ describe('custom HTML source', () => {
     expect(items).toEqual(['/p/1', '/p/2', '/p/3', '/p/4'].map((p) => `https://paste.test${p}`))
   })
 
+  it('makes a single request when polling an unchanged archive again', async () => {
+    const requested: string[] = []
+    const provider = createHtmlArchiveProvider(base, siteWith(() => 3, requested))
+    expect(await provider.fetchRecent()).toHaveLength(3)
+    expect(requested).toHaveLength(4)
+
+    requested.length = 0
+    expect(await provider.fetchRecent()).toEqual([])
+    expect(requested).toEqual([base.archiveUrl])
+  })
+
   it('tries an item again after a network failure, but not after an error page', async () => {
     const calls = new Map<string, number>()
     const fake: Fetcher = async (url) => {

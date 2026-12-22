@@ -10,6 +10,9 @@ export default function AllProjectsCta() {
   const arrow = useMagnetic<HTMLSpanElement>(0.4)
   const web = projects.filter((p) => p.live).length
   const android = projects.filter((p) => p.kind === 'Android app' || Boolean(p.download)).length
+  const privateWeb = projects.filter((p) => !p.live && p.kind !== 'Android app').length
+  const demos =
+    privateWeb === 0 ? '' : privateWeb === 1 ? ', one private web app with a demo' : `, ${privateWeb} private web apps with demos`
 
   const move = (e: React.PointerEvent<HTMLAnchorElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -29,7 +32,7 @@ export default function AllProjectsCta() {
       <span className="all-text">
         <strong>Explore all {projects.length} projects</strong>
         <span>
-          {web} web apps you can try live and {android} Android apps, each with the story of how it was built
+          {web} web apps you can try live{demos} and {android} Android apps, each with the story of how it was built
         </span>
       </span>
       <span ref={arrow} className="all-arrow" aria-hidden="true">

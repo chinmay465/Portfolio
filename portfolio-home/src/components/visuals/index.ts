@@ -11,6 +11,7 @@ import KavachVisual from './KavachVisual'
 import SwarVisual from './SwarVisual'
 import RakshakVisual from './RakshakVisual'
 import BachatVisual from './BachatVisual'
+import DishaVisual from './DishaVisual'
 
 export const VISUALS: Record<ProjectId, ComponentType<{ active: boolean }>> = {
   ekatra: EkatraVisual,
@@ -24,4 +25,5 @@ export const VISUALS: Record<ProjectId, ComponentType<{ active: boolean }>> = {
   swar: SwarVisual,
   rakshak: RakshakVisual,
   bachat: BachatVisual,
+  disha: DishaVisual,
 }

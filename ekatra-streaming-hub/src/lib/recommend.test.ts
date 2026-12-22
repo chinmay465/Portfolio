@@ -75,6 +75,13 @@ describe('recommend', () => {
     expect(pos(withDislike)).toBeGreaterThan(pos(neutral))
   })
 
+  it('a lone dislike pushes similar titles down when there are no likes or watches yet', () => {
+    const baseline = recommend(DEMO_CATALOG, EMPTY_SIGNALS, [], {}, 100)
+    const withDislike = recommend(DEMO_CATALOG, signals({ disliked: ['demo:delhi-crime'] }), [], {}, 100)
+    const pos = (feed: typeof baseline) => feed.findIndex((p) => p.title.id === 'demo:sacred-games')
+    expect(pos(withDislike)).toBeGreaterThan(pos(baseline))
+  })
+
   it('filters by kind and genre', () => {
     const films = recommend(DEMO_CATALOG, EMPTY_SIGNALS, [], { kind: 'film' })
     expect(films.length).toBeGreaterThan(0)

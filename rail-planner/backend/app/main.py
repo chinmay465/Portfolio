@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import os
 from contextlib import asynccontextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -19,13 +19,15 @@ from . import live as live_status
 from . import railradar
 from .railradar import LiveError, RailRadar, Usage
 from .seats import QUOTAS, safe_check
-from .rules import ARP_DAYS, CLASS_LABELS, IST, booking_windows, window_status
+from .rules import ARP_DAYS, CLASS_LABELS, IST, booking_windows, origin_date, window_status
 from .search import DAY_NAMES, SearchParams, search
 from .timetable import StaticTimetable
 
 # Dates outside this range overflow datetime arithmetic (500), so they are rejected up front.
 MIN_JOURNEY_DATE, MAX_JOURNEY_DATE = date(2000, 1, 1), date(2099, 12, 31)
 MAX_VIA_STAY_HOURS = 168  # a week
+# Each seat leg is one RailRadar request, so one POST is capped. The web app sends in batches of this size.
+MAX_SEAT_LEGS = 20
 
 
 @asynccontextmanager
@@ -42,6 +44,10 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+
+def today_ist() -> date:
+    return datetime.now(IST).date()
 
 
 @lru_cache
@@ -301,6 +307,30 @@ class SeatRequest(BaseModel):
     legs: list[SeatLeg]
 
 
+def _general_opens(number: str, boarding: str, day: date) -> date:
+    """First day general booking is open for this leg (rules.booking_windows). Offline timetable only, no upstream call."""
+    t = timetable().train(number)
+    stop = next((s for s in (t.stops if t else ()) if s.code == boarding and s.dep is not None), None)
+    return origin_date(day, stop.dep // 1440 if stop else 0) - timedelta(days=ARP_DAYS)
+
+
+def _seat_refusal(req: SeatRequest) -> str | None:
+    """Why a seat request is refused before any RailRadar call, or None."""
+    if len(req.legs) > MAX_SEAT_LEGS:
+        return f"Check at most {MAX_SEAT_LEGS} legs per request (this one has {len(req.legs)})."
+    bad = next((c for c in [req.cls, *(l.cls for l in req.legs if l.cls)] if c.upper() not in CLASS_LABELS), None)
+    if bad is not None:
+        return f"Unknown class {bad}. Use one of {', '.join(CLASS_LABELS)}."
+    today = today_ist()
+    for i, l in enumerate(req.legs, 1):
+        if l.date < today:
+            return f"Leg {i} ({l.train} on {l.date}) is in the past."
+        opens = _general_opens(l.train, l.from_.upper(), l.date)
+        if today < opens:
+            return f"Leg {i} ({l.train} on {l.date}) can't be booked yet. General booking opens {opens}."
+    return None
+
+
 @app.post("/api/seats")
 def seats(req: SeatRequest) -> dict:
     """Seat availability per leg. One RailRadar request per uncached (train, segment, class, quota, date)."""
@@ -309,6 +339,8 @@ def seats(req: SeatRequest) -> dict:
         return {"source": None, "results": [], "message": "Seat availability isn't set up on this server."}
     if req.quota not in QUOTAS:
         raise HTTPException(400, f"Unknown quota {req.quota}")
+    if refusal := _seat_refusal(req):
+        raise HTTPException(400, refusal)
     usage = Usage()
     items = [
         {"train": l.train, "from": l.from_.upper(), "to": l.to.upper(), "date": l.date.isoformat(), "classes": l.classes,

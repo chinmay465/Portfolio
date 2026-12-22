@@ -13,7 +13,7 @@ Kavach blocks ads and trackers in every app on the phone by running a local VPN.
 
 - `VpnService` creates a tun interface whose **DNS server is a virtual address** (`10.111.222.53`) that exists only inside the tunnel. Only that one address is routed into the tunnel.
 - Android sends every app's DNS lookups to the VPN's DNS server, so Kavach sees all of them. Video, downloads and the rest of the traffic go straight to the network, so the phone keeps full speed and the battery cost is close to zero.
-- Each query's domain is checked against the blocklist, and a listed domain also covers its subdomains. Blocked domains get an NXDOMAIN reply. Allowed queries are forwarded over **DNS-over-HTTPS** to Cloudflare, with Quad9 as the fallback, and the answer is sent back to the app. Kavach's own traffic is excluded from the VPN, so these requests can't loop back into it.
+- Each query's domain is checked against the blocklist, and a listed domain also covers its subdomains. Blocked domains get an NXDOMAIN reply. Allowed queries are forwarded over **DNS-over-HTTPS** to Cloudflare, with Quad9 as the fallback, and the answer is sent back to the app. If Cloudflare doesn't answer, Kavach skips it for 30 seconds and sends lookups straight to Quad9, then checks Cloudflare again with a single lookup. A lookup that waits more than 4 seconds for its turn is dropped, since by then the app has already asked again. Kavach's own traffic is excluded from the VPN, so these requests can't loop back into it.
 - The blocklist is a bundled starter list merged with [StevenBlack/hosts](https://github.com/StevenBlack/hosts) (about 76k ad and malware domains). The full list downloads on first launch and again whenever you tap **Update list**. If a download fails, Kavach keeps using the list it already has.
 
 ## Features
@@ -21,7 +21,7 @@ Kavach blocks ads and trackers in every app on the phone by running a local VPN.
 - One-tap on/off, plus a persistent notification with a **Stop** action
 - Live counters for blocked domains, total lookups and blocklist size
 - A "Recently blocked" list: tap a domain to **allow** it when an app breaks
-- **Block domain**: add any ad server yourself. Your blocks win over the downloaded list and over allows, and cover subdomains. Wildcards work too: `rr*---sn-ccoa-*.googlevideo.com` blocks every server in that group (`*` matches within one part of the name, and the last two parts must be written out)
+- **Block domain**: add any ad server yourself. Your blocks win over the downloaded list and over allows, and cover subdomains. Wildcards work too: `rr*---sn-ccoa-*.googlevideo.com` blocks every server in that group (`*` matches within one part of the name, and the last two parts must be written out). Shared suffixes such as `co.in`, `gov.in` or `co.uk` are rejected, since they would block every site under them; block the specific site (`amazon.co.in`) instead
 - **Live lookups** (off by default): shows every domain apps look up right now, so you can spot an app's ad server and tap to block it
 - **My rules**: everything you've blocked or allowed, tap a rule to remove it
 - **Export / Clear**: share the list on screen as text (newest first, ✕ = blocked). Tap **Clear**, use one app, then **Export** to get that app's lookups

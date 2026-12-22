@@ -51,6 +51,7 @@ server/
   app.ts              Express app: per-tab sessions, /api/start, /api/stop, /api/stream (SSE), serves dist/
   sse.test.ts         integration test: fake source -> poller -> SSE, sessions, validation
   start.test.ts       /api/start: internal URLs get a 400, access token checks
+  pastebin.test.ts    Pastebin provider: reads each paste once, timeouts, failed bodies
   testing/            fakeSource.ts, a scripted paste source for tests
   monitor.ts          polling engine — dedup, stats, emits matches (+ tests)
   matcher.ts          keyword matching (all keywords; any/all mode) + tests
@@ -83,6 +84,10 @@ npm start        # production: Express serves dist/ + the API on :3000 (or $PORT
   server IP whitelisted against a Pastebin PRO account. Without it the API
   returns an access error, which the app shows below the Start button. (Scraping
   pastebin.com any other way breaks their terms, so this provider won't.)
+  Each paste body is read once: a poll fetches the listing, then only the bodies
+  of pastes it hasn't read yet (up to 25 by default, 20 seconds each), so a poll
+  with nothing new is a single request. A body that fails with a 429, a 5xx or a
+  network error is tried again on the next poll.
 - **Custom HTML source** — give it a name, an archive URL and CSS selectors for
   the item links and body. Use only on sites whose ToS and `robots.txt` permit
   it, with a polite poll interval. Tick **Route through Setu proxies** to fetch
