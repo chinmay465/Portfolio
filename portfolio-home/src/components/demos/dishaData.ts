@@ -1,113 +1,163 @@
-/** Made-up but correct sample content for the Disha demo: two roadmap weeks and one lesson. */
+/** Made-up but correct sample content for the Disha demo: today's numbers and one short lesson. */
 
-export interface Task {
-  id: string
-  title: string
-  /** The lesson this task opens in the demo, if any. */
-  lesson?: boolean
+export type NodeId = 'user' | 'model' | 'code' | 'api'
+
+export interface FlowNode {
+  id: NodeId
+  label: string
+  sub: string
 }
 
-export interface Week {
-  n: number
-  title: string
-  hours: number
-  tasks: Task[]
-}
-
-export const WEEKS: Week[] = [
-  {
-    n: 1,
-    title: 'Python for frontend developers',
-    hours: 12,
-    tasks: [
-      { id: 'w1-js', title: 'Lesson: Python for JavaScript developers' },
-      { id: 'w1-lists', title: 'Lesson: Lists, dicts and comprehensions' },
-      { id: 'w1-code', title: 'Coding practice: total a CSV of invoices per customer' },
-      { id: 'w1-quiz', title: 'Quiz: Python basics' },
-    ],
-  },
-  {
-    n: 13,
-    title: 'Embeddings and retrieval',
-    hours: 13,
-    tasks: [
-      { id: 'w13-cosine', title: 'Lesson: Cosine similarity', lesson: true },
-      { id: 'w13-chunk', title: 'Lesson: Chunking documents for search' },
-      { id: 'w13-code', title: 'Coding practice: rank help articles for a customer question' },
-      { id: 'w13-quiz', title: 'Quiz: Retrieval basics' },
-    ],
-  },
+/** The boxes of the lesson's diagram, left to right. */
+export const NODES: FlowNode[] = [
+  { id: 'user', label: 'Customer', sub: 'asks' },
+  { id: 'model', label: 'Model', sub: 'decides' },
+  { id: 'code', label: 'Your code', sub: 'runs tools' },
+  { id: 'api', label: 'Orders API', sub: 'has the data' },
 ]
 
-export const STARTING_DONE = ['w1-js', 'w1-lists']
-
-export const LESSON_TASK = 'w13-cosine'
-
-export const CODE = `import math
-
-def cosine(a, b):
-    dot = sum(x * y for x, y in zip(a, b))
-    norm_a = math.sqrt(sum(x * x for x in a))
-    norm_b = math.sqrt(sum(y * y for y in b))
-    return dot / (norm_a * norm_b)
-
-query = [0.2, 0.8, 0.1]
-docs = {
-    "refund policy": [0.1, 0.9, 0.0],
-    "late fees": [0.3, 0.6, 0.4],
-    "office hours": [0.9, 0.1, 0.3],
-}
-for name, vec in docs.items():
-    print(name, round(cosine(query, vec), 3))`
-
-/** What the code above prints, worked out ahead of time. */
-export const OUTPUT = `refund policy 0.984
-late fees 0.894
-office hours 0.366`
-
-export const SOLUTION = `def top_k(query, docs, k):
-    ranked = sorted(
-        docs,
-        key=lambda name: cosine(query, docs[name]),
-        reverse=True,
-    )
-    return ranked[:k]
-
-print(top_k(query, docs, 2))
-# ['refund policy', 'late fees']`
-
-export interface Question {
-  id: string
+/** One spoken line: the caption, which boxes light up and what travels between them. */
+export interface Beat {
   text: string
+  focus: NodeId[]
+  packet?: { from: NodeId; to: NodeId; label: string }
+}
+
+export interface FlowScene {
+  kind: 'flow'
+  title: string
+  beats: Beat[]
+}
+
+export interface CheckScene {
+  kind: 'check'
+  title: string
+  prompt: string
   options: string[]
   answer: number
   why: string
 }
 
-export const QUIZ: Question[] = [
+export interface CodeScene {
+  kind: 'code'
+  title: string
+  prompt: string
+  code: string
+  options: string[]
+  answer: number
+  /** What the code prints, worked out ahead of time. */
+  output: string
+  why: string
+}
+
+export type Scene = FlowScene | CheckScene | CodeScene
+
+export const LESSON = {
+  module: 'LLM apps and agents',
+  week: 11,
+  title: 'How an agent uses a tool',
+  minutes: 2,
+}
+
+export const SCENES: Scene[] = [
   {
-    id: 'q1',
-    text: 'Two vectors point in exactly the same direction. What is their cosine similarity?',
-    options: ['0', '1', '-1'],
-    answer: 1,
-    why: 'The angle between them is 0, and cos 0 is 1.',
-  },
-  {
-    id: 'q2',
-    text: 'What is the cosine similarity of [1, 0] and [0, 1]?',
-    options: ['1', '0.5', '0'],
-    answer: 2,
-    why: 'Their dot product is 0, so they are at right angles.',
-  },
-  {
-    id: 'q3',
-    text: 'Why does a long document not score higher just for being long?',
-    options: [
-      'The score divides by both vector lengths',
-      'Only the first number in each vector is used',
-      'Long documents are cut before scoring',
+    kind: 'flow',
+    title: 'A question it cannot answer',
+    beats: [
+      {
+        text: 'A customer asks where order 1042 is.',
+        focus: ['user', 'model'],
+        packet: { from: 'user', to: 'model', label: 'Where is 1042?' },
+      },
+      { text: 'The model cannot see your orders database.', focus: ['model'] },
+      {
+        text: 'So it asks for a tool instead of guessing.',
+        focus: ['model', 'code'],
+        packet: { from: 'model', to: 'code', label: 'get_order(1042)' },
+      },
     ],
-    answer: 0,
-    why: 'Dividing by the lengths leaves only the angle, so size drops out.',
+  },
+  {
+    kind: 'flow',
+    title: 'Your code runs the tool',
+    beats: [
+      {
+        text: 'Your code calls the real orders API.',
+        focus: ['code', 'api'],
+        packet: { from: 'code', to: 'api', label: 'GET /orders/1042' },
+      },
+      {
+        text: 'The API sends back the order status.',
+        focus: ['api', 'code'],
+        packet: { from: 'api', to: 'code', label: 'shipped' },
+      },
+      {
+        text: 'Your code hands that result to the model.',
+        focus: ['code', 'model'],
+        packet: { from: 'code', to: 'model', label: 'tool result' },
+      },
+    ],
+  },
+  {
+    kind: 'check',
+    title: 'Who runs it?',
+    prompt: 'Who actually runs get_order?',
+    options: ['The model', 'Your code', 'The customer'],
+    answer: 1,
+    why: 'The model only asks. Your code decides to run the tool and sends the result back.',
+  },
+  {
+    kind: 'flow',
+    title: 'The model answers',
+    beats: [
+      { text: 'Now the model has a fact, not a guess.', focus: ['model'] },
+      {
+        text: 'It writes the reply for the customer.',
+        focus: ['model', 'user'],
+        packet: { from: 'model', to: 'user', label: 'Shipped today' },
+      },
+      { text: 'Ask, run, return, answer. That is one turn of the loop.', focus: ['user', 'model', 'code', 'api'] },
+    ],
+  },
+  {
+    kind: 'code',
+    title: 'Read the stop reason',
+    prompt: 'What does it print?',
+    code: `reply = {"stop_reason": "tool_use",
+         "tool": "get_order",
+         "input": {"id": 1042}}
+
+if reply["stop_reason"] == "tool_use":
+    print("run", reply["tool"], reply["input"]["id"])`,
+    options: ['tool_use', 'run get_order 1042', "{'id': 1042}"],
+    answer: 1,
+    output: 'run get_order 1042',
+    why: 'The reply asks for a tool, so the if runs and prints the tool name and the order id.',
   },
 ]
+
+/** The written notes, one tab away from the video. */
+export const NOTES: string[] = [
+  'A model only sees the text you send it. It cannot open your database or call your APIs on its own.',
+  'Tool use fixes that. You describe each tool, such as get_order, with a name and its inputs. When the model needs one, it stops and replies with a tool request instead of an answer.',
+  'Your code runs the tool, checks the result and sends it back. The model then writes the answer from real data. Ask, run, return, answer is one turn of the agent loop.',
+]
+
+/** XP rules, as in the course. */
+export const XP = { scene: 2, firstTry: 5, finish: 10 }
+
+/** Where today starts in the demo. */
+export const TODAY = {
+  streak: 4,
+  goal: 30,
+  totalXp: 275,
+  lessonsDone: 41,
+  lessons: 96,
+  perLevel: 100,
+}
+
+/** How long each spoken word stays highlighted, and the pause after a line, at 1x. */
+export const WORD_MS = 340
+export const HOLD_MS = 700
+
+export const words = (text: string) => text.split(' ')

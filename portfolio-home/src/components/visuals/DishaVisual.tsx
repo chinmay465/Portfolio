@@ -1,57 +1,91 @@
 import { useEffect, useState } from 'react'
+import type { CSSProperties } from 'react'
 
-const WEEKS = 24
+const BOXES = ['Customer', 'Model', 'Your code', 'Orders API']
+const at = (i: number) => `${(i + 0.5) * 25}%`
 
-// A walk through the roadmap: the week, its module, one lesson and an example it runs.
-const STEPS = [
-  { week: 2, module: 'Python', lesson: 'Comprehensions', code: '[n * n for n in range(4)]', out: '[0, 1, 4, 9]' },
-  { week: 6, module: 'SQL and data', lesson: 'Grouping', sql: true, code: "SELECT count(*) FROM invoices WHERE status = 'paid'", out: '128' },
-  { week: 10, module: 'LLM apps and agents', lesson: 'The tool-use loop', code: 'reply.stop_reason', out: "'tool_use'" },
-  { week: 13, module: 'RAG', lesson: 'Cosine similarity', code: 'round(cosine(query, doc), 3)', out: '0.984' },
-  { week: 16, module: 'Evals', lesson: 'Precision at k', code: 'precision_at_k([1, 0, 1, 1, 0], 5)', out: '0.6' },
-  { week: 21, module: 'Interview prep', lesson: 'Two pointers', code: 'two_sum([2, 7, 11, 15], 9)', out: '(0, 1)' },
+// A few lines of a sample lesson: what is said, which boxes light up and what travels between them.
+const BEATS = [
+  { scene: 1, title: 'A question it cannot answer', text: 'A customer asks where order 1042 is.', on: [0, 1], from: 0, to: 1, packet: 'Where is 1042?' },
+  { scene: 1, title: 'A question it cannot answer', text: 'So it asks for a tool instead of guessing.', on: [1, 2], from: 1, to: 2, packet: 'get_order(1042)' },
+  { scene: 2, title: 'Your code runs the tool', text: 'Your code calls the real orders API.', on: [2, 3], from: 2, to: 3, packet: 'GET /orders/1042' },
+  { scene: 2, title: 'Your code runs the tool', text: 'The API sends back the order status.', on: [3, 2], from: 3, to: 2, packet: 'shipped' },
+  { scene: 4, title: 'The model answers', text: 'It writes the reply for the customer.', on: [1, 0], from: 1, to: 0, packet: 'Shipped today' },
 ]
+const SCENES = 5
+const STILL = { beat: 2, word: 4 }
 
-/** Disha's roadmap filling up week by week, with the lesson of the moment and its example's output. */
+/** Disha's lesson player in miniature: an animated diagram, a caption spoken word by word and the scene bar. */
 export default function DishaVisual({ active }: { active: boolean }) {
-  const [i, setI] = useState(3)
+  const [pos, setPos] = useState(STILL)
   useEffect(() => {
     if (!active) return
-    const t = setInterval(() => setI((n) => (n + 1) % STEPS.length), 1800)
+    const t = setInterval(
+      () =>
+        setPos(({ beat, word }) =>
+          word < BEATS[beat].text.split(' ').length - 1 ? { beat, word: word + 1 } : { beat: (beat + 1) % BEATS.length, word: 0 },
+        ),
+      320,
+    )
     return () => clearInterval(t)
   }, [active])
 
-  const step = STEPS[i]
+  const b = BEATS[pos.beat]
+  const xp = 2 * (b.scene - 1) + 7
   return (
     <div className="vis vis-disha" data-active={active}>
       <div className="di-head">
         <span className="di-mast" lang="mr">
           दिशा
         </span>
-        <span className="di-week">
-          Week {step.week} of {WEEKS}
+        <span className="di-pills" aria-hidden="true">
+          <span>5 day streak</span>
+          <span>Level 3</span>
         </span>
       </div>
-      <div className="di-weeks" aria-hidden="true">
-        {Array.from({ length: WEEKS }, (_, w) => (
-          <i key={w} className={w + 1 < step.week ? 'done' : w + 1 === step.week ? 'now' : undefined} />
-        ))}
-      </div>
-      <div className="di-card" key={step.lesson} aria-hidden="true">
-        <span className="di-module">{step.module}</span>
-        <strong>{step.lesson}</strong>
-        <pre className="di-run">
-          <span>
-            {'sql' in step ? 'sql> ' : '>>> '}
-            {step.code}
+      <div className="di-player" aria-hidden="true">
+        <span className="di-chip">
+          <b>{b.scene}</b> {b.title}
+        </span>
+        <div className="di-flow">
+          {BOXES.map((box, i) => (
+            <i key={box} className={b.on.includes(i) ? 'on' : undefined}>
+              {box}
+            </i>
+          ))}
+          <span
+            key={pos.beat}
+            className="di-packet"
+            style={{ '--from': at(b.from), '--to': at(b.to) } as CSSProperties}
+          >
+            {b.packet}
           </span>
-          <span className="di-out">{step.out}</span>
-        </pre>
-        <span className="di-quiz">
-          Quiz <i className="ok" /> <i className="ok" /> <i />
-        </span>
+        </div>
+        <p className="di-cap">
+          {b.text.split(' ').map((w, i) => (
+            <span key={i} className={i < pos.word ? 'said' : i === pos.word ? 'now' : undefined}>
+              {w}{' '}
+            </span>
+          ))}
+        </p>
+        <div className="di-segs">
+          {Array.from({ length: SCENES }, (_, i) => (
+            <i key={i} className={i + 1 < b.scene ? 'done' : i + 1 === b.scene ? 'now' : undefined} />
+          ))}
+        </div>
+        <div className="di-controls">
+          <span className="di-play">
+            <svg width="18" height="18" viewBox="0 0 24 24">
+              <path d={active ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5.5v13l10.5-6.5z'} fill="currentColor" />
+            </svg>
+          </span>
+          <span>
+            {b.scene} / {SCENES}
+          </span>
+          <span className="di-xp">+{xp} XP</span>
+        </div>
       </div>
-      <p className="vis-note">Sample lessons</p>
+      <p className="vis-note">Sample lesson</p>
     </div>
   )
 }
