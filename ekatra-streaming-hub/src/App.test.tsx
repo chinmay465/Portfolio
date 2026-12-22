@@ -305,3 +305,41 @@ describe('saved data from an older version or a hand edit', () => {
     expect(screen.getByRole('heading', { name: 'Popular on your services' })).toBeTruthy()
   })
 })
+
+describe('library counts after switching between demo and live', () => {
+  const sidebar = () => within(screen.getByRole('navigation', { name: 'Library' }))
+
+  it('counts only the liked titles the live catalog lists, not demo likes left from the demo catalog', async () => {
+    const [demoA, demoB] = DEMO_CATALOG
+    localStorage.setItem(
+      'ekatra:signals',
+      JSON.stringify({ liked: [demoA.id, demoB.id, first.id], disliked: [], watchlist: [], watched: {} }),
+    )
+    localStorage.setItem('ekatra:library', JSON.stringify({ [first.id]: first }))
+    render(<App />)
+    await act(async () => pending.pool[0].resolve([first, second]))
+
+    fireEvent.click(sidebar().getByRole('button', { name: /^Liked/ }))
+    const items = document.querySelectorAll('.grid .card')
+    expect(items).toHaveLength(1)
+    expect(sidebar().getByRole('button', { name: /^Liked/ }).querySelector('.side__count')?.textContent).toBe('1')
+  })
+
+  it('says nothing is liked, and shows no count, when only demo likes exist in live mode', async () => {
+    const [demoA, demoB] = DEMO_CATALOG
+    localStorage.setItem(
+      'ekatra:signals',
+      JSON.stringify({ liked: [demoA.id, demoB.id], disliked: [], watchlist: [demoA.id], watched: { [demoB.id]: 2 } }),
+    )
+    render(<App />)
+    await act(async () => pending.pool[0].resolve([first, second]))
+
+    expect(sidebar().getByRole('button', { name: /^Liked/ }).querySelector('.side__count')).toBeNull()
+    expect(sidebar().getByRole('button', { name: /^Watchlist/ }).querySelector('.side__count')).toBeNull()
+    expect(sidebar().getByRole('button', { name: /^History/ }).querySelector('.side__count')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Popular on your services' })).toBeTruthy()
+
+    fireEvent.click(sidebar().getByRole('button', { name: /^Liked/ }))
+    expect(screen.getByText('Nothing liked yet. Open any title to add it.')).toBeTruthy()
+  })
+})
