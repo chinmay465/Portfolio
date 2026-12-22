@@ -236,13 +236,16 @@ export default function App() {
   }
 
   const list = (ids: string[]) => ids.map((id) => byId.get(id)).filter((t): t is Title => Boolean(t))
+  // Counts use the same lookup as the lists, so a count always matches what its list shows. Reactions made in
+  // the other catalog stay saved and come back when switching to it.
+  const inCatalog = (ids: string[]) => ids.filter((id) => byId.has(id))
   const counts = {
-    watchlist: signals.watchlist.length,
-    liked: signals.liked.length,
-    history: Object.keys(signals.watched).length,
+    watchlist: inCatalog(signals.watchlist).length,
+    liked: inCatalog(signals.liked).length,
+    history: inCatalog(Object.keys(signals.watched)).length,
   }
   const feedTitle =
-    signals.liked.length || counts.history
+    counts.liked || counts.history
       ? 'Recommended for you'
       : services.length
         ? 'Popular on your services'
