@@ -109,7 +109,14 @@ export default function Journey({ reduced }: { reduced: boolean }) {
         <ol ref={tlRef} className="tl" style={{ '--fill': `${(active / (n - 1)) * 100}%` } as React.CSSProperties}>
           {journey.map((j, i) => (
             <li key={j.year} className={i === active ? 'on' : i < active ? 'past' : undefined}>
-              <button type="button" onClick={() => goTo(i)} aria-current={i === active ? 'step' : undefined}>
+              <button
+                type="button"
+                onClick={() => {
+                  stop()
+                  goTo(i)
+                }}
+                aria-current={i === active ? 'step' : undefined}
+              >
                 <span className="tl-year">{j.year}</span>
                 <span className="tl-org">{j.org}</span>
               </button>
@@ -117,7 +124,7 @@ export default function Journey({ reduced }: { reduced: boolean }) {
           ))}
         </ol>
 
-        <div className="jwrap">
+        <div className="jwrap" onFocus={stop}>
           <div
             ref={trackRef}
             className="jtrack"
@@ -178,7 +185,8 @@ export default function Journey({ reduced }: { reduced: boolean }) {
                 </span>
               ))}
             </div>
-            <span className="jcount" aria-live="polite">
+            {/* Silent while autoplay moves the year on its own; announced once someone takes over. */}
+            <span className="jcount" aria-live={autoplay ? 'off' : 'polite'}>
               {active + 1} / {n}
             </span>
             <button
