@@ -1,4 +1,4 @@
-export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'ank' | 'nirnay' | 'gad' | 'shodh' | 'setu'
+export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'disha' | 'ank' | 'nirnay' | 'gad' | 'shodh' | 'setu'
 
 export interface Project {
   id: ProjectId
@@ -11,7 +11,7 @@ export interface Project {
   points: string[]
   stack: string[]
   kind: 'Static site' | 'Node web service' | 'Python web service' | 'Android app'
-  /** Deployed web app. Pinged by the status console. Absent for the Android apps. */
+  /** Deployed web app. Pinged by the status console. Absent for the Android apps and private apps. */
   live?: string
   /** Where to get the Android APK (built by CI). A web app can have one too (Bachat). */
   download?: string
@@ -122,6 +122,25 @@ export const projects: Project[] = [
     accent: '#ff5c8a',
   },
   {
+    id: 'disha',
+    name: 'Disha',
+    glyph: 'दिशा',
+    meaning: 'direction',
+    tagline: 'A private course from senior frontend developer to forward deployed engineer, in short narrated animated lessons.',
+    points: [
+      'Every lesson plays like a short video: animated diagrams move one step per spoken line, with captions that highlight each word',
+      'Narrated in a recorded, human-sounding voice, with play, pause, scene skipping, speed and a segmented scene bar',
+      'Your turn moments pause the video for quick checks, guess the output then Run, flip cards, ordering and matching',
+      'A Today screen with the next lesson, a streak, XP against a daily goal and levels; full written notes are one tab away',
+      '96 lessons in 11 modules, 1,307 scenes, 18 kinds of animated diagram and 194 runnable Python and SQL scenes',
+      'Python runs on Pyodide and SQL on PGlite in the page; progress stays in the browser and nothing leaves it',
+    ],
+    stack: ['React 19', 'TypeScript', 'Vite', 'Pyodide', 'PGlite', 'mermaid', 'Vitest', 'Playwright'],
+    kind: 'Static site',
+    demo: true,
+    accent: '#e879f9',
+  },
+  {
     id: 'ank',
     name: 'Ank',
     glyph: 'अंक',
@@ -212,6 +231,9 @@ export const projects: Project[] = [
     accent: '#b9a4ff',
   },
 ]
+
+/** What to call an app with no live URL: an Android app, or a web app kept private. */
+export const offlineLabel = (p: Project) => (p.kind === 'Android app' ? 'Android app' : 'Private web app')
 
 /** Projects with a live web URL to ping and open. */
 export const webProjects = projects.filter((p): p is Project & { live: string } => Boolean(p.live))
