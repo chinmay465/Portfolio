@@ -91,6 +91,26 @@ function errorStatus(err: unknown): number {
   return 502
 }
 
+/**
+ * Last-resort error handler. Express's default page prints the stack and server paths
+ * outside production (Render doesn't set NODE_ENV), so every error is answered as JSON
+ * instead. Client errors (bad JSON, body too large) keep their status with a generic
+ * message; the detail goes to the server log only.
+ */
+function jsonErrorHandler(err: unknown, req: Request, res: Response, next: NextFunction) {
+  if (res.headersSent) return next(err)
+  const e = (err ?? {}) as { status?: unknown; statusCode?: unknown; type?: unknown }
+  const raw = typeof e.status === 'number' ? e.status : typeof e.statusCode === 'number' ? e.statusCode : 500
+  const code = raw >= 400 && raw < 600 ? raw : 500
+  if (code < 500) {
+    console.warn(`${req.method} ${req.path} -> ${code}: ${err instanceof Error ? err.message : String(err)}`)
+    const error = e.type === 'entity.parse.failed' ? 'Request body must be valid JSON.' : (http.STATUS_CODES[code] ?? 'Bad request')
+    return res.status(code).json({ error })
+  }
+  console.error(`${req.method} ${req.path} failed:`, err)
+  return res.status(500).json({ error: 'Internal server error.' })
+}
+
 export function createApp(deps: AppDeps): express.Express {
   const { pool, guard, tunnel, token, locked } = deps
   const app = express()
@@ -229,5 +249,7 @@ export function createApp(deps: AppDeps): express.Express {
     app.use(express.static(deps.distDir))
     app.get('*', (_req: Request, res: Response) => res.sendFile(path.join(deps.distDir!, 'index.html')))
   }
+  // Must come last: it catches errors from express.json above and from every route.
+  app.use(jsonErrorHandler)
   return app
 }
