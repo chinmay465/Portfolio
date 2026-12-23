@@ -37,6 +37,17 @@ describe('visit parsing', () => {
     expect(deviceOf('Mozilla/5.0 (iPad; CPU OS 17_0)')).toBe('tablet')
     expect(deviceOf('Mozilla/5.0 (Windows NT 10.0)')).toBe('desktop')
   })
+
+  it('counts Cubot phones and Telegram in-app browser visits', () => {
+    expect(isBot('Mozilla/5.0 (Linux; Android 12; CUBOT_X30) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36')).toBe(false)
+    expect(isBot('Mozilla/5.0 (Linux; Android 10; CUBOT)')).toBe(false)
+    expect(isBot('Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/125.0.0.0 Mobile Safari/537.36 Telegram-Android/11.0.0')).toBe(false)
+  })
+
+  it('still filters crawlers and the Telegram link-preview bot', () => {
+    expect(isBot('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)')).toBe(true)
+    expect(isBot('TelegramBot (like TwitterBot)')).toBe(true)
+  })
 })
 
 describe('describeError', () => {

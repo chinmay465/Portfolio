@@ -2,9 +2,14 @@ import type { Device, Visit } from './store.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
-/** Crawlers, link previews, uptime checks and headless browsers aren't people. */
+/**
+ * Crawlers, link previews, uptime checks and headless browsers aren't people.
+ * `bot` must end a word (Googlebot, TelegramBot), so it doesn't match inside
+ * CUBOT_X30, the Cubot phone brand. Telegram and WhatsApp in-app browsers are
+ * people; their link-preview fetchers don't run JS, so they never send a beacon.
+ */
 const BOT =
-  /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|whatsapp|telegram|discord|curl|wget|python|node-fetch|axios|go-http|java\/|headless|lighthouse|pingdom|uptime|monitor/i
+  /\b(?!cubot\b)[a-z]*bot\b|crawl|spider|slurp|preview|facebookexternalhit|embedly|discord|curl|wget|python|node-fetch|axios|go-http|java\/|headless|lighthouse|pingdom|uptime|monitor/i
 
 export function isBot(userAgent: string | undefined): boolean {
   return !userAgent || BOT.test(userAgent)
