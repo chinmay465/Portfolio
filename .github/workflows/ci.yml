@@ -475,6 +475,7 @@ jobs:
           cache: npm
           cache-dependency-path: rail-planner/frontend/package-lock.json
       - run: npm ci
+      - run: npm test
       - run: npm run build
 
   rail-docker:
