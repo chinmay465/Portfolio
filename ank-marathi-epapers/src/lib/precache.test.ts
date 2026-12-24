@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import template from '../sw.js?raw'
 import { cacheName, precacheUrls, renderServiceWorker } from './precache'
 
+const encode = (text: string) => new TextEncoder().encode(text)
+const shell = [encode('<svg/>'), encode('{"name":"Ank"}')]
+
 const bundle = [
   'index.html',
   'assets/index-CTeol34f.js',
@@ -42,22 +45,34 @@ describe('cacheName', () => {
   it('is the same for the same files and changes when any file changes', () => {
     const a = precacheUrls(bundle)
     const b = precacheUrls(bundle.map((f) => f.replace('CTeol34f', 'Zz9x8w7v')))
-    expect(cacheName(a)).toBe(cacheName([...a]))
-    expect(cacheName(a)).not.toBe(cacheName(b))
-    expect(cacheName(a)).toMatch(/^ank-shell-[0-9a-z]+$/)
+    expect(cacheName(a, shell)).toBe(cacheName([...a], shell))
+    expect(cacheName(a, shell)).not.toBe(cacheName(b, shell))
+    expect(cacheName(a, shell)).toMatch(/^ank-shell-[0-9a-z]+$/)
+  })
+  it('changes when a public file changes behind the same URL', () => {
+    const urls = precacheUrls(bundle)
+    const [icon, manifest] = shell
+    const name = cacheName(urls, shell)
+    expect(cacheName(urls, [encode('<svg></svg>'), manifest])).not.toBe(name)
+    expect(cacheName(urls, [icon, encode('{"name":"Ink"}')])).not.toBe(name)
+  })
+  it('is the same for the same URLs and contents', () => {
+    const urls = precacheUrls(bundle)
+    const copy = shell.map((bytes) => bytes.slice())
+    expect(cacheName(urls, copy)).toBe(cacheName(urls, shell))
   })
 })
 
 describe('renderServiceWorker', () => {
   it('fills both placeholders in the real template', () => {
     const urls = precacheUrls(bundle)
-    const sw = renderServiceWorker(template, urls)
+    const sw = renderServiceWorker(template, urls, shell)
     expect(sw).not.toContain('__PRECACHE__')
     expect(sw).not.toContain('__CACHE__')
     expect(sw).toContain(`const PRECACHE = ${JSON.stringify(urls)}`)
-    expect(sw).toContain(`const CACHE = "${cacheName(urls)}"`)
+    expect(sw).toContain(`const CACHE = "${cacheName(urls, shell)}"`)
   })
   it('refuses a template without placeholders', () => {
-    expect(() => renderServiceWorker('self.addEventListener("fetch", () => {})', [])).toThrow(/placeholders/)
+    expect(() => renderServiceWorker('self.addEventListener("fetch", () => {})', [], [])).toThrow(/placeholders/)
   })
 })

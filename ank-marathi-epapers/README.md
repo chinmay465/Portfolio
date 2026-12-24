@@ -60,6 +60,8 @@ On every push and PR, CI (`.github/workflows/ci.yml`) runs the tests, builds the
 
 The service worker is only registered in production builds. To try offline mode, run `npm run build && npm run preview`, load the page once, then switch the browser to offline in its dev tools and reload.
 
+The worker's cache name is a hash of the precache list and of the contents of `icon.svg` and `manifest.webmanifest` (their URLs never change), so a deploy that changes any of them gives installed users a new worker and a fresh cache.
+
 ## Saved settings
 
 Language, theme, city, favourites and read marks are kept in `localStorage` under `ank:*` keys. Each key has a validator in `App.tsx`; a value that is not valid JSON or has the wrong shape (an unknown city, a language other than `mr`/`en`, favourites that aren't a list of ids) is ignored and the default is used, so a stale or hand-edited entry can't stop the app from loading.

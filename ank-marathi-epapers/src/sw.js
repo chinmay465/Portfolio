@@ -4,7 +4,8 @@
 // Strategy
 // - install: cache the app shell (index.html, the hashed JS/CSS, fonts, icon, manifest)
 // - page loads: network first, so a deploy shows up straight away; offline, the cached shell
-// - other same-origin files: cache first (their names are content-hashed)
+// - other same-origin files: cache first. Bundled names are content-hashed, and the cache name
+//   covers the contents of the public/ files, so a change to either installs a new worker
 // - publisher sites are never touched: epapers always need a connection
 
 const PRECACHE = __PRECACHE__
@@ -44,7 +45,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // ignoreVary: servers may send `Vary: Origin`, and module scripts carry an Origin header
-  // the install-time request didn't. The URLs are content-hashed, so the copy is always right.
+  // the install-time request didn't. Each build's cache holds that build's files, so the copy is right.
   event.respondWith(
     caches.match(request, { ignoreVary: true }).then(
       (hit) =>
