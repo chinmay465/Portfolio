@@ -49,6 +49,18 @@ describe('cacheName', () => {
     expect(cacheName(a, shell)).not.toBe(cacheName(b, shell))
     expect(cacheName(a, shell)).toMatch(/^ank-shell-[0-9a-z]+$/)
   })
+  it('changes when a public file changes behind the same URL', () => {
+    const urls = precacheUrls(bundle)
+    const [icon, manifest] = shell
+    const name = cacheName(urls, shell)
+    expect(cacheName(urls, [encode('<svg></svg>'), manifest])).not.toBe(name)
+    expect(cacheName(urls, [icon, encode('{"name":"Ink"}')])).not.toBe(name)
+  })
+  it('is the same for the same URLs and contents', () => {
+    const urls = precacheUrls(bundle)
+    const copy = shell.map((bytes) => bytes.slice())
+    expect(cacheName(urls, copy)).toBe(cacheName(urls, shell))
+  })
 })
 
 describe('renderServiceWorker', () => {
