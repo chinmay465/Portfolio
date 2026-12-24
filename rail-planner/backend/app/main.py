@@ -135,10 +135,11 @@ def routes(
     via_radius: str = Query("", description="Comma-separated km buffer per via station; any station that close counts"),
     max_wait_hours: float | None = Query(None, ge=0, description="Longest wait at any change; on top of a planned stay"),
 ) -> dict:
+    journey_date = _journey_date(journey_date)
     params = SearchParams(
         from_code=from_code.upper(),
         to_code=to_code.upper(),
-        journey_date=_journey_date(journey_date),
+        journey_date=journey_date,
         extra_hours=None if no_time_limit else extra_hours,
         extra_km=None if no_km_limit else extra_km,
         nearby_km=nearby_km,
@@ -148,7 +149,7 @@ def routes(
         offset=offset,
         trains=tuple(t.strip() for t in trains.split(",") if t.strip()),
         depart_after=datetime.strptime(depart_after, "%H:%M").time() if depart_after else None,
-        arrive_by=_arrive_by(arrive_by),
+        arrive_by=_arrive_by(arrive_by, journey_date),
         sort=sort,
         order=order,
         kind=kind,
@@ -195,14 +196,18 @@ def _journey_date(d: date) -> date:
     return d
 
 
-def _arrive_by(raw: str) -> datetime | None:
+def _arrive_by(raw: str, journey_date: date) -> datetime | None:
     if not raw:
         return None
     try:
         dt = datetime.fromisoformat(raw)
     except ValueError as e:
         raise HTTPException(400, "arrive_by must look like 2026-10-21T10:00") from e
-    return dt if dt.tzinfo else dt.replace(tzinfo=IST)
+    dt = dt if dt.tzinfo else dt.replace(tzinfo=IST)
+    # Compared as instants: converting an extreme year to IST would overflow (500).
+    if dt < datetime.combine(journey_date, datetime.min.time(), IST):
+        raise HTTPException(400, f"Reach by can't be before the journey date ({journey_date}). Change or clear it in the filters.")
+    return dt
 
 
 def _numbers(raw: str, n: int, name: str) -> tuple[float, ...]:

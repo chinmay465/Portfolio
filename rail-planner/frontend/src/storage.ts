@@ -31,6 +31,9 @@ function merge<T extends object>(defaults: T, saved: unknown): T {
   return out;
 }
 
+/** "Reach by" is a date for one journey, so it isn't kept: saved, it would empty searches for later dates. */
+const noDeadline = (t: Tolerance): Tolerance => ({ ...t, arrive_by_date: "", arrive_by_time: "" });
+
 function read(): Saved {
   try {
     let raw = localStorage.getItem(KEY);
@@ -46,7 +49,7 @@ function read(): Saved {
       return {
         recent: Array.isArray(parsed.recent) ? parsed.recent.filter(isTrip) : [],
         last: isTrip(parsed.last) ? parsed.last : undefined,
-        tolerance: merge(DEFAULT_TOLERANCE, parsed.tolerance),
+        tolerance: noDeadline(merge(DEFAULT_TOLERANCE, parsed.tolerance)), // older versions saved one
         seats: merge(DEFAULT_SEATS, parsed.seats),
         classMode: parsed.classMode === "best" ? "best" : "cheapest",
       };
@@ -59,7 +62,7 @@ function read(): Saved {
 
 function write(s: Saved) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(KEY, JSON.stringify({ ...s, tolerance: noDeadline(s.tolerance) }));
   } catch {
     /* storage unavailable */
   }
