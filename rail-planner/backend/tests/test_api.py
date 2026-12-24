@@ -369,6 +369,18 @@ def test_bad_time_window():
     assert client.get("/api/routes", params={**base, "arrive_by": "tomorrow"}).status_code == 400
 
 
+@pytest.mark.parametrize("arrive_by", ["2026-10-19T23:59", "2026-10-13T12:00", "2026-10-19T18:00:00Z", "0001-01-01T00:00+14:00"])
+def test_arrive_by_before_journey_date_is_400(arrive_by):
+    r = client.get("/api/routes", params={"from": "SBC", "to": "PUNE", "date": DATE, "arrive_by": arrive_by})
+    assert r.status_code == 400
+    assert "before the journey date" in r.json()["detail"]
+
+
+def test_arrive_by_on_the_journey_date_is_allowed():
+    r = client.get("/api/routes", params={"from": "SBC", "to": "PUNE", "date": DATE, "arrive_by": f"{DATE}T00:00"})
+    assert r.status_code == 200
+
+
 # Out-of-range or non-finite input used to crash with 500. These assert a client error, never a crash.
 
 @pytest.mark.parametrize("value", ["nan", "inf", "-inf", "169", "1e308"])
