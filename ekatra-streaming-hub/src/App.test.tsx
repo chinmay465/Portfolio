@@ -343,3 +343,52 @@ describe('library counts after switching between demo and live', () => {
     expect(screen.getByText('Nothing liked yet. Open any title to add it.')).toBeTruthy()
   })
 })
+
+describe('importing Netflix history while the live catalog loads', () => {
+  const toast = () => screen.getAllByRole('status').map((s) => s.textContent).join(' ')
+  const csv = (titles: string[]) => 'Title,Date\n' + titles.map((t) => `"${t}","11/05/26"`).join('\n') + '\n'
+
+  function openSettings() {
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    return screen.getByLabelText('Choose NetflixViewingHistory.csv') as HTMLInputElement
+  }
+
+  it('disables the file input and says why while the catalog is pending', () => {
+    render(<App />)
+    const input = openSettings()
+
+    expect(input.disabled).toBe(true)
+    expect(screen.getByText(/Import is available once the live catalog has loaded/)).toBeTruthy()
+  })
+
+  it('neither looks up nor matches anything when an import arrives while the catalog is pending', async () => {
+    render(<App />)
+    const input = openSettings()
+    const shows = Array.from({ length: 20 }, (_, i) => `Show ${i}: Season 1: Pilot`)
+
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [new File([csv(shows)], 'h.csv')] } })
+    })
+
+    // Before the fix, only the first 15 shows were looked up and the rest were dropped silently.
+    expect(pending.search).toHaveLength(0)
+    expect(toast()).toContain('The live catalog is still loading. Import again once it’s ready.')
+    expect(toast()).not.toContain('Looking up your shows')
+  })
+
+  it('enables the import once the catalog arrives, and matches against the loaded catalog', async () => {
+    render(<App />)
+    expect(openSettings().disabled).toBe(true)
+
+    await act(async () => pending.pool[0].resolve([first, second]))
+    const input = screen.getByLabelText('Choose NetflixViewingHistory.csv') as HTMLInputElement
+    expect(input.disabled).toBe(false)
+
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [new File([csv([first.name])], 'h.csv')] } })
+    })
+
+    expect(pending.search).toHaveLength(0)
+    expect(toast()).toContain('matched 1 title')
+  })
+})

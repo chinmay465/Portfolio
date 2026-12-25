@@ -10,9 +10,11 @@ interface Props {
   onSource: (s: Source) => void
   onImport: (file: File) => void
   onReset: () => void
+  /** True while the live catalog is loading: the history can't be matched until it arrives, so import waits. */
+  catalogLoading: boolean
 }
 
-export function Settings({ services, onServices, source, onSource, onImport, onReset }: Props) {
+export function Settings({ services, onServices, source, onSource, onImport, onReset, catalogLoading }: Props) {
   const [key, setKey] = useState(source.mode === 'tmdb' ? source.key : '')
   const keyInput = useRef<HTMLInputElement>(null)
 
@@ -90,6 +92,7 @@ export function Settings({ services, onServices, source, onSource, onImport, onR
           <input
             type="file"
             accept=".csv,text/csv"
+            disabled={catalogLoading}
             onChange={(e) => {
               const f = e.target.files?.[0]
               if (f) onImport(f)
@@ -97,6 +100,9 @@ export function Settings({ services, onServices, source, onSource, onImport, onR
             }}
           />
         </label>
+        {catalogLoading && (
+          <p className="muted small">Import is available once the live catalog has loaded, so your shows can be matched to it.</p>
+        )}
       </section>
 
       <section>

@@ -962,6 +962,16 @@ h3 {
   outline-offset: 2px;
 }
 
+/* Import waits for the live catalog: the disabled pill keeps its label readable and drops the hover. */
+.file-btn:has(input:disabled) {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.file-btn:has(input:disabled):hover {
+  background: var(--surface-2);
+}
+
 .file-btn input {
   position: absolute;
   opacity: 0;
