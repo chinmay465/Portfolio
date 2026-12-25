@@ -178,6 +178,11 @@ export default function App() {
   const importHistory = async (file: File) => {
     // Close settings first: the toast that reports the result sits behind an open dialog.
     setSettingsOpen(false)
+    // The pool is empty until the live catalog arrives, so matching now would send almost every show to a lookup.
+    if (loading) {
+      setToast('The live catalog is still loading. Import again once it’s ready.')
+      return
+    }
     let text: string
     try {
       text = await file.text()
@@ -546,6 +551,7 @@ export default function App() {
             if (s.mode === 'demo') setToast('Switched to the demo catalog.')
           }}
           onImport={importHistory}
+          catalogLoading={loading}
           onReset={() => {
             setSignals(EMPTY_SIGNALS)
             setLibrary({})
