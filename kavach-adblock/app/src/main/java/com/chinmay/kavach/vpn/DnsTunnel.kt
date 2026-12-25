@@ -35,13 +35,31 @@ class DnsTunnel(
 
     // Closing the write end wakes the poll() loop so we can stop cleanly.
     private val wakePipe: Array<FileDescriptor> = Os.pipe()
+    private val tunPoll = StructPollfd().apply {
+        fd = tun.fileDescriptor
+        events = OsConstants.POLLIN.toShort()
+    }
+    private val wakePoll = StructPollfd().apply {
+        fd = wakePipe[0]
+        events = (OsConstants.POLLHUP or OsConstants.POLLERR).toShort()
+    }
+    private val pollFds = arrayOf(tunPoll, wakePoll)
+    private val buf = ByteArray(32_767)
+
+    private val loop = DnsLoop(
+        load = { Blocklist.ensureLoaded(service) },
+        poll = ::poll,
+        readQuery = ::readQuery,
+        onError = { message, e -> Log.w(TAG, message, e) },
+    )
     private var thread: Thread? = null
 
     fun start() {
-        thread = Thread(::loop, "kavach-dns").also { it.start() }
+        thread = Thread(loop, "kavach-dns").also { it.start() }
     }
 
     fun stop() {
+        loop.stop()
         closeQuietly(wakePipe[1])
         thread?.join(2_000)
         thread = null
@@ -49,38 +67,25 @@ class DnsTunnel(
         closeQuietly(wakePipe[0])
     }
 
-    private fun loop() {
-        Blocklist.ensureLoaded(service)
-
-        val buf = ByteArray(32_767)
-        val tunPoll = StructPollfd().apply {
-            fd = tun.fileDescriptor
-            events = OsConstants.POLLIN.toShort()
-        }
-        val wakePoll = StructPollfd().apply {
-            fd = wakePipe[0]
-            events = (OsConstants.POLLHUP or OsConstants.POLLERR).toShort()
-        }
-        val fds = arrayOf(tunPoll, wakePoll)
-
+    private fun poll(timeoutMs: Int): PollResult {
         try {
-            while (true) {
-                try {
-                    Os.poll(fds, -1)
-                } catch (e: ErrnoException) {
-                    if (e.errno == OsConstants.EINTR) continue
-                    throw e
-                }
-                if (wakePoll.revents.toInt() != 0) break
-                if ((tunPoll.revents.toInt() and OsConstants.POLLIN) == 0) continue
-
-                val n = input.read(buf)
-                if (n <= 0) continue
-                handle(buf, n)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "DNS loop stopped", e)
+            Os.poll(pollFds, timeoutMs)
+        } catch (e: ErrnoException) {
+            if (e.errno == OsConstants.EINTR) return PollResult.IDLE
+            throw e
         }
+        val tunEvents = tunPoll.revents.toInt()
+        return when {
+            wakePoll.revents.toInt() != 0 -> PollResult.CLOSED
+            (tunEvents and (OsConstants.POLLERR or OsConstants.POLLNVAL)) != 0 -> PollResult.CLOSED
+            (tunEvents and OsConstants.POLLIN) != 0 -> PollResult.READABLE
+            else -> PollResult.IDLE
+        }
+    }
+
+    private fun readQuery() {
+        val n = input.read(buf)
+        if (n > 0) handle(buf, n)
     }
 
     private fun handle(buf: ByteArray, len: Int) {
