@@ -1,0 +1,31 @@
+{
+ "version": 1,
+ "updatedAt": "2026-12-26T10:14:03.474Z",
+ "source": "https://gr.maharashtra.gov.in/1145/Government-Resolutions",
+ "days": [
+  {
+   "date": "2026-12-10",
+   "count": 48,
+   "file": "days/2026-12-10.json"
+  },
+  {
+   "date": "2026-12-09",
+   "count": 32,
+   "file": "days/2026-12-09.json"
+  }
+ ],
+ "lastRun": {
+  "at": "2026-12-26T10:14:03.474Z",
+  "pages": 15,
+  "rowsSeen": 150,
+  "newItems": 80,
+  "warnings": [
+   "Stopped after 15 pages.",
+   "70 newer GRs left for the next run.",
+   "202612091737327326: could not read the PDF (The operation was aborted due to timeout).",
+   "202612101214397446: could not read the PDF (The operation was aborted due to timeout).",
+   "202612101442594235: could not read the PDF (The operation was aborted due to timeout).",
+   "202612101445450235: could not read the PDF (The operation was aborted due to timeout)."
+  ]
+ }
+}
