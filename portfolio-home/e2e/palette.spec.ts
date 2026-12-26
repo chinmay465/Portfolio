@@ -52,3 +52,55 @@ test('a search with no match says so', async ({ page }) => {
   await search(page).fill('zzzz')
   await expect(dialog(page)).toContainText('Nothing matches “zzzz”')
 })
+
+test('closing the palette returns focus to the button that opened it', async ({ page }) => {
+  const jump = page.getByRole('button', { name: /Jump to/ })
+  await jump.click()
+  await expect(search(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(jump).toBeFocused()
+
+  await jump.click()
+  await expect(search(page)).toBeFocused()
+  await page.mouse.click(10, 300) // the backdrop
+  await expect(dialog(page)).toBeHidden()
+  await expect(jump).toBeFocused()
+
+  const anywhere = page.getByRole('button', { name: /Jump anywhere/ })
+  await anywhere.click()
+  await expect(search(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(anywhere).toBeFocused()
+})
+
+test('with nothing focused, closing the palette focuses "Jump to"', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(search(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: /Jump to/ })).toBeFocused()
+})
+
+test('Tab and Shift+Tab stay inside the palette', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+k')
+  await search(page).fill('ekatra')
+  const links = dialog(page).getByRole('link')
+  const count = await links.count()
+  expect(count).toBeGreaterThan(1)
+
+  for (let i = 0; i < count; i++) {
+    await page.keyboard.press('Tab')
+    await expect(links.nth(i)).toBeFocused()
+  }
+  await page.keyboard.press('Tab')
+  await expect(search(page)).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(links.last()).toBeFocused()
+
+  // A click on the footer text, then Tab, stays in the dialog too.
+  await dialog(page).getByText('to move').click()
+  await page.keyboard.press('Shift+Tab')
+  await expect(links.last()).toBeFocused()
+  await dialog(page).getByText('to move').click()
+  await page.keyboard.press('Tab')
+  await expect(search(page)).toBeFocused()
+})
