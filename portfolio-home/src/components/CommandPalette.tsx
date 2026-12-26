@@ -55,7 +55,17 @@ export default function CommandPalette({ open, onClose }: Props) {
   }, [query])
 
   useEffect(() => {
-    if (open) requestAnimationFrame(() => inputRef.current?.focus())
+    if (!open) return
+    // Focus goes back to the opener on close. With nothing focused (Ctrl K on a fresh page,
+    // or a browser that doesn't focus clicked buttons) it goes to the header button.
+    const previous = document.activeElement
+    const opener =
+      previous instanceof HTMLElement && previous !== document.body ? previous : document.querySelector<HTMLElement>('.nav .nav-jump')
+    const frame = requestAnimationFrame(() => inputRef.current?.focus())
+    return () => {
+      cancelAnimationFrame(frame)
+      opener?.focus({ preventScroll: true })
+    }
   }, [open])
 
   useEffect(() => {
@@ -66,7 +76,15 @@ export default function CommandPalette({ open, onClose }: Props) {
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') onClose()
-    else if (e.key === 'ArrowDown') {
+    else if (e.key === 'Tab') {
+      // Move focus by hand so it wraps inside the dialog, including in browsers that skip links.
+      e.preventDefault()
+      const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('input, a[href]')]
+      const at = stops.indexOf(document.activeElement as HTMLElement)
+      const step = e.shiftKey ? -1 : 1
+      const next = at < 0 && e.shiftKey ? stops.length - 1 : (at + step + stops.length) % stops.length
+      stops[next].focus()
+    } else if (e.key === 'ArrowDown') {
       e.preventDefault()
       setActive((a) => Math.min(results.length - 1, a + 1))
     } else if (e.key === 'ArrowUp') {
@@ -79,8 +97,16 @@ export default function CommandPalette({ open, onClose }: Props) {
   }
 
   return (
-    <div className="palette-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Jump to" onKeyDown={onKey}>
+    <div
+      className="palette-backdrop"
+      onPointerDown={(e) => {
+        if (e.target !== e.currentTarget) return
+        e.preventDefault() // or the click would take focus away from the opener again
+        onClose()
+      }}
+    >
+      {/* Focusable, so a click on the panel itself keeps focus (and Tab and Escape) in the dialog. */}
+      <div className="palette" role="dialog" aria-modal="true" aria-label="Jump to" tabIndex={-1} onKeyDown={onKey}>
         <input
           ref={inputRef}
           className="palette-input"
