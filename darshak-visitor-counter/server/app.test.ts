@@ -55,6 +55,12 @@ describe('API', () => {
     expect(await res.json()).toMatchObject({ total: 1, today: 1, returning: 0, referrers: [{ label: 'linkedin.com', visitors: 1 }] })
   })
 
+  it('truncates a fractional days value to whole days', async () => {
+    const res = await fetch(`${base}/api/stats?days=2.5`, { headers: { Authorization: 'Bearer secret' } })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ days: 2 })
+  })
+
   it('rate-limits visits per IP', async () => {
     const statuses = []
     for (let i = 0; i < 4; i++) statuses.push((await visit({ id: ID })).status)
