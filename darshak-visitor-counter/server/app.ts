@@ -133,7 +133,8 @@ export function createApp(opts: AppOptions): express.Express {
         return
       }
     }
-    const days = Math.min(Math.max(Number(req.query.days) || 30, 1), 365)
+    // Whole days only: a fractional value would reach `$2::int` in the SQL and fail.
+    const days = Math.min(Math.max(Math.trunc(Number(req.query.days)) || 30, 1), 365)
     if (notReady(res)) return
     try {
       res.set('Cache-Control', 'no-store')
