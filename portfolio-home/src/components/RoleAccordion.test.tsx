@@ -43,8 +43,12 @@ describe('RoleAccordion', () => {
     expect(new Set(ids).size).toBe(roles.length)
     for (const [i, id] of ids.entries()) {
       const panel = document.getElementById(id!)
-      expect(panel?.getAttribute('role')).toBe('region')
-      expect(panel?.getAttribute('aria-label')).toContain(roles[i].title)
+      if (i === 0) {
+        expect(panel?.getAttribute('role')).toBe('region')
+        expect(panel?.getAttribute('aria-label')).toContain(roles[i].title)
+      } else {
+        expect(panel?.getAttribute('role')).toBeNull()
+      }
     }
   })
 })

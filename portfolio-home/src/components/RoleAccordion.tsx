@@ -25,7 +25,15 @@ export default function RoleAccordion() {
                 <span className="exp-toggle" aria-hidden="true" />
               </button>
             </h3>
-            <div id={`exp-${i}`} className="exp-panel" role="region" aria-label={`${r.title} at ${r.company}`}>
+            <div
+              id={`exp-${i}`}
+              className="exp-panel"
+              // Closed panels are only collapsed with CSS, so they stay in the DOM: make them inert
+              // so screen readers and reading mode skip them, and expose a region only when open.
+              inert={!isOpen}
+              role={isOpen ? 'region' : undefined}
+              aria-label={isOpen ? `${r.title} at ${r.company}` : undefined}
+            >
               <div>
                 <p className="exp-place">{r.place}</p>
                 <ul>
