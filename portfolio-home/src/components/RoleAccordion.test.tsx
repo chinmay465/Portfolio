@@ -43,8 +43,37 @@ describe('RoleAccordion', () => {
     expect(new Set(ids).size).toBe(roles.length)
     for (const [i, id] of ids.entries()) {
       const panel = document.getElementById(id!)
-      expect(panel?.getAttribute('role')).toBe('region')
-      expect(panel?.getAttribute('aria-label')).toContain(roles[i].title)
+      if (i === 0) {
+        expect(panel?.getAttribute('role')).toBe('region')
+        expect(panel?.getAttribute('aria-label')).toContain(roles[i].title)
+      } else {
+        expect(panel?.getAttribute('role')).toBeNull()
+      }
     }
+  })
+
+  it('makes every closed panel inert, so its bullets are skipped by screen readers', () => {
+    render(<RoleAccordion />)
+    const inertFlags = () => roles.map((_, i) => document.getElementById(`exp-${i}`)!.hasAttribute('inert'))
+    expect(inertFlags()).toEqual(roles.map((_, i) => i !== 0))
+
+    fireEvent.click(toggles()[2])
+    expect(inertFlags()).toEqual(roles.map((_, i) => i !== 2))
+
+    fireEvent.click(toggles()[2])
+    expect(inertFlags().every(Boolean)).toBe(true)
+  })
+
+  it('exposes a region only for the open role, and only while it is open', () => {
+    render(<RoleAccordion />)
+    expect(screen.getAllByRole('region')).toHaveLength(1)
+    expect(screen.getByRole('region', { name: `${roles[0].title} at ${jobs[0].company}` })).toBeTruthy()
+
+    fireEvent.click(toggles()[1])
+    expect(screen.getAllByRole('region')).toHaveLength(1)
+    expect(screen.queryByRole('region', { name: `${roles[0].title} at ${jobs[0].company}` })).toBeNull()
+
+    fireEvent.click(toggles()[1])
+    expect(screen.queryAllByRole('region')).toHaveLength(0)
   })
 })
