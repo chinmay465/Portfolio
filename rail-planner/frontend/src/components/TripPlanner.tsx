@@ -64,6 +64,16 @@ export function TripPlanner() {
   const ctrl = useRef<AbortController | null>(null);
   const { seats, check, usage, clearError: clearSeatError } = useSeats();
 
+  // A search that fails or can't start must not leave the previous results on screen as if they were current:
+  // drop them, and stop any search still in flight so its results can't appear next to the error.
+  const fail = (message: string) => {
+    ctrl.current?.abort();
+    ctrl.current = null;
+    setLoading(false);
+    setData(null);
+    setError(message);
+  };
+
   const run = async (
     opts: {
       f?: StationHit | null;
@@ -85,11 +95,11 @@ export function TripPlanner() {
     const size = opts.size ?? pageSize;
     const pg = opts.pg ?? 0;
     if (!f || !t) {
-      setError("Pick both stations from the suggestions.");
+      fail("Pick both stations from the suggestions.");
       return;
     }
     if (!date) {
-      setError("Pick a journey date.");
+      fail("Pick a journey date.");
       return;
     }
     ctrl.current?.abort();
@@ -105,7 +115,9 @@ export function TripPlanner() {
       storage.remember({ from: f, to: t, date }, tl);
       setRecent(storage.load().recent);
     } catch (e) {
-      if ((e as Error).name !== "AbortError") setError((e as Error).message);
+      // A newer search has replaced this one (its abort is not an error to show).
+      if (ctrl.current !== c || (e as Error).name === "AbortError") return;
+      fail((e as Error).message);
     } finally {
       if (ctrl.current === c) setLoading(false);
     }
