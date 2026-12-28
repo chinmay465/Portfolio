@@ -76,3 +76,15 @@ def test_api_filters_routes_by_sleep():
         assert 21 <= start.hour or start.strftime("%H:%M") == "00:00"
         assert end - start == timedelta(hours=8)
         assert datetime.fromisoformat(leg["depart_at"]) <= start and datetime.fromisoformat(leg["arrive_at"]) >= end
+
+
+def test_sleep_filter_keeps_baseline_source_direct():
+    """SBC -> MYS: 8 h of sleep hides every direct train, but the baseline time still comes from a direct train."""
+    c = TestClient(app)
+    base = {"from": "SBC", "to": "MYS", "date": "2026-10-20", "nearby_km": 0}
+    plain = c.get("/api/routes", params=base).json()
+    slept = c.get("/api/routes", params={**base, "min_sleep_hours": 8}).json()
+    assert plain["counts"]["direct"] > 0 and slept["counts"]["direct"] == 0  # the sleep filter hides them all
+    assert plain["baseline"]["source"] == "direct"
+    assert slept["baseline"]["source"] == "direct"
+    assert slept["baseline"]["minutes"] == plain["baseline"]["minutes"]
