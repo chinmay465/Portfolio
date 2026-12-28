@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import fs from 'node:fs'
+import { STATUS_CODES } from 'node:http'
 import path from 'node:path'
 import express from 'express'
 import type { NextFunction, Request, Response } from 'express'
@@ -160,6 +161,23 @@ export function createApp(opts: AppOptions): express.Express {
       res.sendFile(path.join(distDir, 'index.html'))
     })
   }
+
+  // Last in the chain. Express's default handler answers HTML with the stack trace and file
+  // paths (outside production). Client errors keep their status, e.g. 413 for an oversized
+  // body; the message is the standard one for that status, and the details go to the log.
+  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) {
+      next(err)
+      return
+    }
+    const status = (err as { status?: unknown } | null)?.status
+    if (typeof status === 'number' && status >= 400 && status < 500) {
+      res.status(status).json({ error: STATUS_CODES[status] ?? 'Bad request' })
+      return
+    }
+    console.error('request failed', err)
+    res.status(500).json({ error: 'Internal server error' })
+  })
 
   return app
 }

@@ -106,6 +106,25 @@ describe('rate limit and X-Forwarded-For', () => {
   })
 })
 
+describe('oversized body', () => {
+  it('answers 413 as JSON, without the stack trace or server paths', async () => {
+    const store = { record: async () => true } as unknown as VisitorStore
+    const s = createApp({ status: { state: 'ready', storage: 'pglite', store }, statsToken: '', allowedOrigins: [] }).listen(0)
+    try {
+      const res = await fetch(`http://127.0.0.1:${(s.address() as AddressInfo).port}/api/visit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain', 'User-Agent': CHROME },
+        body: JSON.stringify({ id: ID, path: `/${'a'.repeat(3000)}` }),
+      })
+      expect(res.status).toBe(413)
+      expect(res.headers.get('content-type')).toMatch(/^application\/json/)
+      expect(await res.json()).toEqual({ error: 'Payload Too Large' })
+    } finally {
+      s.close()
+    }
+  })
+})
+
 describe('open dashboard (no DASHBOARD_TOKEN)', () => {
   it('serves stats and config without a token', async () => {
     const openDbConn = await openDb(undefined, 'memory://')
