@@ -555,6 +555,9 @@ def search(tt: StaticTimetable, p: SearchParams, live: RailRadar | None = None) 
         fastest_hidden = via_beyond["fastest_minutes"]
 
     alternates.sort(key=lambda j: (j.minutes, j.km))
+    # The baseline time was set from the direct trains above. Record its source before the sleep filter
+    # below can empty `direct`, or a hidden direct train would be reported as a best alternate.
+    baseline_source = "direct" if direct else "best_alternate"
     # With via stations every route shares the same change points, so variety caps would only hide them.
     hidden_by_sleep = 0
     if p.min_sleep_hours is not None:
@@ -639,7 +642,7 @@ def search(tt: StaticTimetable, p: SearchParams, live: RailRadar | None = None) 
         else {
             "minutes": base_min,
             "km": base_km,
-            "source": "direct" if direct else "best_alternate",
+            "source": baseline_source,
             "max_minutes": None if p.extra_hours is None else base_min + p.extra_min + (sum(p.stays.values()) if via else 0),
             "planned_stay_minutes": sum(p.stays.values()) if via else 0,
             "max_km": None if p.extra_km is None else base_km + p.extra_dist,
