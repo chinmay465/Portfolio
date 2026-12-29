@@ -90,15 +90,13 @@ class DnsTunnel(
 
     private fun handle(buf: ByteArray, len: Int) {
         val query = Packets.parseDnsQuery(buf, len) ?: return
-        val domain = query.domain
-
-        if (domain != null && query.questionEnd > 0 && Blocklist.isBlocked(domain)) {
-            AdBlockState.onQuery(domain, wasBlocked = true)
+        val blocked = shouldBlock(query, Blocklist::isBlocked)
+        AdBlockState.onQuery(query.domain, wasBlocked = blocked)
+        if (blocked) {
             write(Packets.buildReply(query, Packets.blockedDnsResponse(query)))
             return
         }
 
-        AdBlockState.onQuery(domain, wasBlocked = false)
         val queuedAt = SystemClock.elapsedRealtime()
         try {
             forwarders.execute { forward(query, queuedAt) }

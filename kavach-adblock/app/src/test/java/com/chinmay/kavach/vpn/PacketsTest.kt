@@ -7,31 +7,9 @@ import org.junit.Test
 
 class PacketsTest {
 
-    /** IPv4/UDP DNS query for [name] from 10.111.222.1:40000 to 10.111.222.53:53. */
-    private fun query(name: String, qtype: Int = 1): ByteArray {
-        val qname = name.split('.').flatMap { listOf(it.length.toByte()) + it.toByteArray().toList() } + 0.toByte()
-        val dns = byteArrayOf(0x12, 0x34, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0) +
-            qname.toByteArray() + byteArrayOf(0, qtype.toByte(), 0, 1)
-        val udpLen = 8 + dns.size
-        val total = 20 + udpLen
-        val p = ByteArray(total)
-        p[0] = 0x45
-        Packets.put16(p, 2, total)
-        p[8] = 64
-        p[9] = 17
-        byteArrayOf(10, 111, 222.toByte(), 1).copyInto(p, 12)
-        byteArrayOf(10, 111, 222.toByte(), 53).copyInto(p, 16)
-        Packets.put16(p, 10, Packets.checksum(p, 0, 20, 0))
-        Packets.put16(p, 20, 40000)
-        Packets.put16(p, 22, 53)
-        Packets.put16(p, 24, udpLen)
-        dns.copyInto(p, 28)
-        return p
-    }
-
     @Test
     fun parsesQueryName() {
-        val p = query("Ads.DoubleClick.net")
+        val p = queryPacket("Ads.DoubleClick.net")
         val q = Packets.parseDnsQuery(p, p.size)
         assertNotNull(q)
         assertEquals("ads.doubleclick.net", q!!.domain)
@@ -39,14 +17,14 @@ class PacketsTest {
 
     @Test
     fun ignoresNonDns() {
-        val p = query("example.com")
+        val p = queryPacket("example.com")
         Packets.put16(p, 22, 443)
         assertNull(Packets.parseDnsQuery(p, p.size))
     }
 
     @Test
     fun blockedReplyIsValidNxdomain() {
-        val p = query("ads.example.com")
+        val p = queryPacket("ads.example.com")
         val q = Packets.parseDnsQuery(p, p.size)!!
         val reply = Packets.buildReply(q, Packets.blockedDnsResponse(q))
 

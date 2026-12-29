@@ -59,6 +59,7 @@ Requirements: Android Studio (Ladybug or newer) or JDK 17 + Android SDK 35.
 |---|---|
 | `vpn/AdBlockVpnService.kt` | Sets up the VPN, the foreground notification and start/stop |
 | `vpn/DnsTunnel.kt` | Polls and reads the tun fd; blocks or forwards each query |
+| `vpn/DnsDecision.kt` | Whether a query is blocked or forwarded |
 | `vpn/DnsLoop.kt` | The DNS thread: loads the list, then polls until stopped |
 | `vpn/DohClient.kt` | DNS-over-HTTPS upstream (Cloudflare, then Quad9), no plaintext fallback |
 | `vpn/Packets.kt` | IPv4/UDP/DNS parsing and reply building, including checksums |
