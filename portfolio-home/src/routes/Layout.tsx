@@ -10,6 +10,9 @@ import CommandPalette from '../components/CommandPalette'
 
 const YEAR = new Date().getFullYear()
 
+/** Matches the breakpoint in index.css where the burger replaces the header links. */
+const PHONE_QUERY = '(max-width: 700px)'
+
 const NAV = [
   { to: '/about', label: 'About' },
   { to: '/experience', label: 'Experience' },
@@ -25,14 +28,28 @@ export default function Layout() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const site = useMemo(() => ({ reduced, health, openPalette: () => setPaletteOpen(true) }), [reduced, health])
+  // Back, Forward and the command palette change the page without touching the menu, so
+  // close it on any navigation, during render, before the new page is shown inert.
+  const [menuKey, setMenuKey] = useState(location.key)
+  if (menuKey !== location.key) {
+    setMenuKey(location.key)
+    setMenuOpen(false)
+  }
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
   useEffect(() => {
     document.body.classList.toggle('menu-open', menuOpen)
     if (!menuOpen) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
+    // Wider than a phone the burger is hidden, so nothing on screen could close the menu.
+    const phone = matchMedia(PHONE_QUERY)
+    const onWidth = () => !phone.matches && setMenuOpen(false)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    phone.addEventListener('change', onWidth)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      phone.removeEventListener('change', onWidth)
+    }
   }, [menuOpen])
 
   useEffect(() => {
@@ -114,11 +131,12 @@ export default function Layout() {
         </div>
       </div>
 
-      <main id="main" className="page" key={location.pathname}>
+      {/* Inert while the menu covers them, so Tab can't reach the hidden page. */}
+      <main id="main" className="page" key={location.pathname} inert={menuOpen}>
         <Outlet />
       </main>
 
-      <footer className="footer">
+      <footer className="footer" inert={menuOpen}>
         <div className="footer-grid">
           <div>
             <Link className="brand" to="/" aria-label="Chinmay Upare, home">
