@@ -21,10 +21,13 @@ export function classify(ok: boolean, ms: number, timedOut: boolean): PingResult
 /**
  * Pings a deployed app. `no-cors` gives an opaque response, so this only proves the
  * server answered, which is all a status light needs. It also wakes sleeping services,
- * so they're warm by the time someone clicks through.
+ * so they're warm by the time someone clicks through. Aborting `signal` cancels the
+ * request; the result then means nothing and should be dropped.
  */
-export async function ping(url: string, onSlow?: () => void): Promise<PingResult> {
+export async function ping(url: string, onSlow?: () => void, signal?: AbortSignal): Promise<PingResult> {
   const ctrl = new AbortController()
+  const cancel = () => ctrl.abort()
+  signal?.addEventListener('abort', cancel)
   const started = performance.now()
   let timedOut = false
   const slow = onSlow ? setTimeout(onSlow, WAKING_AFTER_MS) : undefined
@@ -40,5 +43,6 @@ export async function ping(url: string, onSlow?: () => void): Promise<PingResult
   } finally {
     clearTimeout(kill)
     if (slow) clearTimeout(slow)
+    signal?.removeEventListener('abort', cancel)
   }
 }
