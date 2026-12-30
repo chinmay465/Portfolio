@@ -28,7 +28,7 @@ src/
   data/papers.test.ts   every paper's deep links, pinned to the publisher URLs
   i18n.ts               typed Marathi/English strings
   lib/format.ts         Devanagari numerals, Marathi dates, IST day, search matching (+ tests)
-  lib/storage.ts        localStorage-backed state with validators and in-memory fallback
+  lib/storage.ts        localStorage-backed state, synced across windows, with validators and in-memory fallback (+ tests)
   lib/online.ts         online/offline status hook
   lib/precache.ts       service worker precache list (+ tests)
   sw.js                 service worker template; the build writes dist/sw.js
@@ -65,6 +65,8 @@ The worker's cache name is a hash of the precache list and of the contents of `i
 ## Saved settings
 
 Language, theme, city, favourites and read marks are kept in `localStorage` under `ank:*` keys. Each key has a validator in `App.tsx`; a value that is not valid JSON or has the wrong shape (an unknown city, a language other than `mr`/`en`, favourites that aren't a list of ids) is ignored and the default is used, so a stale or hand-edited entry can't stop the app from loading.
+
+Open windows (say the installed app and a browser tab) stay in step: each one picks up the others' changes through the `storage` event, and a change is applied to what is stored at that moment, so favourites and read marks made in different windows are all kept. Language, theme and city follow along too.
 
 ## Adding a paper
 
