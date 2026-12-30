@@ -20,25 +20,38 @@ export function usePings(list: (Project & { live: string })[]): Partial<Record<P
   )
 
   useEffect(() => {
-    let alive = true
+    const ctrl = new AbortController()
     const update = (id: ProjectId, fn: (h: Health) => Health) =>
-      alive && setHealth((prev) => ({ ...prev, [id]: fn(prev[id] ?? { state: 'checking', history: [] }) }))
+      setHealth((prev) => ({ ...prev, [id]: fn(prev[id] ?? { state: 'checking', history: [] }) }))
 
-    const check = (p: Project & { live: string }) =>
-      ping(p.live, () => update(p.id, (h) => (h.state === 'online' ? h : { ...h, state: 'waking' }))).then((r) =>
+    // A ping can outlast the repeat interval, so answers can arrive out of order.
+    // Pings are numbered, and one older than the answer already shown is dropped.
+    let sent = 0
+    const answered = new Map<ProjectId, number>()
+
+    const check = (p: Project & { live: string }) => {
+      const n = ++sent
+      const current = () => !ctrl.signal.aborted && n > (answered.get(p.id) ?? 0)
+      const onSlow = () => {
+        if (current()) update(p.id, (h) => (h.state === 'online' ? h : { ...h, state: 'waking' }))
+      }
+      ping(p.live, onSlow, ctrl.signal).then((r) => {
+        if (!current()) return
+        answered.set(p.id, n)
         update(p.id, (h) => ({
           state: r.state,
           ms: r.ms,
           history: r.state === 'online' ? [...h.history, r.ms].slice(-KEEP) : h.history,
-        })),
-      )
+        }))
+      })
+    }
 
     list.forEach(check)
     const timer = setInterval(() => {
       if (!document.hidden) list.forEach(check)
     }, REPEAT_MS)
     return () => {
-      alive = false
+      ctrl.abort()
       clearInterval(timer)
     }
   }, [list])
