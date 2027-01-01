@@ -22,7 +22,7 @@ internal data class MediaDetails(
   val audioPlayable: Boolean,
 )
 
-internal data class SavedCopy(val uri: Uri, val name: String, val folder: String, val tookMs: Long = 0)
+internal data class SavedCopy(val uri: Uri, val name: String, val folder: String, val tookMs: Long = 0, val fast: Boolean = false)
 
 internal object MediaFiles {
   fun inspect(context: Context, uri: Uri): MediaDetails {

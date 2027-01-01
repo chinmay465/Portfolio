@@ -26,6 +26,20 @@ const en = {
   increase: 'Increase',
   presets: { light: 'Light', balanced: 'Balanced', voiceOnly: 'Voice only' } as Record<PresetId, string>,
   musicNote: 'Music counts as background too. To keep songs, lower Noise removal.',
+  models: {
+    names: { auto: 'Auto', better: 'Better', fast: 'Fast' },
+    playing: 'Cleaning while playing',
+    saving: 'Cleaning when saving',
+    playNote: {
+      better: 'Removes the most noise.',
+      fast: 'Leaves slightly more noise. This is how a fast save will sound.',
+    },
+    saveNote: {
+      auto: 'Uses Better if it would finish in a few minutes, otherwise Fast.',
+      better: 'Removes the most noise. A long film can take a long time.',
+      fast: 'Over ten times faster. Leaves slightly more noise.',
+    },
+  },
   save: 'Save cleaned copy',
   blockers: {
     'no-audio': 'This file has no sound, so there is nothing to clean.',
@@ -99,7 +113,6 @@ const en = {
   limits: [
     'It knows two groups, voice and background. It does not have Samsung’s six.',
     'Music is treated as background.',
-    'Long files are saved with a faster model, which leaves slightly more noise than you hear in the player.',
     'The saved copy has stereo AAC sound from the audio track you chose in the player, and no subtitles.',
   ],
   privacyTitle: 'Privacy',
@@ -133,6 +146,20 @@ const mr: Strings = {
   increase: 'वाढवा',
   presets: { light: 'सौम्य', balanced: 'संतुलित', voiceOnly: 'फक्त बोलणे' },
   musicNote: 'संगीतही पार्श्वध्वनी धरले जाते. गाणी ठेवायची असल्यास “गोंगाट कमी करा” खाली आणा.',
+  models: {
+    names: { auto: 'आपोआप', better: 'उत्तम', fast: 'जलद' },
+    playing: 'पाहताना स्वच्छता',
+    saving: 'जतन करताना स्वच्छता',
+    playNote: {
+      better: 'सर्वात जास्त गोंगाट काढते.',
+      fast: 'किंचित जास्त गोंगाट राहतो. जलद जतन केलेली प्रत अशीच ऐकू येईल.',
+    },
+    saveNote: {
+      auto: 'काही मिनिटांत होणार असेल तर “उत्तम”, नाहीतर “जलद” वापरते.',
+      better: 'सर्वात जास्त गोंगाट काढते. मोठ्या चित्रपटाला खूप वेळ लागू शकतो.',
+      fast: 'दहापटीहून अधिक जलद. किंचित जास्त गोंगाट राहतो.',
+    },
+  },
   save: 'स्वच्छ प्रत जतन करा',
   blockers: {
     'no-audio': 'या फाइलमध्ये आवाज नाही, त्यामुळे स्वच्छ करण्यासारखे काही नाही.',
@@ -206,7 +233,6 @@ const mr: Strings = {
   limits: [
     'आवाजाचे दोनच गट: बोलणे आणि पार्श्वध्वनी. Samsung सारखे सहा गट नाहीत.',
     'संगीत हे पार्श्वध्वनी मानले जाते.',
-    'मोठ्या फाइल्स जलद मॉडेलने जतन होतात, त्यामुळे प्लेयरपेक्षा किंचित जास्त गोंगाट राहू शकतो.',
     'जतन केलेल्या प्रतीत प्लेअरमध्ये निवडलेल्या ऑडिओ ट्रॅकचा स्टिरिओ AAC आवाज असतो; सबटायटल्स नसतात.',
   ],
   privacyTitle: 'गोपनीयता',

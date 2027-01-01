@@ -19,7 +19,12 @@ class CleanAudioProcessor(private val assets: AssetManager) : BaseAudioProcessor
       mixer?.levels = value
     }
 
-  private var engine: SherpaVoiceEngine? = null
+  /** The faster, slightly rougher model. A change takes effect at the next flush, such as a seek. */
+  @Volatile var fast = false
+
+  private class Model(val fast: Boolean, val engine: VoiceEngine, val free: () -> Unit)
+
+  private var model: Model? = null
   private var mixer: VoiceMixer? = null
   private var mixerChannels = 0
   private var tail: ShortArray = NONE
@@ -61,22 +66,37 @@ class CleanAudioProcessor(private val assets: AssetManager) : BaseAudioProcessor
     if (!isActive) return
     val channels = inputAudioFormat.channelCount
     val ready = mixer
-    if (ready != null && mixerChannels == channels) {
+    if (ready != null && mixerChannels == channels && model?.fast == fast) {
       ready.reset()
       return
     }
-    val voice = engine ?: SherpaVoiceEngine(assets).also { engine = it }
-    voice.reset()
-    mixer = VoiceMixer(voice, channels).also { it.levels = levels }
+    if (model?.fast != fast) {
+      model?.free?.invoke()
+      model = open(fast)
+    }
+    val engine = model!!.engine
+    engine.reset()
+    mixer = VoiceMixer(engine, channels).also { it.levels = levels }
     mixerChannels = channels
+  }
+
+  private fun open(fast: Boolean): Model {
+    if (!fast) {
+      val engine = SherpaVoiceEngine(assets)
+      return Model(false, engine, engine::close)
+    }
+    val net = NativeDeepFilterNet.from(assets)
+    // Made for whole files, but half a second at a time is quick enough to keep up with playback.
+    val engine = ParallelVoiceEngine(workers = 1, partFrames = 24_000) { DeepFilterCleaner(net) }
+    return Model(true, engine) { engine.release(net::close) }
   }
 
   override fun onReset() {
     tail = NONE
     mixer = null
     mixerChannels = 0
-    engine?.close()
-    engine = null
+    model?.free?.invoke()
+    model = null
   }
 
   private fun emit(samples: ShortArray) {

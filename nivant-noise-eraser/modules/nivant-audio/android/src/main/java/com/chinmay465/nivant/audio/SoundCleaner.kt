@@ -21,6 +21,15 @@ import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+/** Which model to save with. AUTO takes the better one if this phone would be done in a few minutes. */
+internal enum class SaveModel {
+  AUTO, BETTER, FAST;
+
+  companion object {
+    fun of(name: String?) = entries.find { it.name.equals(name, ignoreCase = true) } ?: AUTO
+  }
+}
+
 /** Why a save stopped; [code] is one of types.ts's ExportErrorCode. */
 internal class ExportFailure(val code: String, cause: Throwable? = null) : Exception(code, cause)
 
@@ -44,11 +53,11 @@ internal class SoundCleaner(
   private val isCancelled: () -> Boolean,
   private val onPosition: (Long) -> Unit,
 ) {
-  /** Which model the last [clean] used, for the log. */
-  var used = ""
+  /** Whether the last [clean] used the fast model. */
+  var usedFast = false
     private set
 
-  fun clean(uri: Uri, audioTrack: Int, durationMs: Long, out: File): CleanSound {
+  fun clean(uri: Uri, audioTrack: Int, durationMs: Long, choice: SaveModel, out: File): CleanSound {
     val workers = ParallelVoiceEngine.workersFor(Runtime.getRuntime().availableProcessors())
     val media = OpenMedia(context, uri)
     val extractor = media.extractor
@@ -64,14 +73,15 @@ internal class SoundCleaner(
       extractor.selectTrack(track)
       decoder = openDecoder(extractor.getTrackFormat(track))
       encoder = AacFile(out)
-      engine = if (fitsTheBestModel(durationMs, workers)) {
-        used = "DPDFNet"
+      usedFast = when (choice) {
+        SaveModel.BETTER -> false
+        SaveModel.FAST -> true
+        SaveModel.AUTO -> !fitsTheBestModel(durationMs, workers)
+      }
+      engine = if (!usedFast) {
         ParallelVoiceEngine(workers) { StreamingCleaner(SherpaVoiceEngine(context.assets)) }
       } else {
-        used = "DeepFilterNet3"
-        val net = NativeDeepFilterNet { name ->
-          context.assets.open("deepfilternet3/$name").use { it.readBytes() }
-        }.also { fast = it }
+        val net = NativeDeepFilterNet.from(context.assets).also { fast = it }
         ParallelVoiceEngine(workers) { DeepFilterCleaner(net) }
       }
       return decodeAll(extractor, decoder, Chain(engine, encoder, encoding), mixing, encoding, encoder, media::check)

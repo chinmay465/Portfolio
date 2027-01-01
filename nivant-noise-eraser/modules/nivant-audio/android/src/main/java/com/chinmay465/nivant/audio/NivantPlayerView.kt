@@ -71,6 +71,13 @@ class NivantPlayerView(context: Context, appContext: AppContext) : ExpoView(cont
     clean.levels = levels
   }
 
+  fun setFast(fast: Boolean) {
+    if (clean.fast == fast) return
+    clean.fast = fast
+    // Seeking to where it is makes the sound already on its way be cleaned again, by the new model.
+    player?.let { if (it.playbackState != Player.STATE_IDLE) it.seekTo(it.currentPosition) }
+  }
+
   fun play() {
     val active = player ?: return
     if (active.playbackState == Player.STATE_ENDED) active.seekTo(0)

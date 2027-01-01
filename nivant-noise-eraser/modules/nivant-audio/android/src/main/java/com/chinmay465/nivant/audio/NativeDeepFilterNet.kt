@@ -1,5 +1,6 @@
 package com.chinmay465.nivant.audio
 
+import android.content.res.AssetManager
 import java.io.Closeable
 
 /** DeepFilterNet3 on the phone's CPU, see cpp/deepfilternet.c. Safe to call from many threads. */
@@ -29,10 +30,13 @@ internal class NativeDeepFilterNet(read: (String) -> ByteArray) : DeepFilterNet,
   )
   private external fun close(handle: Long)
 
-  private companion object {
+  companion object {
     init {
       System.loadLibrary("onnxruntime")
       System.loadLibrary("nivant-net")
     }
+
+    fun from(assets: AssetManager) =
+      NativeDeepFilterNet { name -> assets.open("deepfilternet3/$name").use { it.readBytes() } }
   }
 }

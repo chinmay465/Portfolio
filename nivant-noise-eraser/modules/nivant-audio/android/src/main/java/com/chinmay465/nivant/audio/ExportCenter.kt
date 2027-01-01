@@ -22,6 +22,7 @@ internal sealed interface ExportState {
       "uri" to copy.uri.toString(),
       "folder" to copy.folder,
       "seconds" to copy.tookMs / 1000.0,
+      "model" to if (copy.fast) "fast" else "better",
     )
     is Failed -> mapOf("status" to "failed", "name" to name, "code" to code, "detail" to detail)
   }

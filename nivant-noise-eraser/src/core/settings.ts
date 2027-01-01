@@ -3,7 +3,16 @@ import type { CleanSettings } from '../../modules/nivant-audio/src/types';
 export const STRENGTH = { min: 0, max: 100 };
 export const BOOST = { min: 0, max: 12 };
 
-export const DEFAULT_SETTINGS: CleanSettings = { enabled: true, strength: 80, voiceBoostDb: 0 };
+export const DEFAULT_SETTINGS: CleanSettings = {
+  enabled: true,
+  strength: 80,
+  voiceBoostDb: 0,
+  playModel: 'better',
+  saveModel: 'auto',
+};
+
+export const PLAY_MODELS: CleanSettings['playModel'][] = ['better', 'fast'];
+export const SAVE_MODELS: CleanSettings['saveModel'][] = ['auto', 'better', 'fast'];
 
 export type PresetId = 'light' | 'balanced' | 'voiceOnly';
 
@@ -25,6 +34,8 @@ export function clampSettings(value: unknown): CleanSettings {
     enabled: typeof v.enabled === 'boolean' ? v.enabled : DEFAULT_SETTINGS.enabled,
     strength: whole(v.strength, STRENGTH, DEFAULT_SETTINGS.strength),
     voiceBoostDb: whole(v.voiceBoostDb, BOOST, DEFAULT_SETTINGS.voiceBoostDb),
+    playModel: PLAY_MODELS.find((m) => m === v.playModel) ?? DEFAULT_SETTINGS.playModel,
+    saveModel: SAVE_MODELS.find((m) => m === v.saveModel) ?? DEFAULT_SETTINGS.saveModel,
   };
 }
 
@@ -47,6 +58,6 @@ export function parsePrefs(raw: string | null): Prefs {
   }
 }
 
-export function presetOf(s: CleanSettings): PresetId | null {
+export function presetOf(s: Pick<CleanSettings, 'strength' | 'voiceBoostDb'>): PresetId | null {
   return PRESETS.find((p) => p.strength === s.strength && p.voiceBoostDb === s.voiceBoostDb)?.id ?? null;
 }

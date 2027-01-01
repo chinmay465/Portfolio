@@ -47,7 +47,7 @@ export const NivantAudio: NivantAudioApi = {
         return set({ status: 'running', name, progress, secondsLeft });
       }
       stop();
-      set({ status: 'done', name: `${DEMO} (Nivant).mp4`, uri: 'content://preview/1', folder: 'Movies/Nivant', seconds: 161 });
+      set({ status: 'done', name: `${DEMO} (Nivant).mp4`, uri: 'content://preview/1', folder: 'Movies/Nivant', seconds: 161, model: 'fast' });
     }, TICK_MS);
   },
   async cancelExport() {

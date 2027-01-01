@@ -62,8 +62,9 @@ class ExportService : Service() {
       voiceBoostDb = intent.getFloatExtra(EXTRA_BOOST, 0f),
     )
     val audioTrack = intent.getIntExtra(EXTRA_TRACK, 0)
+    val model = SaveModel.of(intent.getStringExtra(EXTRA_MODEL))
     thread(name = "nivant-export") {
-      val result = runCatching { save(uri, name, audioTrack, levels, stopFlag) }
+      val result = runCatching { save(uri, name, audioTrack, levels, model, stopFlag) }
       main.post {
         // After a cancel there is nobody to tell.
         if (!stopFlag.get()) result.fold(::done) { fail(name, codeFor(it), it) }
@@ -77,6 +78,7 @@ class ExportService : Service() {
     name: String,
     audioTrack: Int,
     levels: CleanLevels,
+    model: SaveModel,
     stopFlag: AtomicBoolean,
   ): SavedCopy {
     val details = try {
@@ -99,13 +101,13 @@ class ExportService : Service() {
 
       val began = SystemClock.elapsedRealtime()
       val cleaner = SoundCleaner(this, levels, stopFlag::get) { progress.at(it, 0f, CLEANING_SHARE) }
-      val sound = cleaner.clean(uri, audioTrack, details.durationMs ?: 0L, File(folder, "sound.aac"))
+      val sound = cleaner.clean(uri, audioTrack, details.durationMs ?: 0L, model, File(folder, "sound.aac"))
       val cleaned = SystemClock.elapsedRealtime()
       val copyName = MediaFiles.copyName(name, if (hasPicture) "mp4" else "m4a")
       val copy = MediaFiles.create(this, copyName, hasPicture) { reattacher.write(uri, sound, hasPicture, it) }
       val ended = SystemClock.elapsedRealtime()
-      Log.i(TAG, "Saved ${details.durationMs} ms with ${cleaner.used}: cleaned in ${cleaned - began} ms, reattached in ${ended - cleaned} ms")
-      return copy.copy(tookMs = ended - began)
+      Log.i(TAG, "Saved ${details.durationMs} ms with the ${if (cleaner.usedFast) "fast" else "better"} model: cleaned in ${cleaned - began} ms, reattached in ${ended - cleaned} ms")
+      return copy.copy(tookMs = ended - began, fast = cleaner.usedFast)
     } finally {
       folder.deleteRecursively()
     }
@@ -251,11 +253,12 @@ class ExportService : Service() {
     private const val EXTRA_STRENGTH = "strength"
     private const val EXTRA_BOOST = "boost"
     private const val EXTRA_TRACK = "track"
+    private const val EXTRA_MODEL = "model"
     private const val CLEANING_SHARE = 0.92f
     private const val SPARE_BYTES = 200L * 1024 * 1024
     private const val MAX_EXPORT_MS = 6L * 60 * 60 * 1000
 
-    internal fun start(context: Context, uri: Uri, name: String, levels: CleanLevels, audioTrack: Int) {
+    internal fun start(context: Context, uri: Uri, name: String, levels: CleanLevels, audioTrack: Int, model: String) {
       context.startForegroundService(
         Intent(context, ExportService::class.java)
           .setData(uri)
@@ -264,7 +267,8 @@ class ExportService : Service() {
           .putExtra(EXTRA_NAME, name)
           .putExtra(EXTRA_STRENGTH, levels.strength)
           .putExtra(EXTRA_BOOST, levels.voiceBoostDb)
-          .putExtra(EXTRA_TRACK, audioTrack),
+          .putExtra(EXTRA_TRACK, audioTrack)
+          .putExtra(EXTRA_MODEL, model),
       )
     }
 

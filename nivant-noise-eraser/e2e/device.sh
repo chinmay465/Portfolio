@@ -160,5 +160,5 @@ save_and_check long
 open_and_pause odd
 seek_to_middle "1[45]:[0-9]{2} / 30:00"
 save_and_check odd
-adb logcat -d -s NivantExport | grep -q "DeepFilterNet3" || { echo "The fast model wasn't used"; exit 1; }
+adb logcat -d -s NivantExport | grep -q "1800.* the fast model" || { echo "The fast model wasn't used"; exit 1; }
 if adb logcat -d | grep -A20 "FATAL EXCEPTION"; then exit 1; fi

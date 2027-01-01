@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CleanSettings } from '../../modules/nivant-audio';
-import { BOOST, presetOf, PRESETS, STRENGTH } from '../core/settings';
+import { BOOST, PLAY_MODELS, presetOf, PRESETS, SAVE_MODELS, STRENGTH } from '../core/settings';
 import type { Strings } from './i18n';
 import { Slider } from './Slider';
 import { colors, radius, TOUCH } from './theme';
@@ -10,6 +10,40 @@ interface Props {
   settings: CleanSettings;
   onChange: (patch: Partial<CleanSettings>) => void;
   onDragging: (dragging: boolean) => void;
+}
+
+function Models<T extends string>({ title, note, models, names, chosen, onChoose }: {
+  title: string;
+  note: string;
+  models: T[];
+  names: Record<T, string>;
+  chosen: T;
+  onChoose: (model: T) => void;
+}) {
+  return (
+    <View style={styles.models}>
+      <Text style={styles.label}>{title}</Text>
+      <View style={styles.presets} accessibilityRole="radiogroup" accessibilityLabel={title}>
+        {models.map((m) => {
+          const on = chosen === m;
+          return (
+            <Pressable
+              key={m}
+              onPress={() => onChoose(m)}
+              style={[styles.preset, on && styles.presetOn]}
+              accessibilityRole="radio"
+              accessibilityLabel={`${title}: ${names[m]}`}
+              accessibilityState={{ checked: on }}
+              aria-checked={on}
+            >
+              <Text style={[styles.presetText, on && styles.presetTextOn]}>{names[m]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={styles.note}>{note}</Text>
+    </View>
+  );
 }
 
 export function Controls({ s, settings, onChange, onDragging }: Props) {
@@ -86,6 +120,25 @@ export function Controls({ s, settings, onChange, onDragging }: Props) {
         </View>
         <Text style={styles.note}>{s.musicNote}</Text>
       </View>
+
+      <View style={styles.card}>
+        <Models
+          title={s.models.playing}
+          note={s.models.playNote[settings.playModel]}
+          models={PLAY_MODELS}
+          names={s.models.names}
+          chosen={settings.playModel}
+          onChoose={(playModel) => onChange({ playModel })}
+        />
+        <Models
+          title={s.models.saving}
+          note={s.models.saveNote[settings.saveModel]}
+          models={SAVE_MODELS}
+          names={s.models.names}
+          chosen={settings.saveModel}
+          onChoose={(saveModel) => onChange({ saveModel })}
+        />
+      </View>
     </View>
   );
 }
@@ -123,5 +176,6 @@ const styles = StyleSheet.create({
   presetOn: { borderColor: colors.accent, borderWidth: 2 },
   presetText: { fontSize: 14, fontWeight: '600', color: colors.ink, textAlign: 'center' },
   presetTextOn: { color: colors.accent, fontWeight: '800' },
+  models: { marginBottom: 10 },
   note: { fontSize: 13, lineHeight: 19, color: colors.muted, marginTop: 8 },
 });

@@ -35,10 +35,11 @@ the built APK in CI and fails the build if network access ever appears.
   1. `SoundCleaner` takes the sound out and decodes it.
   2. `ParallelVoiceEngine` cleans several parts of it at once, one per core, each with a run-up so
      the joins can't be heard, and the result is encoded to AAC. Reading, mixing and encoding run
-     side by side. Long files use
-     [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) (`DeepFilterCleaner`), which takes
-     many seconds of sound in one go and is over ten times faster; short ones use DPDFNet if the
-     phone would finish in a few minutes.
+     side by side. There are two models:
+     [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) (`DeepFilterCleaner`, "Fast") takes
+     many seconds of sound in one go and is over ten times faster; DPDFNet ("Better") removes a
+     little more noise. "Auto" times the phone for a moment and takes Better if it would finish in
+     a few minutes. Playing uses Better unless Fast is chosen.
   3. `Reattacher` writes the new sound beside the original picture, copied packet by packet. There
      is no video encoder in the app, so the picture can't lose quality. `PixelShape` notes down
      pixels that aren't square.

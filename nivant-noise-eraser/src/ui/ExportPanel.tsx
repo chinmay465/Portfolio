@@ -53,7 +53,8 @@ export function ExportPanel({ s, exporter }: { s: Strings; exporter: Exporter })
         <Text style={styles.title}>✓ {s.saved}</Text>
         <Text style={styles.name}>{state.name}</Text>
         <Text style={styles.help}>
-          {s.savedTo(state.folder)} · {s.took(Math.floor(state.seconds / 60), Math.round(state.seconds % 60))}
+          {s.savedTo(state.folder)} · {s.took(Math.floor(state.seconds / 60), Math.round(state.seconds % 60))} ·{' '}
+          {s.models.names[state.model]}
         </Text>
         {stuck === uri && <Text style={styles.warn}>{s.cantOpen}</Text>}
         <View style={styles.row}>

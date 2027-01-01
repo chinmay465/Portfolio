@@ -207,13 +207,17 @@ await button('Save cleaned copy').scrollIntoViewIfNeeded();
 await shot('9-original');
 await page.getByRole('radio', { name: 'Cleaned' }).click();
 
+await page.getByRole('radio', { name: 'Cleaning when saving: Fast' }).click();
+await expectText('Over ten times faster.');
+await page.getByRole('radio', { name: 'Cleaning when saving: Fast' }).scrollIntoViewIfNeeded();
+await shot('4b-models');
 await button('Save cleaned copy').click();
 await expectText('Working out the time left...');
 await expectText('fastest with Nivant open and the screen on');
 await expectText('min left');
 await button('Cancel').scrollIntoViewIfNeeded();
 await shot('10-saving');
-await expectText('In the Movies/Nivant folder · took 2 min 41 s');
+await expectText('In the Movies/Nivant folder · took 2 min 41 s · Fast');
 await expectText('Trek vlog (Nivant).mp4');
 await button('Dismiss').scrollIntoViewIfNeeded();
 await shot('11-done');

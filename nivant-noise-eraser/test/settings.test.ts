@@ -7,7 +7,12 @@ test('clamps and rounds', () => {
     enabled: false,
     strength: 100,
     voiceBoostDb: 0,
+    playModel: 'better',
+    saveModel: 'auto',
   });
+  const chosen = clampSettings({ playModel: 'fast', saveModel: 'better' });
+  assert.deepEqual([chosen.playModel, chosen.saveModel], ['fast', 'better']);
+  assert.equal(clampSettings({ playModel: 'auto' }).playModel, 'better');
   assert.equal(clampSettings({ strength: 33.6 }).strength, 34);
 });
 
@@ -26,7 +31,7 @@ test('parses stored preferences', () => {
 });
 
 test('names the preset that matches', () => {
-  for (const p of PRESETS) assert.equal(presetOf({ enabled: true, ...p }), p.id);
+  for (const p of PRESETS) assert.equal(presetOf(p), p.id);
   assert.equal(presetOf(DEFAULT_SETTINGS), 'balanced');
-  assert.equal(presetOf({ enabled: true, strength: 81, voiceBoostDb: 0 }), null);
+  assert.equal(presetOf({ strength: 81, voiceBoostDb: 0 }), null);
 });

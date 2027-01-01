@@ -8,6 +8,10 @@ export interface CleanSettings {
   strength: number;
   /** 0..12 dB added to the voice. */
   voiceBoostDb: number;
+  /** What cleans the sound while playing. "fast" is rougher, and what a fast save sounds like. */
+  playModel: 'better' | 'fast';
+  /** What cleans a saved copy. "auto" is "better" when this phone would be done in a few minutes. */
+  saveModel: 'auto' | 'better' | 'fast';
 }
 
 export interface MediaInfo {
@@ -38,8 +42,9 @@ export type ExportState =
   | { status: 'idle' }
   /** progress is 0..1; secondsLeft is null until there is enough to go on. */
   | { status: 'running'; name: string; progress: number; secondsLeft: number | null }
-  /** uri is the saved copy's content:// address; folder is e.g. "Movies/Nivant"; seconds is how long it took. */
-  | { status: 'done'; name: string; uri: string; folder: string; seconds: number }
+  /** uri is the saved copy's content:// address; folder is e.g. "Movies/Nivant"; seconds is how long
+      it took, and model which of the two cleaned it. */
+  | { status: 'done'; name: string; uri: string; folder: string; seconds: number; model: 'better' | 'fast' }
   | { status: 'failed'; name: string; code: ExportErrorCode; detail: string };
 
 export interface NivantAudioApi {

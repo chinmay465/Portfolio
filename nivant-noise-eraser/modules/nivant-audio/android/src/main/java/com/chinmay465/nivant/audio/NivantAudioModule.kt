@@ -19,6 +19,8 @@ class CleanSettings : Record {
   @Field val enabled: Boolean = true
   @Field val strength: Float = 80f
   @Field val voiceBoostDb: Float = 0f
+  @Field val playModel: String = "better"
+  @Field val saveModel: String = "auto"
 
   fun toLevels() = CleanLevels(enabled, strength, voiceBoostDb)
 }
@@ -53,7 +55,7 @@ class NivantAudioModule : Module() {
     }
 
     AsyncFunction("startExport") { uri: String, name: String, settings: CleanSettings, audioTrack: Int ->
-      ExportService.start(context, Uri.parse(uri), name, settings.toLevels(), audioTrack)
+      ExportService.start(context, Uri.parse(uri), name, settings.toLevels(), audioTrack, settings.saveModel)
     }
 
     AsyncFunction("cancelExport") { ExportService.cancel(context) }
@@ -105,6 +107,7 @@ class NivantAudioModule : Module() {
       Prop("source") { view: NivantPlayerView, source: String? -> view.setSource(source) }
       Prop("settings") { view: NivantPlayerView, settings: CleanSettings ->
         view.setLevels(settings.toLevels())
+        view.setFast(settings.playModel == "fast")
       }
       AsyncFunction("play") { view: NivantPlayerView -> view.play() }
       AsyncFunction("pause") { view: NivantPlayerView -> view.pause() }
