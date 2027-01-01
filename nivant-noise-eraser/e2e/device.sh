@@ -18,9 +18,9 @@ finish() {
   shot 99-last
   adb logcat -d > "$OUT/logcat.txt" || true
   if [ "$code" != 0 ]; then
-    echo "--- on screen"; screen_text
+    echo "--- on screen"; screen_text 2> /dev/null
     echo "--- app log"
-    grep -E "ReactNativeJS|sherpa|ExoPlayer|Transformer|nivant" "$OUT/logcat.txt" | tail -60 | cut -c1-300 || true
+    grep -E " (ReactNativeJS|ExoPlayerImpl|Transformer|MediaCodec|ExportService|TransformerInternal|CCodec) *:" "$OUT/logcat.txt" | tail -40 | cut -c1-300 || true
     echo "--- crashes"
     adb logcat -b crash -d | head -120 | cut -c1-300
   fi
@@ -76,12 +76,13 @@ shot 02-playing
 in_front playing
 adb shell dumpsys media.audio_flinger | grep -i "$PKG" | head -3 || true
 
-# The screen can only be read while nothing moves, so pause: one tap shows the player's
-# controls, the next presses the pause button in the middle.
-adb shell input tap 540 520
-sleep 1
-adb shell input tap 540 520
-sleep 6
+# Leaving the app pauses the video. That has to work, and the screen can only be read while
+# nothing on it moves.
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+adb shell am start -W -n $PKG/.MainActivity
+sleep 5
+in_front "coming back"
 shot 02-paused
 tap "Save cleaned copy"
 sleep 5
