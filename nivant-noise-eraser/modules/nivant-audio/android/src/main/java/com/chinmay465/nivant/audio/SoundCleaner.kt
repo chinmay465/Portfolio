@@ -145,7 +145,7 @@ internal class SoundCleaner(
     var heardUs = 0.0
     var rate = 0
     var channels = 0
-    var encoding = PlatformAudioFormat.ENCODING_PCM_16BIT
+    var sampleType = PlatformAudioFormat.ENCODING_PCM_16BIT
     while (true) {
       if (isCancelled()) throw ExportCancelled()
       if (!inputEnded) {
@@ -167,7 +167,7 @@ internal class SoundCleaner(
         val format = decoder.outputFormat
         rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
         channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-        encoding = format.getInteger(MediaFormat.KEY_PCM_ENCODING, PlatformAudioFormat.ENCODING_PCM_16BIT)
+        sampleType = format.getInteger(MediaFormat.KEY_PCM_ENCODING, PlatformAudioFormat.ENCODING_PCM_16BIT)
         val newRate = rate
         val newChannels = channels
         mixing.give { chain.configure(newRate, newChannels) }
@@ -176,7 +176,7 @@ internal class SoundCleaner(
       if (info.size > 0) {
         val buffer = decoder.getOutputBuffer(slot)!!
         buffer.position(info.offset).limit(info.offset + info.size)
-        val samples = toShorts(buffer.order(ByteOrder.nativeOrder()), encoding)
+        val samples = toShorts(buffer.order(ByteOrder.nativeOrder()), sampleType)
         if (firstUs == C.TIME_UNSET) firstUs = info.presentationTimeUs
         val holeUs = info.presentationTimeUs - firstUs - heardUs
         // A recording with a hole in its sound keeps the hole, or the rest would play too early.
