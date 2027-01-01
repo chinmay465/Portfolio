@@ -9,7 +9,7 @@ more memory than a clip.
 
 ## Use
 
-1. Install `nivant-apk` from the latest CI run.
+1. Install `nivant-apk` from the latest run of the Nivant workflow.
 2. Press **Open video**, or choose Nivant from **Open with** in My Files or Gallery.
 3. Move **Noise removal** and **Voice boost** while it plays; flip **Original / Cleaned** to compare.
 4. **Save cleaned copy** writes a new file to `Movies/Nivant` (`Music/Nivant` for audio). It goes on

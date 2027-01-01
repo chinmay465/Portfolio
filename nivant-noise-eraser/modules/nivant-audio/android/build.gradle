@@ -13,6 +13,7 @@ android {
   defaultConfig {
     versionCode 1
     versionName '1.0.0'
+    consumerProguardFiles 'consumer-rules.pro'
   }
   // The .onnx model is read straight from the APK; compressing it only slows loading.
   androidResources {

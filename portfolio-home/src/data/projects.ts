@@ -99,7 +99,7 @@ export const projects: Project[] = [
     ],
     stack: ['React Native', 'Expo', 'TypeScript', 'Kotlin', 'Jetpack Media3', 'ONNX Runtime'],
     kind: 'Android app',
-    download: `${repo}/actions/workflows/ci.yml?query=branch%3Amain`,
+    download: `${repo}/actions/workflows/nivant.yml?query=branch%3Amain`,
     code: `${repo}/tree/main/nivant-noise-eraser`,
     accent: '#2dd4bf',
   },
