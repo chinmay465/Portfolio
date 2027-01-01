@@ -65,6 +65,7 @@ in_front() { # the app must still be running and on top
 
 adb logcat -c
 adb logcat -b crash -c
+adb shell settings put global hide_error_dialogs 1
 adb shell am start -W -n $PKG/.MainActivity
 sleep 6
 shot 01-home
@@ -76,13 +77,18 @@ shot 02-playing
 in_front playing
 adb shell dumpsys media.audio_flinger | grep -i "$PKG" | head -3 || true
 
-# Leaving the app pauses the video. That has to work, and the screen can only be read while
-# nothing on it moves.
+# Leaving the app has to pause the video.
 adb shell input keyevent KEYCODE_HOME
 sleep 3
 adb shell am start -W -n $PKG/.MainActivity
 sleep 5
 in_front "coming back"
+adb shell dumpsys audio | grep "AudioPlaybackConfiguration.*CONTENT_TYPE_MOVIE" | grep -q "state:paused" ||
+  { echo "Leaving the app didn't pause the video"; exit 1; }
+# The screen can only be read once nothing on it changes, and the player's controls refresh every
+# second. A tap on the corner of the video hides them.
+adb shell input tap 150 420
+sleep 2
 shot 02-paused
 tap "Save cleaned copy"
 sleep 5
