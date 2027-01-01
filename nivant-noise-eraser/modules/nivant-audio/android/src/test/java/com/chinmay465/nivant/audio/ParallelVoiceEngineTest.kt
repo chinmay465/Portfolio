@@ -16,7 +16,7 @@ class ParallelVoiceEngineTest {
   }
 
   private fun engine(workers: Int = 4) =
-    ParallelVoiceEngine(workers, partFrames = 9_600, runUpFrames = 2_400) { FakeEngine(0.5f) }
+    ParallelVoiceEngine(workers, partFrames = 9_600, runUpFrames = 2_400) { StreamingCleaner(FakeEngine(0.5f)) }
 
   @Test fun partsComeBackInOrderAndInPlace() {
     for (frames in listOf(0, 1, 500, 9_600, 9_601, 12_480, 100_003)) {
@@ -57,7 +57,7 @@ class ParallelVoiceEngineTest {
 
   @Test fun usesNoMoreEnginesThanWorkers() {
     val made = AtomicInteger()
-    val engine = ParallelVoiceEngine(3, 9_600, 2_400) { made.incrementAndGet(); FakeEngine(1f) }
+    val engine = ParallelVoiceEngine(3, 9_600, 2_400) { made.incrementAndGet(); StreamingCleaner(FakeEngine(1f)) }
     engine.all(ramp(200_000), 4_096)
     assertTrue("${made.get()}", made.get() in 1..3)
     engine.release()

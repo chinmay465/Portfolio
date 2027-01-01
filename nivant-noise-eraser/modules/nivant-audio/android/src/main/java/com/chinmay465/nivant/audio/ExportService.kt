@@ -98,14 +98,14 @@ class ExportService : Service() {
       if (hasPicture) reattacher.checkPicture(uri)
 
       val began = SystemClock.elapsedRealtime()
-      val sound = SoundCleaner(this, levels, stopFlag::get) { progress.at(it, 0f, CLEANING_SHARE) }
-        .clean(uri, audioTrack, File(folder, "sound.aac"))
+      val cleaner = SoundCleaner(this, levels, stopFlag::get) { progress.at(it, 0f, CLEANING_SHARE) }
+      val sound = cleaner.clean(uri, audioTrack, details.durationMs ?: 0L, File(folder, "sound.aac"))
       val cleaned = SystemClock.elapsedRealtime()
       val copyName = MediaFiles.copyName(name, if (hasPicture) "mp4" else "m4a")
       val copy = MediaFiles.create(this, copyName, hasPicture) { reattacher.write(uri, sound, hasPicture, it) }
       val ended = SystemClock.elapsedRealtime()
-      Log.i(TAG, "Saved ${details.durationMs} ms: cleaned in ${cleaned - began} ms, reattached in ${ended - cleaned} ms")
-      return copy
+      Log.i(TAG, "Saved ${details.durationMs} ms with ${cleaner.used}: cleaned in ${cleaned - began} ms, reattached in ${ended - cleaned} ms")
+      return copy.copy(tookMs = ended - began)
     } finally {
       folder.deleteRecursively()
     }

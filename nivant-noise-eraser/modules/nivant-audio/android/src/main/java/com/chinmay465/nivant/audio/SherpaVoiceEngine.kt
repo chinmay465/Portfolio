@@ -5,6 +5,7 @@ import com.k2fsa.sherpa.onnx.OfflineSpeechDenoiserDpdfNetModelConfig
 import com.k2fsa.sherpa.onnx.OfflineSpeechDenoiserModelConfig
 import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiser
 import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiserConfig
+import java.io.Closeable
 
 /**
  * DPDFNet (48 kHz), run on the phone's own CPU by sherpa-onnx. The model is in the APK.
@@ -14,7 +15,7 @@ class SherpaVoiceEngine(
   assets: AssetManager?,
   model: String = MODEL,
   threads: Int = 1,
-) : VoiceEngine {
+) : VoiceEngine, Closeable {
   private val denoiser = OnlineSpeechDenoiser(
     assets,
     OnlineSpeechDenoiserConfig(
@@ -31,7 +32,7 @@ class SherpaVoiceEngine(
   override fun run(mono: FloatArray): FloatArray = denoiser.run(mono, SAMPLE_RATE).samples
   override fun flush(): FloatArray = denoiser.flush().samples
   override fun reset() = denoiser.reset()
-  fun release() = denoiser.release()
+  override fun close() = denoiser.release()
 
   companion object {
     const val SAMPLE_RATE = 48_000

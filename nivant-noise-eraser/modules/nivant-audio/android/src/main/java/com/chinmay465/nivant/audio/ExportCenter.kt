@@ -21,6 +21,7 @@ internal sealed interface ExportState {
       "name" to copy.name,
       "uri" to copy.uri.toString(),
       "folder" to copy.folder,
+      "seconds" to copy.tookMs / 1000.0,
     )
     is Failed -> mapOf("status" to "failed", "name" to name, "code" to code, "detail" to detail)
   }

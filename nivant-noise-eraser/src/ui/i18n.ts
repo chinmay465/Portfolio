@@ -78,6 +78,7 @@ const en = {
   cancel: 'Cancel',
   saved: 'Saved',
   savedTo: (folder: string) => `In the ${folder} folder`,
+  took: (minutes: number, seconds: number) => `took ${[minutes && `${minutes} min`, `${seconds} s`].filter(Boolean).join(' ')}`,
   open: 'Open',
   share: 'Share',
   dismiss: 'Dismiss',
@@ -98,6 +99,7 @@ const en = {
   limits: [
     'It knows two groups, voice and background. It does not have Samsung’s six.',
     'Music is treated as background.',
+    'Long files are saved with a faster model, which leaves slightly more noise than you hear in the player.',
     'The saved copy has stereo AAC sound from the audio track you chose in the player, and no subtitles.',
   ],
   privacyTitle: 'Privacy',
@@ -183,6 +185,7 @@ const mr: Strings = {
   cancel: 'रद्द करा',
   saved: 'जतन झाले',
   savedTo: (folder) => `${folder} फोल्डरमध्ये`,
+  took: (minutes, seconds) => `${[minutes && `${minutes} मि.`, `${seconds} से.`].filter(Boolean).join(' ')} लागले`,
   open: 'उघडा',
   share: 'शेअर करा',
   dismiss: 'ठीक आहे',
@@ -203,6 +206,7 @@ const mr: Strings = {
   limits: [
     'आवाजाचे दोनच गट: बोलणे आणि पार्श्वध्वनी. Samsung सारखे सहा गट नाहीत.',
     'संगीत हे पार्श्वध्वनी मानले जाते.',
+    'मोठ्या फाइल्स जलद मॉडेलने जतन होतात, त्यामुळे प्लेयरपेक्षा किंचित जास्त गोंगाट राहू शकतो.',
     'जतन केलेल्या प्रतीत प्लेअरमध्ये निवडलेल्या ऑडिओ ट्रॅकचा स्टिरिओ AAC आवाज असतो; सबटायटल्स नसतात.',
   ],
   privacyTitle: 'गोपनीयता',
@@ -214,6 +218,7 @@ export const STRINGS: Record<Lang, Strings> = { en, mr };
 
 export const CREDITS = [
   'DPDFNet by Ceva (Apache-2.0)',
+  'DeepFilterNet3 by Hendrik Schröter (MIT or Apache-2.0)',
   'sherpa-onnx (Apache-2.0)',
   'ONNX Runtime (MIT)',
   'AndroidX Media3 (Apache-2.0)',

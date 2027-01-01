@@ -33,10 +33,17 @@ the built APK in CI and fails the build if network access ever appears.
   (`CleanAudioProcessor`). The controls over it are in `src/ui/PlayerControls.tsx`.
 - `ExportService` saves in three steps, in a foreground service:
   1. `SoundCleaner` takes the sound out and decodes it.
-  2. `ParallelVoiceEngine` cleans up to six parts of it at once, each with a run-up so the joins
-     can't be heard, and the result is encoded to AAC.
+  2. `ParallelVoiceEngine` cleans several parts of it at once, one per core, each with a run-up so
+     the joins can't be heard, and the result is encoded to AAC. Reading, mixing and encoding run
+     side by side. Long files use
+     [DeepFilterNet3](https://github.com/Rikorose/DeepFilterNet) (`DeepFilterCleaner`), which takes
+     many seconds of sound in one go and is over ten times faster; short ones use DPDFNet if the
+     phone would finish in a few minutes.
   3. `Reattacher` writes the new sound beside the original picture, copied packet by packet. There
-     is no video encoder in the app, so the picture can't lose quality.
+     is no video encoder in the app, so the picture can't lose quality. `PixelShape` notes down
+     pixels that aren't square.
+- `SkippableExtractors` and `MkvIndex`: an MKV without an index (cut short, or badly made) can't
+  normally be skipped through, so the player makes the index itself.
 
 ## Limits
 
@@ -60,5 +67,5 @@ mixer. `e2e/device.sh <apk>` saves a cleaned three-minute video on an emulator a
 
 ## Credits
 
-DPDFNet by Ceva (Apache-2.0), sherpa-onnx (Apache-2.0), ONNX Runtime (MIT), AndroidX Media3
+DPDFNet by Ceva (Apache-2.0), DeepFilterNet3 by Hendrik Schröter (MIT or Apache-2.0), sherpa-onnx (Apache-2.0), ONNX Runtime (MIT), AndroidX Media3
 (Apache-2.0).

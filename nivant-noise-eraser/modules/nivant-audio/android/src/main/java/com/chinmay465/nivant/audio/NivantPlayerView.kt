@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
@@ -157,7 +158,10 @@ class NivantPlayerView(context: Context, appContext: AppContext) : ExpoView(cont
         .build()
     }.setEnableDecoderFallback(true)
 
-    return ExoPlayer.Builder(context, renderers).build().apply {
+    return ExoPlayer.Builder(context, renderers)
+      .setMediaSourceFactory(DefaultMediaSourceFactory(context, SkippableExtractors(context)))
+      .build()
+      .apply {
       setAudioAttributes(
         AudioAttributes.Builder()
           .setUsage(C.USAGE_MEDIA)

@@ -35,15 +35,72 @@ curl -fsSL -o "$OUT/speech.wav" \
 # The picture has B-frames, as most videos do.
 ffmpeg -v error -y -f lavfi -i testsrc2=s=640x360:r=25 -stream_loop -1 -i "$OUT/speech.wav" -t 180 \
   -c:v libx264 -preset veryfast -bf 2 -pix_fmt yuv420p -c:a aac -ar 44100 -ac 2 "$OUT/long.mkv"
+# Half an hour, long enough for the fast model, with pixels that aren't square and no index.
+ffmpeg -v error -y -f lavfi -i testsrc2=s=320x180:r=25 -stream_loop -1 -i "$OUT/speech.wav" -t 1800 -vf setsar=4/3 \
+  -c:v libx264 -preset ultrafast -bf 2 -pix_fmt yuv420p -c:a aac -ar 48000 -ac 2 "$OUT/whole.mkv"
+python3 e2e/break_mkv.py "$OUT/whole.mkv" "$OUT/odd.mkv"
 
 adb install -r "$APK"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell mkdir -p /sdcard/Movies
-adb push "$OUT/long.mkv" /sdcard/Movies/long.mkv
+for f in long odd; do adb push "$OUT/$f.mkv" "/sdcard/Movies/$f.mkv"; done
 adb shell content call --method scan_volume --uri content://media --arg external_primary
-ID=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name |
-  grep long.mkv | sed -E 's/.*_id=([0-9]+).*/\1/' | head -1)
-echo "Media id: $ID"
+
+# Opens a file from Movies the way "Open with" does, lets it play, then leaves and comes back.
+open_and_pause() {
+  ID=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name |
+    grep "$1.mkv" | sed -E 's/.*_id=([0-9]+).*/\1/')
+  adb shell am start -W -a android.intent.action.VIEW -n $PKG/.MainActivity --grant-read-uri-permission \
+    -d "content://media/external/video/media/$ID" -t video/x-matroska
+  sleep 12
+  shot "$1-playing"
+  in_front "playing $1"
+  # Leaving the app has to pause the video.
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+  adb shell am start -W -n $PKG/.MainActivity
+  sleep 5
+  in_front "coming back to $1"
+  PLAYERS=$(adb shell dumpsys audio | grep "AudioPlaybackConfiguration.*CONTENT_TYPE_MOVIE" || true)
+  grep -q "state:paused" <<< "$PLAYERS" || { echo "Leaving the app didn't pause the video"; exit 1; }
+}
+
+# Taps the middle of the seek bar and expects the time there.
+seek_to_middle() {
+  tap "Position in video"
+  sleep 4
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null
+  adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null
+  SCREEN=$(screen_text)
+  grep -qE "$1" <<< "$SCREEN" || { echo "Seeking didn't reach the middle"; exit 1; }
+}
+
+# Saves the open file with the app in the background, and checks the copy.
+save_and_check() {
+  adb shell input swipe 540 2000 540 1000 300
+  sleep 2
+  tap "Save cleaned copy"
+  sleep 4
+  shot "$1-saving"
+  adb shell input keyevent KEYCODE_HOME
+  SAVED=""
+  for _ in $(seq 1 240); do
+    SAVED=$(adb shell content query --uri content://media/external/video/media --projection _display_name:is_pending |
+      grep "$1 (Nivant)" | grep 'is_pending=0' || true)
+    [ -n "$SAVED" ] && break
+    LOG=$(adb logcat -d | grep -E "FATAL EXCEPTION|NivantExport: Save failed" || true)
+    if [ -n "$LOG" ]; then echo "The save failed"; break; fi
+    sleep 2
+  done
+  [ -n "$SAVED" ] || { echo "No saved copy"; adb logcat -d | grep -E "NivantExport|AndroidRuntime:.*(at |Exc)" | tail -60; exit 1; }
+  adb logcat -d -s NivantExport NivantIndex
+  adb shell am start -W -n $PKG/.MainActivity
+  sleep 3
+  shot "$1-saved"
+  tap "Dismiss"
+  adb pull "/sdcard/Movies/Nivant/$1 (Nivant).mp4" "$OUT/$1-copy.mp4"
+  python3 e2e/check_copy.py "$OUT/$1.mkv" "$OUT/$1-copy.mp4"
+}
 
 tap() { # tap the first element whose text or description contains $1, waiting up to $2 seconds
   for _ in $(seq 1 "${2:-30}"); do
@@ -76,76 +133,32 @@ adb shell am start -W -n $PKG/.MainActivity
 sleep 6
 shot 01-home
 in_front home
-adb shell am start -W -a android.intent.action.VIEW -n $PKG/.MainActivity --grant-read-uri-permission \
-  -d "content://media/external/video/media/$ID" -t video/x-matroska
-sleep 12
-shot 02-playing
-in_front playing
-adb shell dumpsys media.audio_flinger | grep -i "$PKG" | head -3 || true
+open_and_pause long
+seek_to_middle "1:(2[5-9]|3[0-5]) / 3:00"
 
-# Leaving the app has to pause the video.
-adb shell input keyevent KEYCODE_HOME
-sleep 3
-adb shell am start -W -n $PKG/.MainActivity
-sleep 5
-in_front "coming back"
-PLAYERS=$(adb shell dumpsys audio | grep "AudioPlaybackConfiguration.*CONTENT_TYPE_MOVIE" || true)
-grep -q "state:paused" <<< "$PLAYERS" ||
-  { echo "Leaving the app didn't pause the video"; exit 1; }
-shot 02-paused
-
-# The seek bar, tapped in its middle, goes to the middle of the three minutes.
-tap "Position in video"
-sleep 3
-shot 03-seeked
-adb shell uiautomator dump /sdcard/ui.xml > /dev/null
-adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null
-SCREEN=$(screen_text)
-grep -qE "1:(2[5-9]|3[0-5]) / 3:00" <<< "$SCREEN" || { echo "Seeking didn't reach the middle"; exit 1; }
-
-# Waits up to 20 s for the screen to be "land" or "port".
-turned() {
-  for _ in $(seq 1 20); do
-    NOW=$(adb shell dumpsys window | grep mFullConfiguration || true)
-    if grep -q " $1 " <<< "$NOW"; then return 0; fi
+# Waits until the app fills a screen of this size, e.g. 2400,1080 for landscape.
+fills() {
+  for _ in $(seq 1 15); do
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+    adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null 2>&1 || true
+    if grep -qE "package=\"$PKG\"[^>]*bounds=\"\[0,0\]\[$1\]\"" "$OUT/ui.xml"; then return 0; fi
     sleep 1
   done
-  echo "The screen isn't in $1 after: $2"
-  adb shell dumpsys window | grep -E "mCurrentRotation|mLastOrientation|mRotation=|ccelerometer" | head -8 || true
-  adb shell dumpsys activity activities | grep -iE "requestedOrientation|mLastReportedRequested" | head -4 || true
-  adb shell uiautomator dump /sdcard/ui.xml > /dev/null || true
-  adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null || true
+  echo "The app doesn't fill $1 after: $2"
   exit 1
 }
 tap "Full screen"
-turned land "Full screen"
+fills 2400,1080 "Full screen"
 sleep 2
 shot 04-fullscreen
 tap "Leave full screen"
-turned port "Leave full screen"
+fills 1080,2400 "Leave full screen"
 sleep 2
 
-tap "Save cleaned copy"
-sleep 5
-shot 05-saving
-# Saving has to go on without the app in front.
-adb shell input keyevent KEYCODE_HOME
+save_and_check long
 
-SAVED=""
-for _ in $(seq 1 300); do
-  SAVED=$(adb shell content query --uri content://media/external/video/media --projection _display_name:is_pending |
-    grep 'Nivant' | grep 'is_pending=0' || true)
-  [ -n "$SAVED" ] && break
-  LOG=$(adb logcat -d | grep -E "FATAL EXCEPTION|NivantExport: Save failed" || true)
-  if [ -n "$LOG" ]; then echo "The save failed"; break; fi
-  sleep 2
-done
-[ -n "$SAVED" ] || { echo "No saved copy"; adb logcat -d | grep -E "NivantExport|MediaExtractorCompat|AndroidRuntime:.*(at |Exc)" | tail -60; exit 1; }
-adb shell am start -W -n $PKG/.MainActivity
-sleep 3
-shot 06-saved
-
-adb logcat -d -s NivantExport
-adb pull "/sdcard/Movies/Nivant/long (Nivant).mp4" "$OUT/copy.mp4"
-python3 e2e/check_copy.py "$OUT/long.mkv" "$OUT/copy.mp4"
+open_and_pause odd
+seek_to_middle "1[45]:[0-9]{2} / 30:00"
+save_and_check odd
+adb logcat -d -s NivantExport | grep -q "DeepFilterNet3" || { echo "The fast model wasn't used"; exit 1; }
 if adb logcat -d | grep -A20 "FATAL EXCEPTION"; then exit 1; fi

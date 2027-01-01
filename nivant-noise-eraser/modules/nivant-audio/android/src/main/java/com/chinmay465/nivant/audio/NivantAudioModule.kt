@@ -93,10 +93,11 @@ class NivantAudioModule : Module() {
         ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
       }
       val window = activity.window
-      WindowCompat.getInsetsController(window, window.decorView).apply {
-        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (on) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
-      }
+      val bars = WindowCompat.getInsetsController(window, window.decorView)
+      bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      if (on) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
+      // The last value is sent to JavaScript, which only takes simple ones.
+      Unit
     }.runOnQueue(Queues.MAIN)
 
     View(NivantPlayerView::class) {

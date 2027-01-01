@@ -34,6 +34,8 @@ tasks.named('preBuild') {
 
 dependencies {
   implementation files(engineJar)
+  // The same version sherpa-onnx is built against: both use this one copy of the library.
+  implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.28.2'
   implementation "androidx.media3:media3-exoplayer:$media3"
   implementation "androidx.media3:media3-inspector:$media3"
   implementation "androidx.media3:media3-muxer:$media3"

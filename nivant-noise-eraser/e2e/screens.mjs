@@ -213,7 +213,7 @@ await expectText('fastest with Nivant open and the screen on');
 await expectText('min left');
 await button('Cancel').scrollIntoViewIfNeeded();
 await shot('10-saving');
-await expectText('In the Movies/Nivant folder');
+await expectText('In the Movies/Nivant folder · took 2 min 41 s');
 await expectText('Trek vlog (Nivant).mp4');
 await button('Dismiss').scrollIntoViewIfNeeded();
 await shot('11-done');
