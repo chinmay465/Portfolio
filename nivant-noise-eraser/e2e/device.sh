@@ -69,6 +69,8 @@ in_front() { # the app must still be running and on top
 adb logcat -c
 adb logcat -b crash -c
 adb shell settings put global hide_error_dialogs 1
+# The "Viewing full screen" tip, shown once per phone, would cover the button to leave it.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell am start -W -n $PKG/.MainActivity
 sleep 6
 shot 01-home
