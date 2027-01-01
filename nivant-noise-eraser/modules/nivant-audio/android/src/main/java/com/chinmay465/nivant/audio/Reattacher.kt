@@ -36,9 +36,8 @@ internal class Reattacher(
   }
 
   private fun withPicture(uri: Uri, block: (MediaExtractorCompat, Format) -> Unit) {
-    val extractor = MediaExtractorCompat(context)
-    try {
-      extractor.setDataSource(context, uri, null)
+    OpenMedia(context, uri).use { media ->
+      val extractor = media.extractor
       val track = (0 until extractor.trackCount).first { SoundCleaner.mimeOf(extractor, it).startsWith("video/") }
       val format = MediaFormatUtil.createFormatFromMediaFormat(extractor.getTrackFormat(track))
       // An MP4 from this writer always says "square pixels", so a stretched format would look wrong.
@@ -47,8 +46,7 @@ internal class Reattacher(
       }
       extractor.selectTrack(track)
       block(extractor, format)
-    } finally {
-      extractor.release()
+      media.check()
     }
   }
 

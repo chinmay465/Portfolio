@@ -41,25 +41,25 @@ internal class SoundCleaner(
   private val onPosition: (Long) -> Unit,
 ) {
   fun clean(uri: Uri, audioTrack: Int, out: File): CleanSound {
-    val extractor = MediaExtractorCompat(context)
+    val media = OpenMedia(context, uri)
+    val extractor = media.extractor
     val engine = ParallelVoiceEngine(
       ParallelVoiceEngine.workersFor(Runtime.getRuntime().availableProcessors()),
     ) { SherpaVoiceEngine(context.assets) }
     var decoder: MediaCodec? = null
     var encoder: AacFile? = null
     try {
-      extractor.setDataSource(context, uri, null)
       val sounds = (0 until extractor.trackCount).filter { mimeOf(extractor, it).startsWith("audio/") }
       val track = sounds.getOrNull(audioTrack) ?: sounds.firstOrNull() ?: throw ExportFailure("no-audio")
       extractor.selectTrack(track)
       decoder = openDecoder(extractor.getTrackFormat(track))
       encoder = AacFile(out)
-      return decodeAll(extractor, decoder, Chain(engine, encoder), encoder)
+      return decodeAll(extractor, decoder, Chain(engine, encoder), encoder, media::check)
     } finally {
       decoder?.release()
       encoder?.release()
       engine.release()
-      extractor.release()
+      media.close()
     }
   }
 
@@ -89,6 +89,7 @@ internal class SoundCleaner(
     decoder: MediaCodec,
     chain: Chain,
     encoder: AacFile,
+    checkRead: () -> Unit,
   ): CleanSound {
     val info = MediaCodec.BufferInfo()
     var inputEnded = false
@@ -138,6 +139,7 @@ internal class SoundCleaner(
       decoder.releaseOutputBuffer(slot, false)
       if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
     }
+    checkRead()
     if (firstUs == C.TIME_UNSET) throw ExportFailure("no-audio")
     chain.finish()
     return encoder.finish(firstUs)

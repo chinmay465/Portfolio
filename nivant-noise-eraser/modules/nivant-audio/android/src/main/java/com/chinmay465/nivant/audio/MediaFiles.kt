@@ -9,9 +9,6 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import androidx.annotation.OptIn
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.inspector.MediaExtractorCompat
 import java.io.FileOutputStream
 import java.io.IOException
 
@@ -26,7 +23,6 @@ internal data class MediaDetails(
 
 internal data class SavedCopy(val uri: Uri, val name: String, val folder: String)
 
-@OptIn(UnstableApi::class)
 internal object MediaFiles {
   fun inspect(context: Context, uri: Uri): MediaDetails {
     val (name, size) = nameAndSize(context, uri)
@@ -34,9 +30,8 @@ internal object MediaFiles {
     var audioMime: String? = null
     var audioPlayable = false
     var durationUs = -1L
-    val extractor = MediaExtractorCompat(context)
-    try {
-      extractor.setDataSource(context, uri, null)
+    OpenMedia(context, uri).use { media ->
+      val extractor = media.extractor
       for (i in 0 until extractor.trackCount) {
         val format = extractor.getTrackFormat(i)
         val mime = format.getString(MediaFormat.KEY_MIME) ?: continue
@@ -49,8 +44,6 @@ internal object MediaFiles {
           if (hasDecoder(mime)) audioPlayable = true
         }
       }
-    } finally {
-      extractor.release()
     }
     return MediaDetails(
       name = name,
