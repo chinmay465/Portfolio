@@ -10,7 +10,9 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png" || true; }
 screen_text() {
   python3 - "$OUT/ui.xml" <<'PY' || echo "(no readable screen)"
 import sys, xml.etree.ElementTree as ET
-print(" | ".join(t for n in ET.parse(sys.argv[1]).iter("node") for t in [n.get("text") or n.get("content-desc")] if t))
+for n in ET.parse(sys.argv[1]).iter("node"):
+    if n.get("text") or n.get("content-desc"):
+        print(n.get("bounds"), n.get("text") or n.get("content-desc"))
 PY
 }
 finish() {
@@ -94,8 +96,9 @@ sleep 3
 shot 03-seeked
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null
 adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null
-screen_text | tee /dev/stderr | grep -qE "1:(2[5-9]|3[0-5])" || { echo "Seeking didn't reach the middle"; exit 1; }
+screen_text | grep -qE "1:(2[5-9]|3[0-5]) / 3:00" || { echo "Seeking didn't reach the middle"; exit 1; }
 
+echo "== after seeking"; screen_text
 landscape() { adb shell dumpsys window | grep -m1 mCurrentRotation | grep -qE "ROTATION_(90|270)"; }
 tap "Full screen"
 sleep 4
