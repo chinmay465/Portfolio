@@ -11,5 +11,5 @@ e2e/screens/
 # Fetched at build time by `npm run engine`
 /modules/nivant-audio/android/libs/
 /modules/nivant-audio/android/src/main/jniLibs/
-/modules/nivant-audio/android/src/main/assets/*.onnx
+/modules/nivant-audio/android/src/main/assets/
 /modules/nivant-audio/android/build/

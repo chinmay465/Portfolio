@@ -1,30 +1,32 @@
 package com.chinmay465.nivant.audio
 
+import java.io.Closeable
 import java.util.ArrayDeque
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 
 /**
  * Cleans several parts of the sound at once, for saving, where the whole file is at hand.
  *
  * The model remembers what it has heard, so each part is given a run-up of the sound before it;
- * with a second or more the result is the same to the ear as cleaning in one go. Parts come out in
+ * with a second or more the joins can't be heard. Parts come out in
  * order and lined up with the input, so to [VoiceMixer] this is an engine without delay.
  */
 class ParallelVoiceEngine(
   private val workers: Int,
-  private val partFrames: Int = 12 * 48_000,
+  private val partFrames: Int = 8 * 48_000,
   private val runUpFrames: Int = 72_000,
-  private val newEngine: () -> VoiceEngine,
+  private val newCleaner: () -> PartCleaner,
 ) : VoiceEngine {
   override val latencyFrames = 0
 
   private val pool = Executors.newFixedThreadPool(workers) { Thread(it, "nivant-clean") }
-  private val idle = ConcurrentLinkedQueue<VoiceEngine>()
-  private val made = ConcurrentLinkedQueue<VoiceEngine>()
+  private val idle = ConcurrentLinkedQueue<PartCleaner>()
+  private val made = ConcurrentLinkedQueue<PartCleaner>()
   private val parts = ArrayDeque<Future<FloatArray>>()
 
   // The run-up, then the part being collected, then the little the model needs to hear after it.
@@ -50,13 +52,14 @@ class ParallelVoiceEngine(
     runUp = 0
   }
 
-  fun release() {
+  /** [last] runs once no thread is cleaning any more, when native things can be freed. */
+  fun release(last: () -> Unit = {}) {
     reset()
-    pool.shutdownNow()
-    // Native engines can only be freed once no thread is inside them.
+    pool.shutdown()
     Thread({
-      pool.awaitTermination(1, java.util.concurrent.TimeUnit.MINUTES)
-      made.forEach { (it as? SherpaVoiceEngine)?.release() }
+      pool.awaitTermination(1, TimeUnit.MINUTES)
+      made.forEach { (it as? Closeable)?.close() }
+      last()
     }, "nivant-release").start()
   }
 
@@ -81,26 +84,10 @@ class ParallelVoiceEngine(
   }
 
   private fun clean(input: FloatArray, before: Int, frames: Int): FloatArray {
-    val engine = idle.poll() ?: newEngine().also { made.add(it) }
-    engine.reset()
-    val out = FloatArray(frames)
-    var at = -(engine.latencyFrames + before)
-    fun take(voice: FloatArray) {
-      for (v in voice) {
-        if (at in 0 until frames) out[at] = v
-        at++
-      }
-    }
-    var i = 0
-    while (i < input.size) {
-      if (Thread.currentThread().isInterrupted) throw InterruptedException()
-      val end = minOf(input.size, i + STEP)
-      take(engine.run(input.copyOfRange(i, end)))
-      i = end
-    }
-    take(engine.flush())
-    idle.add(engine)
-    return out
+    val cleaner = idle.poll() ?: newCleaner().also { made.add(it) }
+    val voice = cleaner.clean(input)
+    idle.add(cleaner)
+    return voice.copyOfRange(before, before + frames)
   }
 
   // Waits only when every worker has its next part queued, which also bounds memory.
@@ -124,10 +111,35 @@ class ParallelVoiceEngine(
   }
 
   companion object {
-    private const val STEP = 1152
     private const val AFTER_FRAMES = 2880
 
-    /** Leaves two cores for decoding, encoding and the phone itself. */
-    fun workersFor(cores: Int) = (cores - 2).coerceIn(1, 6)
+    /** Leaves one core for decoding, encoding and the phone itself. */
+    fun workersFor(cores: Int) = (cores - 1).coerceIn(1, 7)
+  }
+}
+
+/** Cleans a part with an engine made for live sound, and lines the result up with the input. */
+internal class StreamingCleaner(private val engine: VoiceEngine) : PartCleaner, Closeable {
+  override fun clean(mono: FloatArray): FloatArray {
+    engine.reset()
+    val out = FloatArray(mono.size)
+    var at = -engine.latencyFrames
+    fun take(voice: FloatArray) {
+      for (v in voice) {
+        if (at in out.indices) out[at] = v
+        at++
+      }
+    }
+    for (i in mono.indices step STEP) take(engine.run(mono.copyOfRange(i, minOf(mono.size, i + STEP))))
+    take(engine.flush())
+    return out
+  }
+
+  override fun close() {
+    (engine as? Closeable)?.close()
+  }
+
+  private companion object {
+    const val STEP = 1152
   }
 }

@@ -38,8 +38,8 @@ export type ExportState =
   | { status: 'idle' }
   /** progress is 0..1; secondsLeft is null until there is enough to go on. */
   | { status: 'running'; name: string; progress: number; secondsLeft: number | null }
-  /** uri is the saved copy's content:// address; folder is e.g. "Movies/Nivant". */
-  | { status: 'done'; name: string; uri: string; folder: string }
+  /** uri is the saved copy's content:// address; folder is e.g. "Movies/Nivant"; seconds is how long it took. */
+  | { status: 'done'; name: string; uri: string; folder: string; seconds: number }
   | { status: 'failed'; name: string; code: ExportErrorCode; detail: string };
 
 export interface NivantAudioApi {

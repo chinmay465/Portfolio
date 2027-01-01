@@ -20,7 +20,6 @@ import java.io.IOException
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.abs
 
 /** Why a save stopped; [code] is one of types.ts's ExportErrorCode. */
 internal class ExportFailure(val code: String, cause: Throwable? = null) : Exception(code, cause)
@@ -32,7 +31,12 @@ internal class CleanSound(val file: File, val format: Format, val sizes: IntArra
   fun timeUs(packet: Int) = firstUs + packet * 1024L * 1_000_000 / SherpaVoiceEngine.SAMPLE_RATE
 }
 
-/** Step 1 and 2 of saving: takes the sound out of a file, cleans it and encodes it. */
+/**
+ * Step 1 and 2 of saving: takes the sound out of a file, cleans it and encodes it.
+ *
+ * Reading, mixing and encoding each have their own thread, and the cleaning in the middle has
+ * all but one of the phone's cores.
+ */
 @OptIn(UnstableApi::class)
 internal class SoundCleaner(
   private val context: Context,
@@ -40,26 +44,65 @@ internal class SoundCleaner(
   private val isCancelled: () -> Boolean,
   private val onPosition: (Long) -> Unit,
 ) {
-  fun clean(uri: Uri, audioTrack: Int, out: File): CleanSound {
+  /** Which model the last [clean] used, for the log. */
+  var used = ""
+    private set
+
+  fun clean(uri: Uri, audioTrack: Int, durationMs: Long, out: File): CleanSound {
+    val workers = ParallelVoiceEngine.workersFor(Runtime.getRuntime().availableProcessors())
     val media = OpenMedia(context, uri)
     val extractor = media.extractor
-    val engine = ParallelVoiceEngine(
-      ParallelVoiceEngine.workersFor(Runtime.getRuntime().availableProcessors()),
-    ) { SherpaVoiceEngine(context.assets) }
     var decoder: MediaCodec? = null
     var encoder: AacFile? = null
+    var engine: ParallelVoiceEngine? = null
+    var fast: OnnxDeepFilterNet? = null
+    val mixing = Stage("nivant-mix", 64)
+    val encoding = Stage("nivant-encode", 3)
     try {
       val sounds = (0 until extractor.trackCount).filter { mimeOf(extractor, it).startsWith("audio/") }
       val track = sounds.getOrNull(audioTrack) ?: sounds.firstOrNull() ?: throw ExportFailure("no-audio")
       extractor.selectTrack(track)
       decoder = openDecoder(extractor.getTrackFormat(track))
       encoder = AacFile(out)
-      return decodeAll(extractor, decoder, Chain(engine, encoder), encoder, media::check)
+      engine = if (fitsTheBestModel(durationMs, workers)) {
+        used = "DPDFNet"
+        ParallelVoiceEngine(workers) { StreamingCleaner(SherpaVoiceEngine(context.assets)) }
+      } else {
+        used = "DeepFilterNet3"
+        val net = OnnxDeepFilterNet(context.assets).also { fast = it }
+        ParallelVoiceEngine(workers) { DeepFilterCleaner(net) }
+      }
+      return decodeAll(extractor, decoder, Chain(engine, encoder, encoding), mixing, encoding, encoder, media::check)
     } finally {
+      mixing.close()
+      encoding.close()
       decoder?.release()
       encoder?.release()
-      engine.release()
+      val net = fast
+      engine?.release { net?.close() } ?: net?.close()
       media.close()
+    }
+  }
+
+  /**
+   * The best model removes a little more noise but takes over ten times as long. Times it on this
+   * phone for a moment, and uses it only if the whole file would be done in a few minutes.
+   */
+  private fun fitsTheBestModel(durationMs: Long, workers: Int): Boolean {
+    if (durationMs <= 0) return false
+    // Even the quickest phone isn't this quick, so there is no need to time it.
+    if (durationMs > HOPELESS_MS) return false
+    val cleaner = StreamingCleaner(SherpaVoiceEngine(context.assets))
+    try {
+      val second = FloatArray(SherpaVoiceEngine.SAMPLE_RATE) { ((it * 7919L) % 2000 - 1000) / 20_000f }
+      cleaner.clean(second)
+      val began = System.nanoTime()
+      cleaner.clean(second)
+      val timesRealTime = 1e9 / (System.nanoTime() - began)
+      // The cores aren't all equally fast, and each part is cleaned with a run-up.
+      return durationMs / (timesRealTime * workers * 0.6) < BEST_MODEL_MS
+    } finally {
+      cleaner.close()
     }
   }
 
@@ -88,6 +131,8 @@ internal class SoundCleaner(
     extractor: MediaExtractorCompat,
     decoder: MediaCodec,
     chain: Chain,
+    mixing: Stage,
+    encoding: Stage,
     encoder: AacFile,
     checkRead: () -> Unit,
   ): CleanSound {
@@ -121,7 +166,9 @@ internal class SoundCleaner(
         rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
         channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
         encoding = format.getInteger(MediaFormat.KEY_PCM_ENCODING, PlatformAudioFormat.ENCODING_PCM_16BIT)
-        chain.configure(rate, channels)
+        val newRate = rate
+        val newChannels = channels
+        mixing.give { chain.configure(newRate, newChannels) }
       }
       if (slot < 0) continue
       if (info.size > 0) {
@@ -131,17 +178,30 @@ internal class SoundCleaner(
         if (firstUs == C.TIME_UNSET) firstUs = info.presentationTimeUs
         val holeUs = info.presentationTimeUs - firstUs - heardUs
         // A recording with a hole in its sound keeps the hole, or the rest would play too early.
-        if (abs(holeUs) > HOLE_US) heardUs += chain.skip((holeUs.coerceAtMost(MAX_HOLE_US) * rate / 1e6).toLong(), channels, rate)
-        chain.push(samples)
+        val silence = if (holeUs > HOLE_US) (holeUs.coerceAtMost(MAX_HOLE_US) * rate / 1e6).toLong() else 0L
+        if (silence > 0) {
+          val holeChannels = channels
+          mixing.give { chain.skip(silence, holeChannels) }
+          heardUs += silence * 1e6 / rate
+        }
+        mixing.give { chain.push(samples) }
         heardUs += samples.size / channels * 1e6 / rate
-        onPosition(info.presentationTimeUs)
+        onPosition(encoder.encodedUs)
       }
       decoder.releaseOutputBuffer(slot, false)
       if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
     }
     checkRead()
     if (firstUs == C.TIME_UNSET) throw ExportFailure("no-audio")
-    chain.finish()
+    mixing.give { chain.finish() }
+    // The last parts are still being cleaned; keep the progress moving meanwhile.
+    while (!mixing.isIdle || !encoding.isIdle) {
+      if (isCancelled()) throw ExportCancelled()
+      onPosition(encoder.encodedUs)
+      Thread.sleep(50)
+    }
+    mixing.finish()
+    encoding.finish()
     return encoder.finish(firstUs)
   }
 
@@ -157,7 +217,11 @@ internal class SoundCleaner(
   }
 
   /** Resample to 48 kHz, take the noise out, encode. */
-  private inner class Chain(private val engine: VoiceEngine, private val encoder: AacFile) {
+  private inner class Chain(
+    private val engine: VoiceEngine,
+    private val encoder: AacFile,
+    private val encoding: Stage,
+  ) {
     private var resampler: SonicAudioProcessor? = null
     private var mixer: VoiceMixer? = null
     private var direct = ByteBuffer.allocateDirect(0)
@@ -193,9 +257,8 @@ internal class SoundCleaner(
       }
     }
 
-    /** Silence for a hole, in pieces. Returns the time added; overlaps are left alone. */
-    fun skip(frames: Long, channels: Int, rate: Int): Double {
-      if (frames <= 0) return 0.0
+    /** Silence for a hole, in pieces. */
+    fun skip(frames: Long, channels: Int) {
       var left = frames
       while (left > 0) {
         if (isCancelled()) throw ExportCancelled()
@@ -203,7 +266,6 @@ internal class SoundCleaner(
         push(ShortArray(n * channels))
         left -= n
       }
-      return frames * 1e6 / rate
     }
 
     fun finish() {
@@ -211,7 +273,7 @@ internal class SoundCleaner(
         it.queueEndOfStream()
         while (!it.isEnded) if (!drain(it)) break
       }
-      mixer?.let { encoder.write(it.finish()) }
+      mixer?.let { encode(it.finish()) }
     }
 
     private fun drain(sonic: SonicAudioProcessor): Boolean {
@@ -222,12 +284,18 @@ internal class SoundCleaner(
       return true
     }
 
-    private fun mix(samples: ShortArray) = encoder.write(mixer!!.process(samples))
+    private fun mix(samples: ShortArray) = encode(mixer!!.process(samples))
+
+    private fun encode(samples: ShortArray) {
+      if (samples.isNotEmpty()) encoding.give { encoder.write(samples) }
+    }
   }
 
   companion object {
     private const val HOLE_US = 80_000.0
     private const val MAX_HOLE_US = 3_600_000_000.0
+    private const val BEST_MODEL_MS = 150_000.0
+    private const val HOPELESS_MS = 3_600_000L
 
     fun mimeOf(extractor: MediaExtractorCompat, track: Int): String =
       extractor.getTrackFormat(track).getString(MediaFormat.KEY_MIME) ?: ""
@@ -242,7 +310,8 @@ private class AacFile(private val file: File) {
   private val info = MediaCodec.BufferInfo()
   private var sizes = IntArray(1 shl 14)
   private var packets = 0
-  private var framesIn = 0L
+  @Volatile private var framesIn = 0L
+  val encodedUs get() = framesIn * 1_000_000 / SherpaVoiceEngine.SAMPLE_RATE
   private var format: MediaFormat? = null
   private var delay = USUAL_DELAY
   private var silent = 0

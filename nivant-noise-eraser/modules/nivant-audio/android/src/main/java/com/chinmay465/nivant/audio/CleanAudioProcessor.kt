@@ -75,7 +75,7 @@ class CleanAudioProcessor(private val assets: AssetManager) : BaseAudioProcessor
     tail = NONE
     mixer = null
     mixerChannels = 0
-    engine?.release()
+    engine?.close()
     engine = null
   }
 

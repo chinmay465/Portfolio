@@ -13,6 +13,7 @@ import androidx.media3.muxer.BufferInfo
 import androidx.media3.muxer.Mp4Muxer
 import androidx.media3.muxer.SeekableMuxerOutput
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.ByteBuffer
 
 /**
@@ -30,9 +31,18 @@ internal class Reattacher(
   /** Called before the long part starts, so a picture that can't be copied fails at once. */
   fun checkPicture(uri: Uri) = withPicture(uri) { _, _ -> }
 
-  fun write(uri: Uri, sound: CleanSound, hasPicture: Boolean, out: FileOutputStream) {
-    if (hasPicture) withPicture(uri) { extractor, format -> mux(extractor, format, sound, out) }
-    else mux(null, null, sound, out)
+  /** Returns the shape of the picture's pixels, which the MP4 writer can't note down itself. */
+  fun write(uri: Uri, sound: CleanSound, hasPicture: Boolean, out: FileOutputStream): Float {
+    var shape = 1f
+    if (hasPicture) {
+      withPicture(uri) { extractor, format ->
+        shape = format.pixelWidthHeightRatio
+        mux(extractor, format, sound, out)
+      }
+    } else {
+      mux(null, null, sound, out)
+    }
+    return shape
   }
 
   private fun withPicture(uri: Uri, block: (MediaExtractorCompat, Format) -> Unit) {
@@ -40,9 +50,8 @@ internal class Reattacher(
       val extractor = media.extractor
       val track = (0 until extractor.trackCount).first { SoundCleaner.mimeOf(extractor, it).startsWith("video/") }
       val format = MediaFormatUtil.createFormatFromMediaFormat(extractor.getTrackFormat(track))
-      // An MP4 from this writer always says "square pixels", so a stretched format would look wrong.
-      if (format.sampleMimeType !in Mp4Muxer.SUPPORTED_VIDEO_SAMPLE_MIME_TYPES || format.pixelWidthHeightRatio != 1f) {
-        throw ExportFailure("picture")
+      if (format.sampleMimeType !in Mp4Muxer.SUPPORTED_VIDEO_SAMPLE_MIME_TYPES) {
+        throw ExportFailure("picture", IOException("The picture is ${format.sampleMimeType}"))
       }
       extractor.selectTrack(track)
       block(extractor, format)
@@ -51,7 +60,7 @@ internal class Reattacher(
   }
 
   private fun mux(picture: MediaExtractorCompat?, format: Format?, sound: CleanSound, out: FileOutputStream) {
-    val muxer = Mp4Muxer.Builder(SeekableMuxerOutput.of(out)).build()
+    val muxer = Mp4Muxer.Builder(InBigPieces(SeekableMuxerOutput.of(out))).build()
     var finished = false
     try {
       var videoTrack = -1
@@ -99,5 +108,56 @@ internal class Reattacher(
       // Closing writes the index. After a failure the file is thrown away, so its errors don't matter.
       if (finished) muxer.close() else runCatching { muxer.close() }
     }
+  }
+}
+
+/** A film has a million packets. Writing them 4 MB at a time takes seconds, one by one a minute. */
+@OptIn(UnstableApi::class)
+private class InBigPieces(private val out: SeekableMuxerOutput) : SeekableMuxerOutput by out {
+  private val held = ByteBuffer.allocateDirect(4 shl 20)
+  private var start = out.position
+
+  override fun write(src: ByteBuffer): Int {
+    val size = src.remaining()
+    if (size > held.remaining()) flush()
+    if (size > held.capacity()) {
+      while (src.hasRemaining()) out.write(src)
+      start += size
+    } else {
+      held.put(src)
+    }
+    return size
+  }
+
+  override fun getPosition() = start + held.position()
+
+  override fun setPosition(position: Long) {
+    if (position == getPosition()) return
+    flush()
+    out.position = position
+    start = position
+  }
+
+  override fun getSize(): Long {
+    flush()
+    return out.size
+  }
+
+  override fun truncate(size: Long) {
+    flush()
+    out.truncate(size)
+    start = out.position
+  }
+
+  override fun close() {
+    flush()
+    out.close()
+  }
+
+  private fun flush() {
+    held.flip()
+    start += held.remaining()
+    while (held.hasRemaining()) out.write(held)
+    held.clear()
   }
 }

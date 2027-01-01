@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 
@@ -21,7 +22,7 @@ internal data class MediaDetails(
   val audioPlayable: Boolean,
 )
 
-internal data class SavedCopy(val uri: Uri, val name: String, val folder: String)
+internal data class SavedCopy(val uri: Uri, val name: String, val folder: String, val tookMs: Long = 0)
 
 internal object MediaFiles {
   fun inspect(context: Context, uri: Uri): MediaDetails {
@@ -102,8 +103,9 @@ internal object MediaFiles {
   /**
    * Makes a file in the phone's own Movies or Music folder and lets [write] fill it in place, so
    * a big video is written once, not twice. Nothing else sees the file until it is complete.
+   * [write] returns the shape of the picture's pixels, 1 for square.
    */
-  fun create(context: Context, name: String, isVideo: Boolean, write: (FileOutputStream) -> Unit): SavedCopy {
+  fun create(context: Context, name: String, isVideo: Boolean, write: (FileOutputStream) -> Float): SavedCopy {
     val parent = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_MUSIC
     val folder = "$parent/Nivant"
     val collection = if (isVideo) {
@@ -122,8 +124,13 @@ internal object MediaFiles {
       },
     ) ?: throw IOException("The media library refused the new file")
     try {
-      val file = resolver.openFileDescriptor(target, "rw") ?: throw IOException("The new file can't be written")
-      file.use { FileOutputStream(it.fileDescriptor).use(write) }
+      fun open() = resolver.openFileDescriptor(target, "rw") ?: throw IOException("The new file can't be written")
+      val shape = open().use { FileOutputStream(it.fileDescriptor).use(write) }
+      if (!PixelShape.isSquare(shape)) {
+        open().use {
+          PixelShape.write(FileInputStream(it.fileDescriptor).channel, FileOutputStream(it.fileDescriptor).channel, shape)
+        }
+      }
       resolver.update(
         target,
         ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },

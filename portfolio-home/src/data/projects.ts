@@ -93,7 +93,7 @@ export const projects: Project[] = [
     points: [
       'An AI speech-enhancement model (DPDFNet, 48 kHz) separates voice from everything else on the phone, with a noise removal slider, up to 12 dB of voice boost and an Original/Cleaned toggle',
       'Works on files of any length by streaming audio in small pieces, built after Samsung\'s Audio Eraser option did not appear for a long video but did for a trimmed piece of it',
-      'Saving takes the sound out, cleans up to six parts of it at once and puts it back beside the original video track, which is never re-encoded; it goes on with the screen off',
+      'Saving takes the sound out, cleans several parts of it at once and puts it back beside the original video track, which is never re-encoded; it goes on with the screen off',
       'Fully offline: the model is in the APK, the app has no INTERNET permission, and CI fails if the built APK ever asks for it',
       'In one test clip of real speech and real noise mixed at 5 dB, the signal-to-distortion ratio went from 5.0 dB to 16.4 dB',
     ],

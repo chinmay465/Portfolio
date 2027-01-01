@@ -52,7 +52,9 @@ export function ExportPanel({ s, exporter }: { s: Strings; exporter: Exporter })
       <View style={[styles.card, styles.done]} accessibilityLiveRegion="polite">
         <Text style={styles.title}>✓ {s.saved}</Text>
         <Text style={styles.name}>{state.name}</Text>
-        <Text style={styles.help}>{s.savedTo(state.folder)}</Text>
+        <Text style={styles.help}>
+          {s.savedTo(state.folder)} · {s.took(Math.floor(state.seconds / 60), Math.round(state.seconds % 60))}
+        </Text>
         {stuck === uri && <Text style={styles.warn}>{s.cantOpen}</Text>}
         <View style={styles.row}>
           <Button label={s.open} onPress={use((u) => NivantAudio.openSaved(u))} />
@@ -70,6 +72,12 @@ export function ExportPanel({ s, exporter }: { s: Strings; exporter: Exporter })
         {state.name}
       </Text>
       <Text style={styles.warn}>{s.errors[state.code] ?? s.errors.failed}</Text>
+      {/* For a screenshot: what exactly went wrong. */}
+      {!!state.detail && (
+        <Text style={styles.detail} selectable>
+          {state.detail}
+        </Text>
+      )}
       <Button label={s.dismiss} onPress={exporter.dismiss} kind="secondary" />
     </View>
   );
@@ -83,6 +91,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 15, color: colors.ink },
   help: { fontSize: 14, lineHeight: 20, color: colors.muted },
   warn: { fontSize: 14, lineHeight: 20, color: colors.danger },
+  detail: { fontSize: 12, lineHeight: 17, color: colors.muted },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   track: { flex: 1, height: 10, borderRadius: 5, backgroundColor: colors.line, overflow: 'hidden' },
   fill: { height: 10, backgroundColor: colors.accent },

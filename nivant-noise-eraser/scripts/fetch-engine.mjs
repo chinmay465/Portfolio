@@ -17,6 +17,12 @@ const MODEL = {
   url: `${RELEASES}/speech-enhancement-models/dpdfnet2_48khz_hr.onnx`,
   sha256: '0b399f8a58dc4d70d8cd97541f5c39869406145193b957d00a03b66070944928',
 };
+// DeepFilterNet3, the fast model for long files. Pinned to a commit.
+const FAST = {
+  url: 'https://raw.githubusercontent.com/Rikorose/DeepFilterNet/7b14b895fe7fc42cab72b4a4c1e49c982bd6404b/models/DeepFilterNet3_onnx.tar.gz',
+  sha256: 'c94d91f70911001c946e0fabb4aa9adc37045f45a03b56008cb0c8244cb63616',
+};
+const FAST_FILES = ['enc.onnx', 'erb_dec.onnx', 'df_dec.onnx'];
 // arm64-v8a is every phone this app supports; pass --abi=x86_64 for an emulator build.
 const abis = process.argv
   .filter((a) => a.startsWith('--abi='))
@@ -27,7 +33,9 @@ const android = fileURLToPath(new URL('../modules/nivant-audio/android/', import
 const jniRoot = join(android, 'src/main/jniLibs');
 const jar = join(android, 'libs/sherpa-onnx.jar');
 const model = join(android, 'src/main/assets/dpdfnet2_48khz_hr.onnx');
-const LIBS = ['libonnxruntime.so', 'libsherpa-onnx-jni.so'];
+const fast = join(android, 'src/main/assets/deepfilternet3');
+// ONNX Runtime itself comes from Gradle, see build.gradle.
+const LIBS = ['libsherpa-onnx-jni.so'];
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -47,6 +55,13 @@ if (!existsSync(model) || sha(readFileSync(model)) !== MODEL.sha256) {
 
 const tmp = mkdtempSync(join(tmpdir(), 'nivant-'));
 try {
+  if (!FAST_FILES.every((f) => existsSync(join(fast, f)))) {
+    const archive = join(tmp, 'fast.tar.gz');
+    writeFileSync(archive, await download(FAST));
+    execFileSync('tar', ['xzf', archive, '-C', tmp]);
+    mkdirSync(fast, { recursive: true });
+    for (const f of FAST_FILES) copyFileSync(join(tmp, 'tmp/export', f), join(fast, f));
+  }
   const aar = join(tmp, 'engine.aar');
   writeFileSync(aar, await download(AAR));
   execFileSync('unzip', ['-q', aar, 'classes.jar', ...abis.map((a) => `jni/${a}/*`), '-d', tmp]);
