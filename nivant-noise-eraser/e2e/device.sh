@@ -69,6 +69,8 @@ in_front() { # the app must still be running and on top
 adb logcat -c
 adb logcat -b crash -c
 adb shell settings put global hide_error_dialogs 1
+# The "Viewing full screen" tip, shown once per phone, would cover the button to leave it.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell am start -W -n $PKG/.MainActivity
 sleep 6
 shot 01-home
@@ -98,7 +100,6 @@ adb shell uiautomator dump /sdcard/ui.xml > /dev/null
 adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null
 screen_text | grep -qE "1:(2[5-9]|3[0-5]) / 3:00" || { echo "Seeking didn't reach the middle"; exit 1; }
 
-echo "== after seeking"; screen_text
 landscape() { adb shell dumpsys window | grep -m1 mCurrentRotation | grep -qE "ROTATION_(90|270)"; }
 tap "Full screen"
 sleep 4
