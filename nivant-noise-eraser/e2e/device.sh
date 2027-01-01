@@ -111,6 +111,10 @@ turned() {
     sleep 1
   done
   echo "The screen isn't in $1 after: $2"
+  adb shell dumpsys window | grep -E "mCurrentRotation|mLastOrientation|mRotation=|ccelerometer" | head -8 || true
+  adb shell dumpsys activity activities | grep -iE "requestedOrientation|mLastReportedRequested" | head -4 || true
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null || true
+  adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null || true
   exit 1
 }
 tap "Full screen"
