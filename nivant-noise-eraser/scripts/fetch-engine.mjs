@@ -34,8 +34,14 @@ const jniRoot = join(android, 'src/main/jniLibs');
 const jar = join(android, 'libs/sherpa-onnx.jar');
 const model = join(android, 'src/main/assets/dpdfnet2_48khz_hr.onnx');
 const fast = join(android, 'src/main/assets/deepfilternet3');
-// ONNX Runtime itself comes from Gradle, see build.gradle.
-const LIBS = ['libsherpa-onnx-jni.so'];
+const LIBS = ['libonnxruntime.so', 'libsherpa-onnx-jni.so'];
+// The C headers of the ONNX Runtime version inside the library above, for cpp/deepfilternet.c.
+const HEADERS = {
+  'onnxruntime_c_api.h': 'b69a133143c0da61782b2b02cc8a620d21ac139231fd211719776d10385135c1',
+  'onnxruntime_ep_c_api.h': 'db86df0f846b8d3bdbf429a5c76c5805293196575ca3c475878612591cd18e51',
+  'onnxruntime_error_code.h': '5ce3b054e798eced8d14f5b86e98692fd33470463f96194ce0700a2d53dd8721',
+};
+const headers = join(android, 'src/main/cpp/onnxruntime');
 
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -51,6 +57,12 @@ if (!existsSync(model) || sha(readFileSync(model)) !== MODEL.sha256) {
   const bytes = await download(MODEL);
   mkdirSync(join(model, '..'), { recursive: true });
   writeFileSync(model, bytes);
+}
+
+mkdirSync(headers, { recursive: true });
+for (const [name, sha256] of Object.entries(HEADERS)) {
+  const url = `https://raw.githubusercontent.com/microsoft/onnxruntime/v1.28.2/include/onnxruntime/core/session/${name}`;
+  writeFileSync(join(headers, name), await download({ url, sha256 }));
 }
 
 const tmp = mkdtempSync(join(tmpdir(), 'nivant-'));
