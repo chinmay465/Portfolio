@@ -398,8 +398,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: End-to-end screens
         run: |
-          python3 -m http.server 4330 -d dist > /tmp/serve.log 2>&1 &
-          for i in $(seq 1 20); do curl -fs localhost:4330/ > /dev/null && break; sleep 1; done
+          python3 -m http.server 4320 -d dist > /tmp/serve.log 2>&1 &
+          for i in $(seq 1 20); do curl -fs localhost:4320/ > /dev/null && break; sleep 1; done
           npm run test:e2e
       - name: Upload screens
         if: always()
