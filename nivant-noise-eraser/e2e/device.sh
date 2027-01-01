@@ -20,7 +20,9 @@ finish() {
   if [ "$code" != 0 ]; then
     echo "--- on screen"; screen_text
     echo "--- app log"
-    grep -E "ReactNativeJS|AndroidRuntime|sherpa|ExoPlayer|Transformer|nivant|MediaCodec.*rror" "$OUT/logcat.txt" | tail -80 | cut -c1-300
+    grep -E "ReactNativeJS|sherpa|ExoPlayer|Transformer|nivant" "$OUT/logcat.txt" | tail -60 | cut -c1-300 || true
+    echo "--- crashes"
+    adb logcat -b crash -d | head -120 | cut -c1-300
   fi
 }
 trap finish EXIT
@@ -56,14 +58,22 @@ tap() { # tap the first element whose text or description contains $1, waiting u
   return 1
 }
 
+in_front() { # the app must still be running and on top
+  adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | grep -q "$PKG" ||
+    { echo "The app is not in front after: $1"; exit 1; }
+}
+
 adb logcat -c
+adb logcat -b crash -c
 adb shell am start -W -n $PKG/.MainActivity
 sleep 6
 shot 01-home
+in_front home
 adb shell am start -W -a android.intent.action.VIEW -n $PKG/.MainActivity --grant-read-uri-permission \
   -d "content://media/external/video/media/$ID" -t video/x-matroska
 sleep 12
 shot 02-playing
+in_front playing
 adb shell dumpsys media.audio_flinger | grep -i "$PKG" | head -3 || true
 
 # The screen can only be read while nothing moves, so pause: one tap shows the player's
