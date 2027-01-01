@@ -49,7 +49,7 @@ the built APK in CI and fails the build if network access ever appears.
     npx expo run:android
 
 `npm test`, `npm run lint` and `npm run typecheck` cover the screens; `npm run build` makes a web
-preview with a stand-in for the engine. `./gradlew :nivant-audio:testReleaseUnitTest` tests the
+preview with a stand-in for the engine. `./gradlew :nivant-audio:testDebugUnitTest` tests the
 mixer. `e2e/device.sh <apk>` saves a cleaned three-minute video on an emulator and checks it.
 
 ## Credits

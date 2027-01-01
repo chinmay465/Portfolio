@@ -7,7 +7,23 @@ PKG=com.chinmay465.nivant
 OUT=e2e/device
 mkdir -p "$OUT"
 shot() { adb exec-out screencap -p > "$OUT/$1.png" || true; }
-trap 'shot 99-last; adb logcat -d > "$OUT/logcat.txt" || true' EXIT
+screen_text() {
+  python3 - "$OUT/ui.xml" <<'PY' || echo "(no readable screen)"
+import sys, xml.etree.ElementTree as ET
+print(" | ".join(t for n in ET.parse(sys.argv[1]).iter("node") for t in [n.get("text") or n.get("content-desc")] if t))
+PY
+}
+finish() {
+  code=$?
+  shot 99-last
+  adb logcat -d > "$OUT/logcat.txt" || true
+  if [ "$code" != 0 ]; then
+    echo "--- on screen"; screen_text
+    echo "--- app log"
+    grep -E "ReactNativeJS|AndroidRuntime|sherpa|ExoPlayer|Transformer|nivant|MediaCodec.*rror" "$OUT/logcat.txt" | tail -80 | cut -c1-300
+  fi
+}
+trap finish EXIT
 
 # Real speech in real noise, looped to three minutes, 44.1 kHz so resampling is tested too.
 curl -fsSL -o "$OUT/speech.wav" \
@@ -26,7 +42,8 @@ echo "Media id: $ID"
 
 tap() { # tap the first element whose text or description contains $1, waiting up to $2 seconds
   for _ in $(seq 1 "${2:-30}"); do
-    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+    adb shell rm -f /sdcard/ui.xml
+    LAST_DUMP=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1 || true)
     adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null 2>&1 || true
     if XY=$(python3 e2e/find_node.py "$OUT/ui.xml" "$1"); then
       # shellcheck disable=SC2086
@@ -35,7 +52,7 @@ tap() { # tap the first element whose text or description contains $1, waiting u
     fi
     sleep 1
   done
-  echo "Never saw: $1"
+  echo "Never saw: $1 (last screen read: $LAST_DUMP)"
   return 1
 }
 
@@ -49,6 +66,13 @@ sleep 12
 shot 02-playing
 adb shell dumpsys media.audio_flinger | grep -i "$PKG" | head -3 || true
 
+# The screen can only be read while nothing moves, so pause: one tap shows the player's
+# controls, the next presses the pause button in the middle.
+adb shell input tap 540 520
+sleep 1
+adb shell input tap 540 520
+sleep 6
+shot 02-paused
 tap "Save cleaned copy"
 sleep 5
 shot 03-saving

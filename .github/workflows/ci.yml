@@ -434,7 +434,7 @@ jobs:
       - run: npx expo prebuild --platform android --no-install
       - name: Test the mixer and build the APK
         working-directory: nivant-noise-eraser/android
-        run: ./gradlew :nivant-audio:testReleaseUnitTest :app:assembleRelease --no-daemon
+        run: ./gradlew :nivant-audio:testDebugUnitTest :app:assembleRelease --no-daemon
       - name: Privacy check (no network permission)
         run: scripts/privacy-check.sh android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
