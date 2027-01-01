@@ -6,7 +6,6 @@ jobs:
   # The installable app, signed with the debug key from Expo's template so each build installs
   # over the last one. Fails if the APK could go online.
   nivant-apk:
-    needs: nivant-device
     runs-on: ubuntu-latest
     defaults:
       run:
