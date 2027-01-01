@@ -62,7 +62,8 @@ tap() { # tap the first element whose text or description contains $1, waiting u
 }
 
 in_front() { # the app must still be running and on top
-  adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | grep -q "$PKG" ||
+  TOP=$(adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" || true)
+  grep -q "$PKG" <<< "$TOP" ||
     { echo "The app is not in front after: $1"; exit 1; }
 }
 
@@ -88,7 +89,8 @@ sleep 3
 adb shell am start -W -n $PKG/.MainActivity
 sleep 5
 in_front "coming back"
-adb shell dumpsys audio | grep "AudioPlaybackConfiguration.*CONTENT_TYPE_MOVIE" | grep -q "state:paused" ||
+PLAYERS=$(adb shell dumpsys audio | grep "AudioPlaybackConfiguration.*CONTENT_TYPE_MOVIE" || true)
+grep -q "state:paused" <<< "$PLAYERS" ||
   { echo "Leaving the app didn't pause the video"; exit 1; }
 shot 02-paused
 
@@ -98,16 +100,26 @@ sleep 3
 shot 03-seeked
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null
 adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null
-screen_text | grep -qE "1:(2[5-9]|3[0-5]) / 3:00" || { echo "Seeking didn't reach the middle"; exit 1; }
+SCREEN=$(screen_text)
+grep -qE "1:(2[5-9]|3[0-5]) / 3:00" <<< "$SCREEN" || { echo "Seeking didn't reach the middle"; exit 1; }
 
-landscape() { adb shell dumpsys window | grep -m1 mCurrentRotation | grep -qE "ROTATION_(90|270)"; }
+# Waits up to 20 s for the screen to be "land" or "port".
+turned() {
+  for _ in $(seq 1 20); do
+    NOW=$(adb shell dumpsys window | grep mFullConfiguration || true)
+    if grep -q " $1 " <<< "$NOW"; then return 0; fi
+    sleep 1
+  done
+  echo "The screen isn't in $1 after: $2"
+  exit 1
+}
 tap "Full screen"
-sleep 4
+turned land "Full screen"
+sleep 2
 shot 04-fullscreen
-landscape || { echo "Full screen didn't turn the screen"; adb shell dumpsys window | grep -i rotation= | head; exit 1; }
 tap "Leave full screen"
-sleep 4
-if landscape; then echo "Still in landscape after leaving full screen"; exit 1; fi
+turned port "Leave full screen"
+sleep 2
 
 tap "Save cleaned copy"
 sleep 5
@@ -120,7 +132,8 @@ for _ in $(seq 1 300); do
   SAVED=$(adb shell content query --uri content://media/external/video/media --projection _display_name:is_pending |
     grep 'Nivant' | grep 'is_pending=0' || true)
   [ -n "$SAVED" ] && break
-  if adb logcat -d | grep -qE "FATAL EXCEPTION|NivantExport: Save failed"; then echo "The save failed"; break; fi
+  LOG=$(adb logcat -d | grep -E "FATAL EXCEPTION|NivantExport: Save failed" || true)
+  if [ -n "$LOG" ]; then echo "The save failed"; break; fi
   sleep 2
 done
 [ -n "$SAVED" ] || { echo "No saved copy"; adb logcat -d | grep -E "NivantExport|MediaExtractorCompat|AndroidRuntime:.*(at |Exc)" | tail -60; exit 1; }
