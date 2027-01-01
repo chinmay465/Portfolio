@@ -103,26 +103,23 @@ adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null
 SCREEN=$(screen_text)
 grep -qE "1:(2[5-9]|3[0-5]) / 3:00" <<< "$SCREEN" || { echo "Seeking didn't reach the middle"; exit 1; }
 
-# Waits up to 20 s for the screen to be "land" or "port".
-turned() {
-  for _ in $(seq 1 20); do
-    NOW=$(adb shell dumpsys window | grep mFullConfiguration || true)
-    if grep -q " $1 " <<< "$NOW"; then return 0; fi
+# Waits until the app fills a screen of this size, e.g. 2400,1080 for landscape.
+fills() {
+  for _ in $(seq 1 15); do
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+    adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null 2>&1 || true
+    if grep -qE "package=\"$PKG\"[^>]*bounds=\"\[0,0\]\[$1\]\"" "$OUT/ui.xml"; then return 0; fi
     sleep 1
   done
-  echo "The screen isn't in $1 after: $2"
-  adb shell dumpsys window | grep -E "mCurrentRotation|mLastOrientation|mRotation=|ccelerometer" | head -8 || true
-  adb shell dumpsys activity activities | grep -iE "requestedOrientation|mLastReportedRequested" | head -4 || true
-  adb shell uiautomator dump /sdcard/ui.xml > /dev/null || true
-  adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null || true
+  echo "The app doesn't fill $1 after: $2"
   exit 1
 }
 tap "Full screen"
-turned land "Full screen"
+fills 2400,1080 "Full screen"
 sleep 2
 shot 04-fullscreen
 tap "Leave full screen"
-turned port "Leave full screen"
+fills 1080,2400 "Leave full screen"
 sleep 2
 
 tap "Save cleaned copy"
