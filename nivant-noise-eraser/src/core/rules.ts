@@ -2,9 +2,9 @@ import type { CleanSettings, MediaInfo } from '../../modules/nivant-audio/src/ty
 
 export type SaveBlocker = 'no-audio' | 'unplayable' | 'original' | 'no-space';
 
-/** The copy exists twice for a moment: in the cache and in the media library. Same sum as ExportService. */
+/** Room for the one copy being written, and some to spare. Same sum as ExportService. */
 export function spaceNeeded(sizeBytes: number): number {
-  return 2 * sizeBytes + 200 * 1024 * 1024;
+  return sizeBytes + 200 * 1024 * 1024;
 }
 
 export function saveBlocker(info: MediaInfo, settings: CleanSettings): SaveBlocker | null {

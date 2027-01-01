@@ -1,4 +1,5 @@
-"""The saved copy must have the same picture, the same length and clearly less noise."""
+"""The saved copy must hold the original's picture packet for packet, and its sound in sync, the
+same length and with clearly less noise."""
 import array
 import json
 import math
@@ -17,7 +18,30 @@ def probe(path):
 
 
 def picture(path):
-    return run("ffmpeg", "-v", "error", "-i", path, "-map", "0:v:0", "-f", "md5", "-").strip()
+    """The compressed picture itself, not decoded: any re-encoding would change it."""
+    return run("ffmpeg", "-v", "error", "-i", path, "-map", "0:v:0", "-c", "copy", "-bsf:v", "h264_mp4toannexb",
+               "-f", "h264", "-")
+
+
+def frame_times(path):
+    out = run("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time", "-of", "csv=p=0", path)
+    return [float(t.split(",")[0]) for t in out.decode().split()]
+
+
+def sound(path, at, seconds):
+    raw = run("ffmpeg", "-v", "error", "-i", path, "-ss", str(at), "-t", str(seconds), "-map", "0:a:0", "-ac", "1",
+              "-ar", "8000", "-f", "s16le", "-")
+    return array.array("h", raw)
+
+
+def lag_ms(original, copy, at):
+    """How late the copy's sound is, from the shift at which the two match best."""
+    reach = 800
+    a = sound(original, at, 2)
+    b = sound(copy, at, 2)
+    span = range(reach, min(len(a), len(b)) - reach, 2)
+    best = max(range(-reach, reach + 1, 4), key=lambda d: sum(a[i] * b[i + d] for i in span))
+    return max(range(best - 4, best + 5), key=lambda d: sum(a[i] * b[i + d] for i in span)) / 8
 
 
 def levels(path):
@@ -33,11 +57,19 @@ def levels(path):
 
 a, b = probe(original), probe(copy)
 seconds = [float(p["format"]["duration"]) for p in (a, b)]
-sound = next(s for s in b["streams"] if s["codec_type"] == "audio")
-print("duration", seconds, "| sound", sound["codec_name"], sound["sample_rate"], sound["channels"])
+track = next(s for s in b["streams"] if s["codec_type"] == "audio")
+print("duration", seconds, "| sound", track["codec_name"], track["sample_rate"], track["channels"])
 assert abs(seconds[0] - seconds[1]) < 0.3, "length changed"
-assert (sound["codec_name"], sound["channels"]) == ("aac", 2)
-assert picture(original) == picture(copy), "the picture changed"
+assert (track["codec_name"], track["channels"]) == ("aac", 2)
+one, two = picture(original), picture(copy)
+print("picture bytes", len(one), len(two))
+assert one == two, "the picture changed"
+times = [frame_times(p) for p in (original, copy)]
+assert len(times[0]) == len(times[1])
+drift = max(abs(x - y) for x, y in zip(*times))
+lags = [lag_ms(original, copy, at) for at in (5, 90, 170)]
+print(f"frame times differ by at most {drift * 1000:.1f} ms | sound late by {lags} ms at 5, 90, 170 s")
+assert drift < 0.06 and all(abs(lag) < 25 for lag in lags), "sound and picture drifted apart"
 
 before, after = levels(original), levels(copy)
 quiet = [x[len(x) // 10] for x in (before, after)]

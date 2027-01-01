@@ -3,14 +3,16 @@ package com.chinmay465.nivant.audio
 import android.content.ContentValues
 import android.content.Context
 import android.media.MediaCodecList
-import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import java.io.File
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.inspector.MediaExtractorCompat
+import java.io.FileOutputStream
 import java.io.IOException
 
 internal data class MediaDetails(
@@ -24,6 +26,7 @@ internal data class MediaDetails(
 
 internal data class SavedCopy(val uri: Uri, val name: String, val folder: String)
 
+@OptIn(UnstableApi::class)
 internal object MediaFiles {
   fun inspect(context: Context, uri: Uri): MediaDetails {
     val (name, size) = nameAndSize(context, uri)
@@ -31,7 +34,7 @@ internal object MediaFiles {
     var audioMime: String? = null
     var audioPlayable = false
     var durationUs = -1L
-    val extractor = MediaExtractor()
+    val extractor = MediaExtractorCompat(context)
     try {
       extractor.setDataSource(context, uri, null)
       for (i in 0 until extractor.trackCount) {
@@ -103,15 +106,11 @@ internal object MediaFiles {
     return "$base (Nivant).$extension"
   }
 
-  /** Copies a finished export into the phone's own Movies or Music folder. */
-  fun publish(
-    context: Context,
-    file: File,
-    name: String,
-    isVideo: Boolean,
-    onProgress: (Float) -> Unit,
-    isCancelled: () -> Boolean,
-  ): SavedCopy {
+  /**
+   * Makes a file in the phone's own Movies or Music folder and lets [write] fill it in place, so
+   * a big video is written once, not twice. Nothing else sees the file until it is complete.
+   */
+  fun create(context: Context, name: String, isVideo: Boolean, write: (FileOutputStream) -> Unit): SavedCopy {
     val parent = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_MUSIC
     val folder = "$parent/Nivant"
     val collection = if (isVideo) {
@@ -130,22 +129,8 @@ internal object MediaFiles {
       },
     ) ?: throw IOException("The media library refused the new file")
     try {
-      val total = file.length().coerceAtLeast(1)
-      resolver.openOutputStream(target).use { out ->
-        if (out == null) throw IOException("The new file can't be written")
-        file.inputStream().use { input ->
-          val buffer = ByteArray(1 shl 20)
-          var copied = 0L
-          while (true) {
-            if (isCancelled()) throw InterruptedException("cancelled")
-            val n = input.read(buffer)
-            if (n < 0) break
-            out.write(buffer, 0, n)
-            copied += n
-            onProgress(copied.toFloat() / total)
-          }
-        }
-      }
+      val file = resolver.openFileDescriptor(target, "rw") ?: throw IOException("The new file can't be written")
+      file.use { FileOutputStream(it.fileDescriptor).use(write) }
       resolver.update(
         target,
         ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
@@ -157,7 +142,6 @@ internal object MediaFiles {
       throw e
     }
     // Android may have added "(1)" to keep an older copy.
-    val savedName = nameAndSize(context, target).first
-    return SavedCopy(target, savedName, folder)
+    return SavedCopy(target, nameAndSize(context, target).first, folder)
   }
 }

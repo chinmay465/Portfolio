@@ -20,7 +20,7 @@ finish() {
   if [ "$code" != 0 ]; then
     echo "--- on screen"; screen_text 2> /dev/null
     echo "--- app log"
-    grep -E " (ReactNativeJS|ExoPlayerImpl|Transformer|MediaCodec|ExportService|TransformerInternal|CCodec) *:" "$OUT/logcat.txt" | tail -40 | cut -c1-300 || true
+    grep -E " (ReactNativeJS|ExoPlayerImpl|NivantExport) *:" "$OUT/logcat.txt" | tail -40 | cut -c1-300 || true
     echo "--- crashes"
     adb logcat -b crash -d | head -120 | cut -c1-300
   fi
@@ -30,8 +30,9 @@ trap finish EXIT
 # Real speech in real noise, looped to three minutes, 44.1 kHz so resampling is tested too.
 curl -fsSL -o "$OUT/speech.wav" \
   https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/speech_with_noise.wav
+# The picture has B-frames, as most videos do.
 ffmpeg -v error -y -f lavfi -i testsrc2=s=640x360:r=25 -stream_loop -1 -i "$OUT/speech.wav" -t 180 \
-  -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -ar 44100 -ac 2 "$OUT/long.mkv"
+  -c:v libx264 -preset veryfast -bf 2 -pix_fmt yuv420p -c:a aac -ar 44100 -ac 2 "$OUT/long.mkv"
 
 adb install -r "$APK"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
@@ -85,14 +86,28 @@ sleep 5
 in_front "coming back"
 adb shell dumpsys audio | grep "AudioPlaybackConfiguration.*CONTENT_TYPE_MOVIE" | grep -q "state:paused" ||
   { echo "Leaving the app didn't pause the video"; exit 1; }
-# The screen can only be read once nothing on it changes, and the player's controls refresh every
-# second. A tap on the corner of the video hides them.
-adb shell input tap 150 420
-sleep 2
 shot 02-paused
+
+# The seek bar, tapped in its middle, goes to the middle of the three minutes.
+tap "Position in video"
+sleep 3
+shot 03-seeked
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null
+adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null
+screen_text | tee /dev/stderr | grep -qE "1:(2[5-9]|3[0-5])" || { echo "Seeking didn't reach the middle"; exit 1; }
+
+landscape() { adb shell dumpsys window | grep -m1 mCurrentRotation | grep -qE "ROTATION_(90|270)"; }
+tap "Full screen"
+sleep 4
+shot 04-fullscreen
+landscape || { echo "Full screen didn't turn the screen"; adb shell dumpsys window | grep -i rotation= | head; exit 1; }
+tap "Leave full screen"
+sleep 4
+if landscape; then echo "Still in landscape after leaving full screen"; exit 1; fi
+
 tap "Save cleaned copy"
 sleep 5
-shot 03-saving
+shot 05-saving
 # Saving has to go on without the app in front.
 adb shell input keyevent KEYCODE_HOME
 
@@ -107,8 +122,9 @@ done
 [ -n "$SAVED" ] || { echo "No saved copy"; adb logcat -d | tail -200; exit 1; }
 adb shell am start -W -n $PKG/.MainActivity
 sleep 3
-shot 04-saved
+shot 06-saved
 
+adb logcat -d -s NivantExport
 adb pull "/sdcard/Movies/Nivant/long (Nivant).mp4" "$OUT/copy.mp4"
 python3 e2e/check_copy.py "$OUT/long.mkv" "$OUT/copy.mp4"
 if adb logcat -d | grep -A20 "FATAL EXCEPTION"; then exit 1; fi

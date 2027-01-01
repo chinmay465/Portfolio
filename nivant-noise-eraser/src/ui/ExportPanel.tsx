@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { NivantAudio } from '../../modules/nivant-audio';
+import { timeLeft } from '../core/player';
 import { Button } from './Button';
 import type { Strings } from './i18n';
 import { colors, radius } from './theme';
@@ -14,6 +15,7 @@ export function ExportPanel({ s, exporter }: { s: Strings; exporter: Exporter })
 
   if (state.status === 'running') {
     const percent = Math.round(state.progress * 100);
+    const left = timeLeft(state.secondsLeft);
     return (
       <View style={styles.card}>
         <Text style={styles.title}>{s.saving}</Text>
@@ -31,7 +33,10 @@ export function ExportPanel({ s, exporter }: { s: Strings; exporter: Exporter })
           </View>
           <Text style={styles.percent}>{percent}%</Text>
         </View>
-        <Text style={styles.help}>{s.canLeave}</Text>
+        <Text style={styles.name}>
+          {left.kind === 'about' ? s.timeLeft(left.hours, left.minutes) : left.kind === 'soon' ? s.underAMinute : s.timeUnknown}
+        </Text>
+        <Text style={styles.help}>{s.background}</Text>
         <Button label={s.cancel} onPress={exporter.cancel} kind="secondary" />
       </View>
     );

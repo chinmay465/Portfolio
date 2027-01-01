@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { NivantPlayerView, type CleanSettings } from '../../modules/nivant-audio';
+import type { CleanSettings } from '../../modules/nivant-audio';
 import { formatBytes, formatDuration } from '../core/format';
 import { saveBlocker, spaceNeeded } from '../core/rules';
 import { Button } from './Button';
@@ -11,12 +11,15 @@ import type { Strings } from './i18n';
 import { colors } from './theme';
 import type { Exporter } from './useExport';
 import type { Media } from './useMedia';
+import { VideoPlayer, type VideoPlayerHandle } from './VideoPlayer';
 
 interface Props {
   s: Strings;
   media: Media;
-  /** Landscape on a phone: the video alone. */
+  /** The video alone: landscape on a phone, or the full-screen button. */
   full: boolean;
+  fullPressed: boolean;
+  onFullscreen: () => void;
   settings: CleanSettings;
   onChange: (patch: Partial<CleanSettings>) => void;
   exporter: Exporter;
@@ -25,9 +28,9 @@ interface Props {
   onLang: () => void;
 }
 
-export function PlayerScreen({ s, media, full, settings, onChange, exporter, onBack, onOpen, onLang }: Props) {
+export function PlayerScreen({ s, media, full, fullPressed, onFullscreen, settings, onChange, exporter, onBack, onOpen, onLang }: Props) {
   const [dragging, setDragging] = useState(false);
-  const [broken, setBroken] = useState<string | null>(null);
+  const player = useRef<VideoPlayerHandle>(null);
   const header = (
     <Header title={s.appName} back={{ label: s.back, onPress: onBack }} actions={[{ label: s.langToggle, onPress: onLang }]} />
   );
@@ -59,15 +62,26 @@ export function PlayerScreen({ s, media, full, settings, onChange, exporter, onB
     .filter(Boolean)
     .join(' · ');
 
+  const save = () => {
+    // Saving is faster with the player idle.
+    player.current?.pause();
+    exporter.start(uri, info.name, settings, player.current?.audioTrack() ?? 0);
+  };
+
   // Rotation must only restyle: moving the player in the tree would restart playback.
   return (
     <View style={styles.root}>
       {!full && header}
-      <NivantPlayerView
+      <VideoPlayer
+        key={uri}
+        ref={player}
+        s={s}
         source={uri}
         settings={settings}
         style={full ? styles.fullVideo : styles.video}
-        onPlayerError={() => setBroken(uri)}
+        full={full}
+        pressed={fullPressed}
+        onFullscreen={onFullscreen}
       />
       {!full && (
         <ScrollView contentContainerStyle={styles.wrap} scrollEnabled={!dragging}>
@@ -77,12 +91,11 @@ export function PlayerScreen({ s, media, full, settings, onChange, exporter, onB
             </Text>
             {!!meta && <Text style={styles.meta}>{meta}</Text>}
           </View>
-          {broken === uri && <Text style={styles.problem}>{s.playError}</Text>}
           <Controls s={s} settings={settings} onChange={onChange} onDragging={setDragging} />
           <ExportPanel s={s} exporter={exporter} />
           {exporter.state.status !== 'running' && (
             <View style={styles.save}>
-              <Button label={s.save} disabled={!!blocker} onPress={() => exporter.start(uri, info.name, settings)} />
+              <Button label={s.save} disabled={!!blocker} onPress={save} />
               {blocker && (
                 <Text style={styles.reason}>
                   {s.blockers[blocker]}

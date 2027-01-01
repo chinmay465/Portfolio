@@ -26,6 +26,10 @@ test('says why it cannot', () => {
   assert.equal(saveBlocker({ ...info, freeBytes: spaceNeeded(1000) - 1 }, DEFAULT_SETTINGS), 'no-space');
 });
 
+test('saving needs the size plus 200 MB', () => {
+  assert.equal(spaceNeeded(1_000_000), 1_000_000 + 200 * 1024 * 1024);
+});
+
 test('opens only files', () => {
   assert.equal(isOpenable('content://media/external/video/1'), true);
   for (const url of [null, '', 'https://example.com/a.mp4', 'nivant://x', 'file:///a.mp4', 'blob:x']) {

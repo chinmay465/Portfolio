@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Stands in for the model: hands back [keep] of the input, late, in uneven pieces. */
-private class FakeEngine(private val keep: Float, private val swallow: Int = 0) : VoiceEngine {
+internal class FakeEngine(private val keep: Float, private val swallow: Int = 0) : VoiceEngine {
   override val latencyFrames = 1920
   private val held = ArrayDeque<Float>()
   private var seen = 0

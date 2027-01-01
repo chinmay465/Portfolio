@@ -15,32 +15,21 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.StatFs
-import androidx.annotation.OptIn
+import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.NotificationCompat
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.audio.AudioProcessor
-import androidx.media3.common.audio.ToInt16PcmAudioProcessor
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.transformer.Composition
-import androidx.media3.transformer.EditedMediaItem
-import androidx.media3.transformer.Effects
-import androidx.media3.transformer.ExportException
-import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.ProgressHolder
-import androidx.media3.transformer.Transformer
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
-/** Saves a cleaned copy. A foreground service, so a long video finishes with the screen off. */
-@OptIn(UnstableApi::class)
+/**
+ * Saves a cleaned copy: takes the sound out, cleans it, and puts it back beside the untouched
+ * picture. A foreground service, so a long video finishes with the screen off.
+ */
 class ExportService : Service() {
   private val main = Handler(Looper.getMainLooper())
-  private var transformer: Transformer? = null
   private var wakeLock: PowerManager.WakeLock? = null
-  private var work: File? = null
   private var cancelled = AtomicBoolean(false)
   private var busy = false
   private var shownPercent = -1
@@ -62,119 +51,89 @@ class ExportService : Service() {
     }
     busy = true
     shownPercent = -1
-    cancelled = AtomicBoolean(false)
+    val stopFlag = AtomicBoolean(false).also { cancelled = it }
     wakeLock = getSystemService(PowerManager::class.java)
       .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nivant:export")
       .apply { acquire(MAX_EXPORT_MS) }
-    ExportCenter.set(ExportState.Running(name, 0f))
+    ExportCenter.set(ExportState.Running(name, 0f, null))
     val levels = CleanLevels(
       enabled = true,
       strength = intent.getFloatExtra(EXTRA_STRENGTH, 80f),
       voiceBoostDb = intent.getFloatExtra(EXTRA_BOOST, 0f),
     )
-    val stopFlag = cancelled
-    thread(name = "nivant-inspect") {
-      val details = try {
-        MediaFiles.inspect(this, uri)
-      } catch (e: Exception) {
-        main.post { if (!stopFlag.get()) fail(name, "unreadable", e) }
-        return@thread
+    val audioTrack = intent.getIntExtra(EXTRA_TRACK, 0)
+    thread(name = "nivant-export") {
+      val result = runCatching { save(uri, name, audioTrack, levels, stopFlag) }
+      main.post {
+        // After a cancel there is nobody to tell.
+        if (!stopFlag.get()) result.fold(::done) { fail(name, codeFor(it), it) }
       }
-      main.post { if (!stopFlag.get()) begin(uri, name, details, levels) }
     }
     return START_NOT_STICKY
   }
 
-  private fun begin(uri: Uri, name: String, details: MediaDetails, levels: CleanLevels) {
-    if (details.audioMime == null) return fail(name, "no-audio", null)
-    if (!details.audioPlayable) return fail(name, "unsupported", null)
-    val folder = File(cacheDir, "export").apply {
-      // Left behind only if the phone killed an earlier export.
-      deleteRecursively()
-      mkdirs()
+  private fun save(
+    uri: Uri,
+    name: String,
+    audioTrack: Int,
+    levels: CleanLevels,
+    stopFlag: AtomicBoolean,
+  ): SavedCopy {
+    val details = try {
+      MediaFiles.inspect(this, uri)
+    } catch (e: Exception) {
+      throw ExportFailure("unreadable", e)
     }
-    // Once for the finished export and once more while it is copied to the media library.
-    val needed = (details.sizeBytes ?: 0L) * 2 + SPARE_BYTES
-    if (StatFs(folder.path).availableBytes < needed) return fail(name, "no-space", null)
+    if (details.audioMime == null) throw ExportFailure("no-audio")
+    if (!details.audioPlayable) throw ExportFailure("unsupported")
+    val exports = File(cacheDir, "export")
+    // Left behind only if the phone killed an earlier export.
+    exports.deleteRecursively()
+    val folder = File(exports, System.nanoTime().toString()).apply { mkdirs() }
+    try {
+      if (StatFs(folder.path).availableBytes < (details.sizeBytes ?: 0L) + SPARE_BYTES) throw ExportFailure("no-space")
+      val hasPicture = details.videoMime != null
+      val progress = Progress(name, details.durationMs ?: 0L, stopFlag)
+      val reattacher = Reattacher(this, stopFlag::get) { progress.at(it, CLEANING_SHARE, 1f) }
+      if (hasPicture) reattacher.checkPicture(uri)
 
-    val isVideo = details.videoMime != null
-    val out = File(folder, if (isVideo) "copy.mp4" else "copy.m4a").also { work = it }
-    val clean = CleanAudioProcessor(assets).also { it.levels = levels }
-    val audio = listOf<AudioProcessor>(ToInt16PcmAudioProcessor()) + CleanAudioProcessor.chain(clean)
-    // No video effects, so the picture is copied as it is instead of being encoded again.
-    val item = EditedMediaItem.Builder(MediaItem.fromUri(uri))
-      .setEffects(Effects(audio, emptyList()))
-      .build()
-    val listener = object : Transformer.Listener {
-      override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-        transformer = null
-        publish(out, name, isVideo)
-      }
-
-      override fun onError(
-        composition: Composition,
-        exportResult: ExportResult,
-        exportException: ExportException,
-      ) {
-        transformer = null
-        fail(name, codeFor(exportException), exportException)
-      }
-    }
-    transformer = Transformer.Builder(this)
-      .setAudioMimeType(MimeTypes.AUDIO_AAC)
-      .setMaxDelayBetweenMuxerSamplesMs(MUXER_PATIENCE_MS)
-      .addListener(listener)
-      .build()
-      .also { it.start(item, out.path) }
-    main.post(object : Runnable {
-      override fun run() {
-        val active = transformer ?: return
-        val holder = ProgressHolder()
-        if (active.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) {
-          report(name, holder.progress / 100f * CLEANING_SHARE)
-        }
-        main.postDelayed(this, 500)
-      }
-    })
-  }
-
-  private fun publish(file: File, name: String, isVideo: Boolean) {
-    val stopFlag = cancelled
-    thread(name = "nivant-save") {
-      try {
-        val copyName = MediaFiles.copyName(name, if (isVideo) "mp4" else "m4a")
-        var last = 0L
-        val copy = MediaFiles.publish(
-          this,
-          file,
-          copyName,
-          isVideo,
-          onProgress = { part ->
-            val now = System.currentTimeMillis()
-            if (now - last > 400) {
-              last = now
-              main.post {
-                if (busy) report(name, CLEANING_SHARE + (1 - CLEANING_SHARE) * part)
-              }
-            }
-          },
-          isCancelled = stopFlag::get,
-        )
-        main.post {
-          ExportCenter.set(ExportState.Done(copy))
-          notifyResult("Saved without the noise", copy.name)
-          stop()
-        }
-      } catch (_: InterruptedException) {
-        // cancel() has already tidied up.
-      } catch (e: Exception) {
-        main.post { if (!stopFlag.get()) fail(name, if (isOutOfSpace(e)) "no-space" else "failed", e) }
-      }
+      val began = SystemClock.elapsedRealtime()
+      val sound = SoundCleaner(this, levels, stopFlag::get) { progress.at(it, 0f, CLEANING_SHARE) }
+        .clean(uri, audioTrack, File(folder, "sound.aac"))
+      val cleaned = SystemClock.elapsedRealtime()
+      val copyName = MediaFiles.copyName(name, if (hasPicture) "mp4" else "m4a")
+      val copy = MediaFiles.create(this, copyName, hasPicture) { reattacher.write(uri, sound, hasPicture, it) }
+      val ended = SystemClock.elapsedRealtime()
+      Log.i(TAG, "Saved ${details.durationMs} ms: cleaned in ${cleaned - began} ms, reattached in ${ended - cleaned} ms")
+      return copy
+    } finally {
+      folder.deleteRecursively()
     }
   }
 
-  private fun report(name: String, progress: Float) {
-    ExportCenter.set(ExportState.Running(name, progress))
+  /** Turns a position in the file into a percentage and a guess at the time left. */
+  private inner class Progress(
+    private val name: String,
+    private val durationMs: Long,
+    private val stopFlag: AtomicBoolean,
+  ) {
+    private val began = SystemClock.elapsedRealtime()
+    private var last = 0L
+
+    fun at(positionUs: Long, from: Float, to: Float) {
+      val now = SystemClock.elapsedRealtime()
+      if (now - last < 500 || durationMs <= 0) return
+      last = now
+      val part = (positionUs / 1000f / durationMs).coerceIn(0f, 1f)
+      val progress = from + (to - from) * part
+      val spent = now - began
+      val left = if (spent > 5_000 && progress > 0.01f) (spent / 1000f * (1 - progress) / progress).toInt() else null
+      main.post { if (!stopFlag.get()) report(name, progress, left) }
+    }
+  }
+
+  private fun report(name: String, progress: Float, secondsLeft: Int?) {
+    ExportCenter.set(ExportState.Running(name, progress, secondsLeft))
     val percent = (progress * 100).toInt()
     if (percent != shownPercent) {
       shownPercent = percent
@@ -189,13 +148,18 @@ class ExportService : Service() {
       return
     }
     cancelled.set(true)
-    transformer?.cancel()
-    transformer = null
     ExportCenter.set(ExportState.Idle)
     stop()
   }
 
+  private fun done(copy: SavedCopy) {
+    ExportCenter.set(ExportState.Done(copy))
+    notifyResult("Saved without the noise", copy.name)
+    stop()
+  }
+
   private fun fail(name: String, code: String, cause: Throwable?) {
+    if (cause != null) Log.w(TAG, "Save failed: $code", cause)
     val detail = generateSequence(cause) { it.cause }.take(4).joinToString(" < ") {
       "${it.javaClass.simpleName}: ${it.message}"
     }
@@ -206,8 +170,6 @@ class ExportService : Service() {
 
   private fun stop() {
     busy = false
-    work?.delete()
-    work = null
     wakeLock?.let { if (it.isHeld) it.release() }
     wakeLock = null
     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -218,24 +180,18 @@ class ExportService : Service() {
   override fun onTimeout(startId: Int, fgsType: Int) {
     val name = (ExportCenter.state as? ExportState.Running)?.name ?: "video"
     cancelled.set(true)
-    transformer?.cancel()
-    transformer = null
     fail(name, "timeout", null)
   }
 
   override fun onDestroy() {
-    transformer?.cancel()
-    transformer = null
+    cancelled.set(true)
     super.onDestroy()
   }
 
-  private fun codeFor(e: ExportException): String = when {
+  private fun codeFor(e: Throwable): String = when {
     isOutOfSpace(e) -> "no-space"
-    e.errorCode == ExportException.ERROR_CODE_IO_FILE_NOT_FOUND ||
-      e.errorCode == ExportException.ERROR_CODE_IO_NO_PERMISSION -> "unreadable"
-    e.errorCode == ExportException.ERROR_CODE_DECODER_INIT_FAILED ||
-      e.errorCode == ExportException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
-      e.errorCode == ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED -> "unsupported"
+    e is ExportFailure -> e.code
+    e is SecurityException || e is java.io.FileNotFoundException -> "unreadable"
     else -> "failed"
   }
 
@@ -286,6 +242,7 @@ class ExportService : Service() {
   }
 
   companion object {
+    private const val TAG = "NivantExport"
     private const val CHANNEL = "export"
     private const val NOTE_RUNNING = 1
     private const val NOTE_RESULT = 2
@@ -293,12 +250,12 @@ class ExportService : Service() {
     private const val EXTRA_NAME = "name"
     private const val EXTRA_STRENGTH = "strength"
     private const val EXTRA_BOOST = "boost"
-    private const val CLEANING_SHARE = 0.96f
+    private const val EXTRA_TRACK = "track"
+    private const val CLEANING_SHARE = 0.92f
     private const val SPARE_BYTES = 200L * 1024 * 1024
-    private const val MUXER_PATIENCE_MS = 120_000L
     private const val MAX_EXPORT_MS = 6L * 60 * 60 * 1000
 
-    internal fun start(context: Context, uri: Uri, name: String, levels: CleanLevels) {
+    internal fun start(context: Context, uri: Uri, name: String, levels: CleanLevels, audioTrack: Int) {
       context.startForegroundService(
         Intent(context, ExportService::class.java)
           .setData(uri)
@@ -306,7 +263,8 @@ class ExportService : Service() {
           .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
           .putExtra(EXTRA_NAME, name)
           .putExtra(EXTRA_STRENGTH, levels.strength)
-          .putExtra(EXTRA_BOOST, levels.voiceBoostDb),
+          .putExtra(EXTRA_BOOST, levels.voiceBoostDb)
+          .putExtra(EXTRA_TRACK, audioTrack),
       )
     }
 

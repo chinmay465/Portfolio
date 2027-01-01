@@ -6,11 +6,14 @@ import com.k2fsa.sherpa.onnx.OfflineSpeechDenoiserModelConfig
 import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiser
 import com.k2fsa.sherpa.onnx.OnlineSpeechDenoiserConfig
 
-/** DPDFNet (48 kHz), run on the phone's own CPU by sherpa-onnx. The model is in the APK. */
+/**
+ * DPDFNet (48 kHz), run on the phone's own CPU by sherpa-onnx. The model is in the APK.
+ * One thread: its steps are so small that a second one only adds waiting.
+ */
 class SherpaVoiceEngine(
   assets: AssetManager?,
   model: String = MODEL,
-  threads: Int = 2,
+  threads: Int = 1,
 ) : VoiceEngine {
   private val denoiser = OnlineSpeechDenoiser(
     assets,

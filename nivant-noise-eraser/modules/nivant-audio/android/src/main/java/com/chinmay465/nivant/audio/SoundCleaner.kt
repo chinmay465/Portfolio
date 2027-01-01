@@ -1,0 +1,332 @@
+package com.chinmay465.nivant.audio
+
+import android.content.Context
+import android.media.AudioFormat as PlatformAudioFormat
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.SonicAudioProcessor
+import androidx.media3.common.util.MediaFormatUtil
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.inspector.MediaExtractorCompat
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.abs
+
+/** Why a save stopped; [code] is one of types.ts's ExportErrorCode. */
+internal class ExportFailure(val code: String, cause: Throwable? = null) : Exception(code, cause)
+
+internal class ExportCancelled : Exception()
+
+/** Cleaned AAC sound in a plain file, one entry in [sizes] per 1024-frame packet. */
+internal class CleanSound(val file: File, val format: Format, val sizes: IntArray, private val firstUs: Long) {
+  fun timeUs(packet: Int) = firstUs + packet * 1024L * 1_000_000 / SherpaVoiceEngine.SAMPLE_RATE
+}
+
+/** Step 1 and 2 of saving: takes the sound out of a file, cleans it and encodes it. */
+@OptIn(UnstableApi::class)
+internal class SoundCleaner(
+  private val context: Context,
+  private val levels: CleanLevels,
+  private val isCancelled: () -> Boolean,
+  private val onPosition: (Long) -> Unit,
+) {
+  fun clean(uri: Uri, audioTrack: Int, out: File): CleanSound {
+    val extractor = MediaExtractorCompat(context)
+    val engine = ParallelVoiceEngine(
+      ParallelVoiceEngine.workersFor(Runtime.getRuntime().availableProcessors()),
+    ) { SherpaVoiceEngine(context.assets) }
+    var decoder: MediaCodec? = null
+    var encoder: AacFile? = null
+    try {
+      extractor.setDataSource(context, uri, null)
+      val sounds = (0 until extractor.trackCount).filter { mimeOf(extractor, it).startsWith("audio/") }
+      val track = sounds.getOrNull(audioTrack) ?: sounds.firstOrNull() ?: throw ExportFailure("no-audio")
+      extractor.selectTrack(track)
+      decoder = openDecoder(extractor.getTrackFormat(track))
+      encoder = AacFile(out)
+      return decodeAll(extractor, decoder, Chain(engine, encoder), encoder)
+    } finally {
+      decoder?.release()
+      encoder?.release()
+      engine.release()
+      extractor.release()
+    }
+  }
+
+  private fun openDecoder(format: MediaFormat): MediaCodec {
+    format.setInteger(MediaFormat.KEY_PCM_ENCODING, PlatformAudioFormat.ENCODING_PCM_16BIT)
+    val mime = format.getString(MediaFormat.KEY_MIME)!!
+    if (mime == "audio/eac3-joc") format.setString(MediaFormat.KEY_MIME, MediaFormat.MIMETYPE_AUDIO_EAC3)
+    try {
+      val codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
+      try {
+        codec.configure(format, null, null, 0)
+        codec.start()
+      } catch (e: RuntimeException) {
+        codec.release()
+        throw e
+      }
+      return codec
+    } catch (e: IOException) {
+      throw ExportFailure("unsupported", e)
+    } catch (e: RuntimeException) {
+      throw ExportFailure("unsupported", e)
+    }
+  }
+
+  private fun decodeAll(
+    extractor: MediaExtractorCompat,
+    decoder: MediaCodec,
+    chain: Chain,
+    encoder: AacFile,
+  ): CleanSound {
+    val info = MediaCodec.BufferInfo()
+    var inputEnded = false
+    var firstUs = C.TIME_UNSET
+    // Sound decoded since firstUs, to notice holes in the recording.
+    var heardUs = 0.0
+    var rate = 0
+    var channels = 0
+    var encoding = PlatformAudioFormat.ENCODING_PCM_16BIT
+    while (true) {
+      if (isCancelled()) throw ExportCancelled()
+      if (!inputEnded) {
+        val slot = decoder.dequeueInputBuffer(0)
+        if (slot >= 0) {
+          val buffer = decoder.getInputBuffer(slot)!!
+          val size = extractor.readSampleData(buffer, 0)
+          if (size < 0) {
+            decoder.queueInputBuffer(slot, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+            inputEnded = true
+          } else {
+            decoder.queueInputBuffer(slot, 0, size, extractor.sampleTime, 0)
+            extractor.advance()
+          }
+        }
+      }
+      val slot = decoder.dequeueOutputBuffer(info, 2_000)
+      if (slot == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+        val format = decoder.outputFormat
+        rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        encoding = format.getInteger(MediaFormat.KEY_PCM_ENCODING, PlatformAudioFormat.ENCODING_PCM_16BIT)
+        chain.configure(rate, channels)
+      }
+      if (slot < 0) continue
+      if (info.size > 0) {
+        val buffer = decoder.getOutputBuffer(slot)!!
+        buffer.position(info.offset).limit(info.offset + info.size)
+        val samples = toShorts(buffer.order(ByteOrder.nativeOrder()), encoding)
+        if (firstUs == C.TIME_UNSET) firstUs = info.presentationTimeUs
+        val holeUs = info.presentationTimeUs - firstUs - heardUs
+        // A recording with a hole in its sound keeps the hole, or the rest would play too early.
+        if (abs(holeUs) > HOLE_US) heardUs += chain.skip((holeUs.coerceAtMost(MAX_HOLE_US) * rate / 1e6).toLong(), channels, rate)
+        chain.push(samples)
+        heardUs += samples.size / channels * 1e6 / rate
+        onPosition(info.presentationTimeUs)
+      }
+      decoder.releaseOutputBuffer(slot, false)
+      if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+    }
+    if (firstUs == C.TIME_UNSET) throw ExportFailure("no-audio")
+    chain.finish()
+    return encoder.finish(firstUs)
+  }
+
+  private fun toShorts(buffer: ByteBuffer, encoding: Int): ShortArray {
+    if (encoding == PlatformAudioFormat.ENCODING_PCM_FLOAT) {
+      val floats = buffer.asFloatBuffer()
+      return ShortArray(floats.remaining()) {
+        (floats.get(it) * 32767f).toInt().coerceIn(-32768, 32767).toShort()
+      }
+    }
+    val shorts = buffer.asShortBuffer()
+    return ShortArray(shorts.remaining()).also { shorts.get(it) }
+  }
+
+  /** Resample to 48 kHz, take the noise out, encode. */
+  private inner class Chain(private val engine: VoiceEngine, private val encoder: AacFile) {
+    private var resampler: SonicAudioProcessor? = null
+    private var mixer: VoiceMixer? = null
+    private var direct = ByteBuffer.allocateDirect(0)
+
+    fun configure(rate: Int, channels: Int) {
+      if (mixer != null) {
+        // The sound changed format midway: close what there is and start again.
+        finish()
+        engine.reset()
+      }
+      mixer = VoiceMixer(engine, channels).also { it.levels = levels }
+      resampler = if (rate == SherpaVoiceEngine.SAMPLE_RATE) {
+        null
+      } else {
+        SonicAudioProcessor().apply {
+          setOutputSampleRateHz(SherpaVoiceEngine.SAMPLE_RATE)
+          configure(AudioProcessor.AudioFormat(rate, channels, C.ENCODING_PCM_16BIT))
+          flush(AudioProcessor.StreamMetadata.DEFAULT)
+        }
+      }
+    }
+
+    fun push(samples: ShortArray) {
+      val sonic = resampler ?: return mix(samples)
+      val bytes = samples.size * 2
+      if (direct.capacity() < bytes) direct = ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder())
+      direct.clear()
+      direct.asShortBuffer().put(samples)
+      direct.limit(bytes)
+      while (direct.hasRemaining()) {
+        sonic.queueInput(direct)
+        drain(sonic)
+      }
+    }
+
+    /** Silence for a hole, in pieces. Returns the time added; overlaps are left alone. */
+    fun skip(frames: Long, channels: Int, rate: Int): Double {
+      if (frames <= 0) return 0.0
+      var left = frames
+      while (left > 0) {
+        if (isCancelled()) throw ExportCancelled()
+        val n = minOf(left, 48_000L).toInt()
+        push(ShortArray(n * channels))
+        left -= n
+      }
+      return frames * 1e6 / rate
+    }
+
+    fun finish() {
+      resampler?.let {
+        it.queueEndOfStream()
+        while (!it.isEnded) if (!drain(it)) break
+      }
+      mixer?.let { encoder.write(it.finish()) }
+    }
+
+    private fun drain(sonic: SonicAudioProcessor): Boolean {
+      val out = sonic.output
+      if (!out.hasRemaining()) return false
+      mix(ShortArray(out.remaining() / 2).also { out.asShortBuffer().get(it) })
+      out.position(out.limit())
+      return true
+    }
+
+    private fun mix(samples: ShortArray) = encoder.write(mixer!!.process(samples))
+  }
+
+  companion object {
+    private const val HOLE_US = 80_000.0
+    private const val MAX_HOLE_US = 3_600_000_000.0
+
+    fun mimeOf(extractor: MediaExtractorCompat, track: Int): String =
+      extractor.getTrackFormat(track).getString(MediaFormat.KEY_MIME) ?: ""
+  }
+}
+
+/** Encodes 48 kHz stereo to AAC packets in a file. */
+@OptIn(UnstableApi::class)
+private class AacFile(private val file: File) {
+  private val out: OutputStream = BufferedOutputStream(file.outputStream(), 1 shl 16)
+  private val codec = open()
+  private val info = MediaCodec.BufferInfo()
+  private var sizes = IntArray(1 shl 14)
+  private var packets = 0
+  private var framesIn = 0L
+  private var format: MediaFormat? = null
+  private var ended = false
+
+  fun write(samples: ShortArray) {
+    var at = 0
+    while (at < samples.size) {
+      val slot = codec.dequeueInputBuffer(2_000)
+      if (slot >= 0) {
+        val buffer = codec.getInputBuffer(slot)!!.order(ByteOrder.nativeOrder())
+        val n = minOf(samples.size - at, buffer.capacity() / 4 * 2)
+        buffer.clear()
+        buffer.asShortBuffer().put(samples, at, n)
+        codec.queueInputBuffer(slot, 0, n * 2, framesIn * 1_000_000 / SherpaVoiceEngine.SAMPLE_RATE, 0)
+        framesIn += n / 2
+        at += n
+      }
+      drain(0)
+    }
+  }
+
+  fun finish(firstUs: Long): CleanSound {
+    while (!ended) {
+      val slot = codec.dequeueInputBuffer(2_000)
+      if (slot >= 0) {
+        val at = framesIn * 1_000_000 / SherpaVoiceEngine.SAMPLE_RATE
+        codec.queueInputBuffer(slot, 0, 0, at, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+        break
+      }
+      drain(0)
+    }
+    while (!ended) drain(2_000)
+    out.flush()
+    val made = format ?: throw ExportFailure("failed")
+    // The encoder starts with a little silence of its own; starting earlier by that much keeps
+    // the sound in step with the picture.
+    val delayUs = made.getInteger(MediaFormat.KEY_ENCODER_DELAY, 0) * 1_000_000L / SherpaVoiceEngine.SAMPLE_RATE
+    return CleanSound(
+      file,
+      MediaFormatUtil.createFormatFromMediaFormat(made),
+      sizes.copyOf(packets),
+      firstUs - delayUs,
+    )
+  }
+
+  fun release() {
+    codec.release()
+    out.close()
+  }
+
+  private fun drain(waitUs: Long) {
+    while (true) {
+      val slot = codec.dequeueOutputBuffer(info, waitUs)
+      if (slot == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+        format = codec.outputFormat
+        continue
+      }
+      if (slot < 0) return
+      if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+        val bytes = ByteArray(info.size)
+        codec.getOutputBuffer(slot)!!.apply { position(info.offset) }.get(bytes)
+        out.write(bytes)
+        if (packets == sizes.size) sizes = sizes.copyOf(packets * 2)
+        sizes[packets++] = info.size
+      }
+      codec.releaseOutputBuffer(slot, false)
+      if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+        ended = true
+        return
+      }
+    }
+  }
+
+  private fun open(): MediaCodec {
+    val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, SherpaVoiceEngine.SAMPLE_RATE, 2).apply {
+      setInteger(MediaFormat.KEY_BIT_RATE, 192_000)
+      setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+      setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 1 shl 15)
+    }
+    val codec = try {
+      // Android's own encoder behaves the same on every phone.
+      MediaCodec.createByCodecName("c2.android.aac.encoder")
+    } catch (_: Exception) {
+      MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+    }
+    codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+    codec.start()
+    return codec
+  }
+}

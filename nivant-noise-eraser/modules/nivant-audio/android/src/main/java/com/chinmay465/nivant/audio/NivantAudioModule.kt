@@ -3,8 +3,13 @@ package com.chinmay465.nivant.audio
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -47,8 +52,8 @@ class NivantAudioModule : Module() {
       )
     }
 
-    AsyncFunction("startExport") { uri: String, name: String, settings: CleanSettings ->
-      ExportService.start(context, Uri.parse(uri), name, settings.toLevels())
+    AsyncFunction("startExport") { uri: String, name: String, settings: CleanSettings, audioTrack: Int ->
+      ExportService.start(context, Uri.parse(uri), name, settings.toLevels(), audioTrack)
     }
 
     AsyncFunction("cancelExport") { ExportService.cancel(context) }
@@ -80,12 +85,32 @@ class NivantAudioModule : Module() {
       )
     }
 
+    AsyncFunction("setFullscreen") { on: Boolean ->
+      val activity = appContext.throwingActivity
+      activity.requestedOrientation = if (on) {
+        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+      } else {
+        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+      }
+      val window = activity.window
+      WindowCompat.getInsetsController(window, window.decorView).apply {
+        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (on) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
+      }
+    }.runOnQueue(Queues.MAIN)
+
     View(NivantPlayerView::class) {
-      Events("onPlayerError")
+      Events("onPlayback", "onTracks", "onPlayerError")
       Prop("source") { view: NivantPlayerView, source: String? -> view.setSource(source) }
       Prop("settings") { view: NivantPlayerView, settings: CleanSettings ->
         view.setLevels(settings.toLevels())
       }
+      AsyncFunction("play") { view: NivantPlayerView -> view.play() }
+      AsyncFunction("pause") { view: NivantPlayerView -> view.pause() }
+      AsyncFunction("seekTo") { view: NivantPlayerView, positionMs: Double -> view.seekTo(positionMs.toLong()) }
+      AsyncFunction("setSpeed") { view: NivantPlayerView, speed: Float -> view.setSpeed(speed) }
+      AsyncFunction("selectAudio") { view: NivantPlayerView, index: Int -> view.selectAudio(index) }
+      AsyncFunction("selectSubtitle") { view: NivantPlayerView, index: Int? -> view.selectSubtitle(index) }
       OnViewDestroys { view: NivantPlayerView -> view.release() }
     }
   }

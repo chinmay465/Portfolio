@@ -29,17 +29,23 @@ the built APK in CI and fails the build if network access ever appears.
   by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) on the phone's CPU, 10 ms at a time.
 - `VoiceMixer`: gives the model one mono mix, lines its voice up with the original (it comes out
   40 ms late), and treats what is left of each side as background. The sliders set the two gains.
-- `CleanAudioProcessor`: puts the mixer in a Media3 audio chain. `NivantPlayerView` (ExoPlayer) and
-  `ExportService` (Media3 Transformer) use the same one, so the copy sounds like the preview.
-- Saving copies the picture as it is and encodes new AAC sound, in a foreground service.
+- `NivantPlayerView`: plays the file with ExoPlayer, with the mixer in its audio chain
+  (`CleanAudioProcessor`). The controls over it are in `src/ui/PlayerControls.tsx`.
+- `ExportService` saves in three steps, in a foreground service:
+  1. `SoundCleaner` takes the sound out and decodes it.
+  2. `ParallelVoiceEngine` cleans up to six parts of it at once, each with a run-up so the joins
+     can't be heard, and the result is encoded to AAC.
+  3. `Reattacher` writes the new sound beside the original picture, copied packet by packet. There
+     is no video encoder in the app, so the picture can't lose quality.
 
 ## Limits
 
 - Two groups, voice and background, not Samsung's six. Music counts as background: lower **Noise
   removal** to keep songs.
-- A saved copy has stereo sound, the first audio track and no subtitles.
+- A saved copy has stereo sound, the audio track chosen in the player and no subtitles.
+- A picture format that an MP4 can't hold as it is can't be saved; the picture is never re-encoded.
 - Sound the phone itself can't decode (often DTS) can't be cleaned.
-- Saving needs free space of twice the file's size plus 200 MB for a moment.
+- Saving needs free space of the file's size plus 200 MB.
 - Android 15 and later stop background work of this kind after six hours a day.
 
 ## Develop

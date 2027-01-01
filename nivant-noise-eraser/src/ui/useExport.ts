@@ -29,12 +29,12 @@ export function useExport() {
     };
   }, []);
 
-  const start = useCallback(async (uri: string, name: string, settings: CleanSettings) => {
+  const start = useCallback(async (uri: string, name: string, settings: CleanSettings, audioTrack: number) => {
     if (starting.current) return;
     starting.current = true;
     try {
       await askToNotify();
-      await NivantAudio.startExport(uri, name, settings);
+      await NivantAudio.startExport(uri, name, settings, audioTrack);
     } catch (e) {
       setState({ status: 'failed', name, code: 'failed', detail: String(e) });
     } finally {

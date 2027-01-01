@@ -9,6 +9,8 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -22,20 +24,26 @@ import expo.modules.kotlin.views.ExpoView
 /** Plays a file with the noise taken out as it plays. */
 @OptIn(UnstableApi::class)
 class NivantPlayerView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
+  private val onPlayback by EventDispatcher()
+  private val onTracks by EventDispatcher()
   private val onPlayerError by EventDispatcher()
 
   private val clean = CleanAudioProcessor(context.assets)
   private var source: String? = null
 
   private val playerView = PlayerView(context).apply {
-    setShowNextButton(false)
-    setShowPreviousButton(false)
-    setShowSubtitleButton(true)
-    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+    // The controls are the app's own, drawn over this view in React Native.
+    useController = false
   }
   private var player: ExoPlayer? = null
+  private val ticker = object : Runnable {
+    override fun run() {
+      tell()
+      if (player?.isPlaying == true) postDelayed(this, TICK_MS)
+    }
+  }
 
-  // PlayerView shows and hides its own controls, which React Native would otherwise not lay out.
+  // PlayerView resizes the picture itself, which React Native would otherwise not lay out.
   override val shouldUseAndroidLayout = true
 
   init {
@@ -62,8 +70,77 @@ class NivantPlayerView(context: Context, appContext: AppContext) : ExpoView(cont
     clean.levels = levels
   }
 
+  fun play() {
+    val active = player ?: return
+    if (active.playbackState == Player.STATE_ENDED) active.seekTo(0)
+    active.play()
+  }
+
+  fun pause() {
+    player?.pause()
+  }
+
+  fun seekTo(positionMs: Long) {
+    val active = player ?: return
+    active.seekTo(if (active.duration > 0) positionMs.coerceIn(0, active.duration) else positionMs.coerceAtLeast(0))
+  }
+
+  fun setSpeed(speed: Float) {
+    player?.setPlaybackSpeed(speed.coerceIn(0.5f, 2f))
+  }
+
+  fun selectAudio(index: Int) {
+    val active = player ?: return
+    val group = groups(active, C.TRACK_TYPE_AUDIO).getOrNull(index) ?: return
+    active.trackSelectionParameters = active.trackSelectionParameters.buildUpon()
+      .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+      .build()
+  }
+
+  fun selectSubtitle(index: Int?) {
+    val active = player ?: return
+    val group = index?.let { groups(active, C.TRACK_TYPE_TEXT).getOrNull(it) }
+    val choice = active.trackSelectionParameters.buildUpon()
+      .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+      .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, group == null)
+    if (group != null) choice.setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+    active.trackSelectionParameters = choice.build()
+  }
+
+  private fun groups(active: ExoPlayer, type: Int) = active.currentTracks.groups.filter { it.type == type }
+
+  private fun tell() {
+    val active = player ?: return
+    onPlayback(
+      mapOf(
+        "playing" to (active.playWhenReady && active.playbackState in listOf(Player.STATE_BUFFERING, Player.STATE_READY)),
+        "buffering" to (active.playbackState == Player.STATE_BUFFERING),
+        "ended" to (active.playbackState == Player.STATE_ENDED),
+        "positionMs" to active.currentPosition.toDouble(),
+        "durationMs" to active.duration.coerceAtLeast(0).toDouble(),
+        "seekable" to active.isCurrentMediaItemSeekable,
+        "speed" to active.playbackParameters.speed.toDouble(),
+      ),
+    )
+  }
+
+  private fun tellTracks() {
+    val active = player ?: return
+    fun list(type: Int): List<Map<String, Any?>> = groups(active, type).mapIndexed { index, group ->
+      val format = group.getTrackFormat(0)
+      mapOf(
+        "index" to index,
+        "label" to format.label,
+        "language" to format.language?.takeIf { it != C.LANGUAGE_UNDETERMINED },
+        "selected" to group.isSelected,
+      )
+    }
+    onTracks(mapOf("audio" to list(C.TRACK_TYPE_AUDIO), "subtitles" to list(C.TRACK_TYPE_TEXT)))
+  }
+
   fun release() {
     playing.remove(this)
+    removeCallbacks(ticker)
     playerView.player = null
     player?.release()
     player = null
@@ -99,6 +176,14 @@ class NivantPlayerView(context: Context, appContext: AppContext) : ExpoView(cont
         override fun onIsPlayingChanged(isPlaying: Boolean) {
           playerView.keepScreenOn = isPlaying
         }
+
+        override fun onTracksChanged(tracks: Tracks) = tellTracks()
+
+        // Any change at all: say where things stand, and keep saying it while playing.
+        override fun onEvents(player: Player, events: Player.Events) {
+          removeCallbacks(ticker)
+          ticker.run()
+        }
       })
       playerView.player = this
       playing.add(this@NivantPlayerView)
@@ -108,6 +193,7 @@ class NivantPlayerView(context: Context, appContext: AppContext) : ExpoView(cont
   companion object {
     // Touched on the main thread only.
     private val playing = mutableSetOf<NivantPlayerView>()
+    private const val TICK_MS = 250L
 
     fun pauseAll() {
       playing.forEach { it.player?.pause() }
