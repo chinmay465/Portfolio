@@ -1,3 +1,3 @@
-# The engines' native code looks these classes and their fields up by name.
+# Native code finds these by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
--keep class ai.onnxruntime.** { *; }
+-keep class com.chinmay465.nivant.audio.NativeDeepFilterNet { native <methods>; }

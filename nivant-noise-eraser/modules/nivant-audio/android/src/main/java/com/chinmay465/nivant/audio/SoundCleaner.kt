@@ -55,7 +55,7 @@ internal class SoundCleaner(
     var decoder: MediaCodec? = null
     var encoder: AacFile? = null
     var engine: ParallelVoiceEngine? = null
-    var fast: OnnxDeepFilterNet? = null
+    var fast: NativeDeepFilterNet? = null
     val mixing = Stage("nivant-mix", 64)
     val encoding = Stage("nivant-encode", 3)
     try {
@@ -69,7 +69,9 @@ internal class SoundCleaner(
         ParallelVoiceEngine(workers) { StreamingCleaner(SherpaVoiceEngine(context.assets)) }
       } else {
         used = "DeepFilterNet3"
-        val net = OnnxDeepFilterNet(context.assets).also { fast = it }
+        val net = NativeDeepFilterNet { name ->
+          context.assets.open("deepfilternet3/$name").use { it.readBytes() }
+        }.also { fast = it }
         ParallelVoiceEngine(workers) { DeepFilterCleaner(net) }
       }
       return decodeAll(extractor, decoder, Chain(engine, encoder, encoding), mixing, encoding, encoder, media::check)

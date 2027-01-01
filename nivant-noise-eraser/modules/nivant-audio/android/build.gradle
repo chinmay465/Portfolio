@@ -7,6 +7,7 @@ group = 'com.chinmay465.nivant'
 version = '1.0.0'
 
 def media3 = '1.11.2'
+def architectures = (findProperty('reactNativeArchitectures') ?: 'arm64-v8a').toString().split(',')
 
 android {
   namespace 'com.chinmay465.nivant.audio'
@@ -14,6 +15,25 @@ android {
     versionCode 1
     versionName '1.0.0'
     consumerProguardFiles 'consumer-rules.pro'
+    externalNativeBuild {
+      cmake {
+        abiFilters(*architectures)
+      }
+    }
+  }
+  if (rootProject.ext.has('ndkVersion')) {
+    ndkVersion = rootProject.ext.ndkVersion
+  }
+  externalNativeBuild {
+    cmake {
+      path 'src/main/cpp/CMakeLists.txt'
+    }
+  }
+  packaging {
+    jniLibs {
+      // Seen twice by the build: in jniLibs and as what our own library links to.
+      pickFirsts += '**/libonnxruntime.so'
+    }
   }
   // The .onnx model is read straight from the APK; compressing it only slows loading.
   androidResources {
@@ -34,8 +54,6 @@ tasks.named('preBuild') {
 
 dependencies {
   implementation files(engineJar)
-  // The same version sherpa-onnx is built against: both use this one copy of the library.
-  implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.28.2'
   implementation "androidx.media3:media3-exoplayer:$media3"
   implementation "androidx.media3:media3-inspector:$media3"
   implementation "androidx.media3:media3-muxer:$media3"
