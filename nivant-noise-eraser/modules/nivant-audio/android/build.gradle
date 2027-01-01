@@ -1,0 +1,43 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.chinmay465.nivant'
+version = '1.0.0'
+
+def media3 = '1.11.2'
+
+android {
+  namespace 'com.chinmay465.nivant.audio'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+  // The .onnx model is read straight from the APK; compressing it only slows loading.
+  androidResources {
+    noCompress 'onnx'
+  }
+}
+
+// The denoiser's library and model are downloaded (and checksum-checked) at build time by
+// `npm run engine`. Nothing is downloaded by the app itself.
+def engineJar = file('libs/sherpa-onnx.jar')
+tasks.named('preBuild') {
+  doFirst {
+    if (!engineJar.exists()) {
+      throw new GradleException('Noise engine missing. Run `npm run engine` in nivant-noise-eraser first.')
+    }
+  }
+}
+
+dependencies {
+  implementation files(engineJar)
+  implementation "androidx.media3:media3-exoplayer:$media3"
+  implementation "androidx.media3:media3-transformer:$media3"
+  implementation "androidx.media3:media3-effect:$media3"
+  implementation "androidx.media3:media3-muxer:$media3"
+  implementation "androidx.media3:media3-ui:$media3"
+  implementation 'androidx.core:core-ktx:1.16.0'
+  testImplementation 'junit:junit:4.13.2'
+}

@@ -1,4 +1,4 @@
-export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'swar' | 'ekatra' | 'disha' | 'ank' | 'nirnay' | 'gad' | 'shodh' | 'setu'
+export type ProjectId = 'rail' | 'bachat' | 'kavach' | 'nivant' | 'swar' | 'ekatra' | 'disha' | 'ank' | 'nirnay' | 'gad' | 'shodh' | 'setu'
 
 export interface Project {
   id: ProjectId
@@ -83,6 +83,25 @@ export const projects: Project[] = [
     download: `${repo}/actions/workflows/ci.yml?query=branch%3Amain`,
     code: `${repo}/tree/main/kavach-adblock`,
     accent: '#4ade80',
+  },
+  {
+    id: 'nivant',
+    name: 'Nivant',
+    glyph: 'निवांत',
+    meaning: 'peaceful, undisturbed',
+    tagline: 'Plays any video or audio file with the background noise removed live, and saves a cleaned copy.',
+    points: [
+      'An AI speech-enhancement model (DPDFNet, 48 kHz) separates voice from everything else on the phone, with a noise removal slider, up to 12 dB of voice boost and an Original/Cleaned toggle',
+      'Works on files of any length by streaming audio in small pieces, built after Samsung\'s Audio Eraser option did not appear for a long video but did for a trimmed piece of it',
+      'Saving keeps the video track as it is (no re-encoding for common formats) and writes new stereo AAC sound, even with the screen off',
+      'Fully offline: the model is in the APK, the app has no INTERNET permission, and CI fails if the built APK ever asks for it',
+      'In one test clip of real speech and real noise mixed at 5 dB, the signal-to-distortion ratio went from 5.0 dB to 16.4 dB',
+    ],
+    stack: ['React Native', 'Expo', 'TypeScript', 'Kotlin', 'Jetpack Media3', 'ONNX Runtime'],
+    kind: 'Android app',
+    download: `${repo}/actions/workflows/ci.yml?query=branch%3Amain`,
+    code: `${repo}/tree/main/nivant-noise-eraser`,
+    accent: '#2dd4bf',
   },
   {
     id: 'swar',

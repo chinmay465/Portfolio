@@ -9,6 +9,7 @@ import SetuVisual from './SetuVisual'
 import RailVisual from './RailVisual'
 import KavachVisual from './KavachVisual'
 import SwarVisual from './SwarVisual'
+import NivantVisual from './NivantVisual'
 import BachatVisual from './BachatVisual'
 import DishaVisual from './DishaVisual'
 
@@ -21,6 +22,7 @@ export const VISUALS: Record<ProjectId, ComponentType<{ active: boolean }>> = {
   setu: SetuVisual,
   rail: RailVisual,
   kavach: KavachVisual,
+  nivant: NivantVisual,
   swar: SwarVisual,
   bachat: BachatVisual,
   disha: DishaVisual,

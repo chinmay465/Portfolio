@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+dist/
+dist-e2e/
+web-build/
+*.log
+.DS_Store
+/android
+/ios
+e2e/screens/
+# Fetched at build time by `npm run engine`
+/modules/nivant-audio/android/libs/
+/modules/nivant-audio/android/src/main/jniLibs/
+/modules/nivant-audio/android/src/main/assets/*.onnx
+/modules/nivant-audio/android/build/
