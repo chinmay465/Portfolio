@@ -159,6 +159,23 @@ save_and_check long
 
 open_and_pause odd
 seek_to_middle "1[45]:[0-9]{2} / 30:00"
+# The fast model has to keep up with playback too: ten seconds later it should be ten further on.
+adb shell input swipe 540 2000 540 1000 300
+sleep 2
+tap "Cleaning while playing: Fast"
+adb shell input swipe 540 1100 540 2100 300
+sleep 1
+tap "Play"
+sleep 12
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+adb shell am start -W -n $PKG/.MainActivity
+sleep 4
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null
+adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null
+SCREEN=$(screen_text)
+grep -E " / 30:00" <<< "$SCREEN" | head -1 || true
+grep -qE "15:(0[6-9]|1[0-9]|2[0-5]) / 30:00" <<< "$SCREEN" || { echo "Playing with the fast model didn't keep up"; exit 1; }
 save_and_check odd
 adb logcat -d -s NivantExport | grep -q "1800.* the fast model" || { echo "The fast model wasn't used"; exit 1; }
 if adb logcat -d | grep -A20 "FATAL EXCEPTION"; then exit 1; fi
