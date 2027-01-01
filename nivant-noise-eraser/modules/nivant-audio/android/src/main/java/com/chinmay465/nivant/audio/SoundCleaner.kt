@@ -244,6 +244,8 @@ private class AacFile(private val file: File) {
   private var packets = 0
   private var framesIn = 0L
   private var format: MediaFormat? = null
+  private var delay = USUAL_DELAY
+  private var silent = 0
   private var ended = false
 
   fun write(samples: ShortArray) {
@@ -276,14 +278,11 @@ private class AacFile(private val file: File) {
     while (!ended) drain(2_000)
     out.flush()
     val made = format ?: throw ExportFailure("failed")
-    // The encoder starts with a little silence of its own; starting earlier by that much keeps
-    // the sound in step with the picture.
-    val delayUs = made.getInteger(MediaFormat.KEY_ENCODER_DELAY, 0) * 1_000_000L / SherpaVoiceEngine.SAMPLE_RATE
     return CleanSound(
       file,
       MediaFormatUtil.createFormatFromMediaFormat(made),
       sizes.copyOf(packets),
-      firstUs - delayUs,
+      firstUs - delay % 1024 * 1_000_000L / SherpaVoiceEngine.SAMPLE_RATE,
     )
   }
 
@@ -296,16 +295,25 @@ private class AacFile(private val file: File) {
     while (true) {
       val slot = codec.dequeueOutputBuffer(info, waitUs)
       if (slot == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-        format = codec.outputFormat
+        val made = codec.outputFormat
+        format = made
+        delay = made.getInteger(MediaFormat.KEY_ENCODER_DELAY, 0).takeIf { it > 0 } ?: USUAL_DELAY
+        silent = delay / 1024
         continue
       }
       if (slot < 0) return
       if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
-        val bytes = ByteArray(info.size)
-        codec.getOutputBuffer(slot)!!.apply { position(info.offset) }.get(bytes)
-        out.write(bytes)
-        if (packets == sizes.size) sizes = sizes.copyOf(packets * 2)
-        sizes[packets++] = info.size
+        // The encoder puts a little silence of its own first. Leaving it out keeps the sound in
+        // step with the picture in every player.
+        if (silent > 0) {
+          silent--
+        } else {
+          val bytes = ByteArray(info.size)
+          codec.getOutputBuffer(slot)!!.apply { position(info.offset) }.get(bytes)
+          out.write(bytes)
+          if (packets == sizes.size) sizes = sizes.copyOf(packets * 2)
+          sizes[packets++] = info.size
+        }
       }
       codec.releaseOutputBuffer(slot, false)
       if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
@@ -330,5 +338,10 @@ private class AacFile(private val file: File) {
     codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
     codec.start()
     return codec
+  }
+
+  companion object {
+    /** In frames. What Android's AAC encoder adds, which it doesn't report; measured. */
+    private const val USUAL_DELAY = 2048
   }
 }
