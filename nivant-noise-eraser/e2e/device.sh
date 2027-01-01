@@ -120,10 +120,10 @@ for _ in $(seq 1 300); do
   SAVED=$(adb shell content query --uri content://media/external/video/media --projection _display_name:is_pending |
     grep 'Nivant' | grep 'is_pending=0' || true)
   [ -n "$SAVED" ] && break
-  if adb logcat -d | grep -q "FATAL EXCEPTION"; then echo "The app crashed"; break; fi
+  if adb logcat -d | grep -qE "FATAL EXCEPTION|NivantExport: Save failed"; then echo "The save failed"; break; fi
   sleep 2
 done
-[ -n "$SAVED" ] || { echo "No saved copy"; adb logcat -d | tail -200; exit 1; }
+[ -n "$SAVED" ] || { echo "No saved copy"; adb logcat -d | grep -E "NivantExport|MediaExtractorCompat|AndroidRuntime:.*(at |Exc)" | tail -60; exit 1; }
 adb shell am start -W -n $PKG/.MainActivity
 sleep 3
 shot 06-saved
