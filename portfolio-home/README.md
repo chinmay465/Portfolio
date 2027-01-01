@@ -14,7 +14,7 @@ A personal site split into short pages, so no page runs long. Everything about C
 | `/about` | About me, working principles, the career journey slider, skills |
 | `/experience` | Before-and-after results, every role in an accordion, education |
 | `/projects` | Every app as a card, filterable by web or Android (`?type=web`, `?type=android`) |
-| `/projects/:id` | One app in full: features, stack, live status, links, animated sketch, previous and next; apps kept in a private repository (Swar, Disha) get an interactive demo instead of links |
+| `/projects/:id` | One app in full: features, stack, live status, links, animated sketch, previous and next; apps kept in a private repository (Swar, Disha) get an interactive demo instead of links, and Nivant adds an illustration of its noise control |
 | `/contact` | Email with copy button, LinkedIn, GitHub |
 | anything else | A 404 page |
 
@@ -36,13 +36,14 @@ src/
   lib/preloadRecovery.ts      reload once when a lazy chunk is gone after a deploy (+ tests)
   lib/ping.ts                 status ping and classification (+ tests)
   hooks/usePings.ts           repeats the pings, dropping answers that arrive out of order (+ tests)
+  lib/wave.ts                 drawn speech-and-noise waveform for Nivant
   lib/format.ts               Devanagari numerals and Marathi dates
   test/dom.ts                 browser stubs for component tests
   components/Hero.tsx         skills board, name, At a glance
   components/GlyphField.tsx   particle canvas
   components/ProjectCard.tsx  card with hover-to-play preview
   components/visuals/         animated sketches, one per app
-  components/demos/           interactive demos for the private apps: Swar (phone) and Disha (browser window)
+  components/demos/           interactive demos for the private apps, Swar (phone) and Disha (browser window), and Nivant's noise illustration
   components/CommandPalette.tsx
 public/sitemap.xml            every page and project page (kept in step by site.test.ts)
 public/og-image.png           link preview image, rendered from scripts/og-image.html

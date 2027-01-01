@@ -9,6 +9,7 @@ import NotFound from './NotFound'
 
 const SwarDemo = lazy(() => import('../components/demos/SwarDemo'))
 const DishaDemo = lazy(() => import('../components/demos/DishaDemo'))
+const NivantDemo = lazy(() => import('../components/demos/NivantDemo'))
 
 export default function ProjectDetail() {
   const { id } = useParams()
@@ -54,6 +55,20 @@ export default function ProjectDetail() {
           </div>
           <Suspense fallback={<div className="sd-phone" aria-hidden="true" />}>
             <SwarDemo reduced={reduced} />
+          </Suspense>
+        </section>
+      )}
+      {p.id === 'nivant' && (
+        <section id="demo" className="sec sec-tight demo demo-wide" aria-labelledby="demo-title">
+          <div className="demo-copy">
+            <h2 id="demo-title">See the idea</h2>
+            <p>What the two main controls do, drawn as a waveform: the taller bumps are the voice, the fuzz is noise.</p>
+            <small>
+              An illustration, not the app or its model: there is no audio here. The APK and the code are linked above.
+            </small>
+          </div>
+          <Suspense fallback={<div className="nv-demo" aria-hidden="true" />}>
+            <NivantDemo />
           </Suspense>
         </section>
       )}

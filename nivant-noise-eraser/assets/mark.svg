@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <!-- Noise on the left settling into a calm line. Stays inside the centre 66%. -->
+  <path id="noise" stroke="#7AD3C1" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"
+    d="M212 512 L244 420 L282 650 L324 332 L370 684 L414 390 L454 604 L492 448 L526 562 C548 590 566 512 600 512"/>
+  <path id="calm" stroke="#EAF3F4" stroke-width="38" stroke-linecap="round" d="M600 512 H812"/>
+</svg>
