@@ -6,6 +6,9 @@ you've climbed, district by district, with ranks from a fort's garrison (नव�
 शिलेदार → हवालदार → किल्लेदार → सरदार → सरनोबत). Share a card on WhatsApp or Instagram, and
 send friends your passport link to compare on a leaderboard. Marathi and English.
 
+Each fort has its own page with its history (from Wikipedia, readable offline) and 360°
+views (free Commons panoramas in the app, plus a Google Street View link).
+
 Expo (React Native) app for Android and the web. No accounts and no server: stamps and friends
 stay on the phone.
 
@@ -30,13 +33,52 @@ the leaderboard is for friends who trust each other.
 Most forts have weak or no mobile signal, so the stamp path never touches the network: the fort
 list and outlines are bundled in the app (`src/data/forts.json`), GPS works from satellites
 alone, stamps are saved on the phone (AsyncStorage) and the share card is drawn on the phone.
-Only the map and Wikipedia links, and opening a friend's link on the web, need a connection
-(pasting a friend's code works offline).
+Only the Google Maps and Wikipedia links need a connection.
+
+The website works offline too, once it has been opened with network: `scripts/pwa.mjs` runs
+after the web export and adds a web manifest, home-screen icons and a service worker
+(`dist/sw.js`) that keeps every file of the build, fort data included. Installed to the home
+screen (Chrome: Install; Safari: Share, Add to Home Screen) it opens like an app. Each deploy
+gets a new cache, picked up the next time the app opens with network. The passport screen
+shows an install card on the website.
+
+On the website, stamps live in the browser's storage (AsyncStorage uses localStorage there);
+the app asks the browser to keep it (`navigator.storage.persist`). Clearing the browser's data
+still loses it, so About has a backup code (`src/core/backup.ts`, `GPB1.` + the passport as
+base64url JSON) to copy or send to yourself and paste back; restoring merges and keeps the
+earlier stamp for each fort.
 
 Without network help (A-GPS) a phone's first fix can take one to three minutes, so a check
 (`src/data/location.ts`, `src/core/gpsWait.ts`) keeps listening instead of failing fast: it
 shows the accuracy as it improves and stops at 20 m or better, at 50 m or better after 15 s,
 or after 3 minutes with the best fresh reading. The user can stop it.
+
+## Fort pages: history and 360° views
+
+Tap any fort in the passport to open its page.
+
+- **History and info**: the fort's Wikipedia article in Marathi (or English when there is no
+  Marathi one, and the other way round), a few thousand characters with its section headings,
+  with **Read more** and a link to the full article. It ships inside the app
+  (`src/data/fort-info.json`, a separate chunk on the web), so it reads with no network.
+  Text: Wikipedia contributors, CC BY-SA 4.0; each page credits and links its article.
+- **360° views**: free 360° photos from Wikimedia Commons, opened in a drag-to-look-around
+  viewer ([Pannellum](https://pannellum.org/), MIT, bundled with the app), with the photographer
+  and licence under each. Only photos Commons itself marks as 360° (2:1 equirectangular, in a
+  360°/equirectangular category or with the Pano360 template) are used; nothing is copied from
+  other websites' virtual tours. Every fort also has a **Google Street View** link that opens
+  Google Maps at the fort in Street View mode, which shows Google's or visitors' 360° photos
+  where there are any. 360° photos and Street View need internet.
+
+  Coverage (December 2026): history for 214 of the 354 forts (156 in Marathi, 210 in English).
+  Free 360° photos on Commons for only 2 forts, Nagardhan and Korlai; every other fort has the
+  Street View link only. Upload more 360° photos to Commons (with the Pano360 template) and the
+  next `panos` run picks them up.
+
+Data: `scripts/forts/fetch-info.mjs` (Wikipedia text and Commons photos by location) and
+`scripts/forts/fetch-panos.mjs` (Commons photos by fort name and category) run in GitHub
+Actions (`gad-forts.yml`, jobs `info` and `panos`); `npm run forts:info` builds
+`src/data/fort-info.json` from their output.
 
 ## Friends without a server
 
@@ -67,7 +109,7 @@ To refresh: run the **Gad Passport fort data** workflow, download the `gad-forts
 artifact to `scripts/forts/candidates.json`, then `npm run forts:build`.
 
 Credits: © OpenStreetMap contributors (ODbL 1.0), Wikidata (CC0), SRTM via OpenTopoData,
-Wikipedia links (CC BY-SA).
+Wikipedia text (CC BY-SA 4.0), Wikimedia Commons photos (each photo's own licence).
 
 ### Known gaps
 
@@ -80,7 +122,8 @@ Wikipedia links (CC BY-SA).
 ```
 npm ci
 npm run web        # or: npm run android
-npm test           # stamp rules, friend codes, passport, data merge
+npm test           # stamp rules, friend codes, passport, backup, data merge, fort info
+npm run forts:info # rebuild src/data/fort-info.json from the raw history and 360° files
 npm run typecheck && npm run lint
 npm run build      # web build in dist/
 npm run test:e2e   # after serving dist/ on :4320; faked GPS at Sinhagad

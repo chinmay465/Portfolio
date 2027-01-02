@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { byDistrict, countByType, districtName, fortName, rankFor } from '../core/passport';
 import type { Fort } from '../core/types';
 import type { Strings } from './i18n';
+import { useInstall } from './pwa';
 import { colors, radius } from './theme';
 import { DATA, type Gad } from './useGad';
 
@@ -37,6 +38,7 @@ export function PassportScreen({ app, s, onOpen, onShare }: Props) {
 
   return (
     <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
+      <InstallCard s={s} />
       <View style={styles.hero}>
         <Text style={styles.count} accessibilityLabel={`${count} ${s.of} ${total} ${s.fortsClimbed}`}>
           {count}
@@ -107,7 +109,46 @@ export function PassportScreen({ app, s, onOpen, onShare }: Props) {
   );
 }
 
+/** Website only: invites installing to the home screen so the app works offline on the fort. */
+function InstallCard({ s }: { s: Strings }) {
+  const inst = useInstall();
+  const [hidden, setHidden] = useState(false);
+  if (!inst.show || hidden) return null;
+  return (
+    <View style={styles.install}>
+      <Text style={styles.installTitle}>📲 {s.installTitle}</Text>
+      <Text style={styles.installBody}>{s.installBody}</Text>
+      {!inst.canPrompt && <Text style={styles.installBody}>{inst.ios ? s.installIos : s.installOther}</Text>}
+      <View style={styles.installRow}>
+        {inst.canPrompt && (
+          <Pressable onPress={inst.install} style={styles.installButton} accessibilityRole="button">
+            <Text style={styles.installButtonText}>{s.installButton}</Text>
+          </Pressable>
+        )}
+        <Pressable onPress={() => setHidden(true)} style={styles.later} accessibilityRole="button">
+          <Text style={styles.laterText}>{s.later}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  install: {
+    backgroundColor: colors.saffronSoft,
+    borderRadius: radius.lg,
+    padding: 16,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  installTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  installBody: { fontSize: 14, color: colors.ink, lineHeight: 20 },
+  installRow: { flexDirection: 'row', gap: 12, alignItems: 'center', marginTop: 4 },
+  installButton: { backgroundColor: colors.saffron, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 18 },
+  installButtonText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  later: { paddingVertical: 10, paddingHorizontal: 8 },
+  laterText: { color: colors.saffron, fontSize: 15, fontWeight: '700' },
   wrap: { padding: 16, paddingBottom: 40, gap: 12 },
   hero: {
     backgroundColor: colors.card,

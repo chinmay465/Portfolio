@@ -48,8 +48,22 @@ const mr = {
   metres: (n: number) => `${n} मी`,
   stampedOn: (d: string) => `${d} रोजी शिक्का`,
   notYet: 'अजून शिक्का नाही',
-  openMap: 'नकाशात पहा',
+  openMap: 'Google Maps मध्ये पहा',
   wikipedia: 'विकिपीडिया',
+  history: 'इतिहास आणि माहिती',
+  historyNone: 'या गडाची माहिती अजून विकिपीडियावर नाही.',
+  historyOtherLang: 'मराठी लेख नाही, इंग्रजी लेख दाखवत आहे.',
+  readMore: 'पुढे वाचा',
+  showLess: 'कमी दाखवा',
+  wikiCredit: (title: string) => `विकिपीडिया: "${title}" · CC BY-SA 4.0 · मूळ लेख उघडा`,
+  views360: '360° दृश्ये',
+  panoNone: 'या गडाचे मुक्त 360° फोटो अजून Wikimedia Commons वर नाहीत.',
+  panoView: (n: number) => `360° फोटो ${n}`,
+  streetView: 'Google Street View मध्ये 360° पहा',
+  panoNeedsNet: '360° फोटो आणि Street View साठी इंटरनेट लागते. इतिहास नेटवर्कशिवायही वाचता येतो.',
+  panoLoading: 'लोड होत आहे…',
+  panoFailed: 'हा फोटो उघडता आला नाही. इंटरनेट तपासा.',
+  panoCredit: (artist: string, license: string) => `फोटो: ${artist} · ${license} · Wikimedia Commons (फोटोचे पान उघडा)`,
   // Friends
   yourName: 'तुमचे नाव',
   namePlaceholder: 'मित्रांना दिसणारे नाव',
@@ -80,7 +94,7 @@ const mr = {
   // About
   aboutTitle: 'गड पासपोर्ट बद्दल',
   aboutBody:
-    'महाराष्ट्रातील गडांचे पासपोर्ट. गडाच्या हद्दीत (किंवा ठिकाणाजवळ) GPS ची अचूकता ५० मीटरच्या आत असेल तरच शिक्का मिळतो. Android वर mock location ओळखले जाते. शिक्के फक्त तुमच्या फोनवर राहतात; कोणतेही खाते किंवा सर्व्हर नाही.',
+    'महाराष्ट्रातील गडांचे पासपोर्ट. गडाच्या हद्दीत (किंवा ठिकाणाजवळ) GPS ची अचूकता ५० मीटरच्या आत असेल तरच शिक्का मिळतो. Android वर mock location ओळखले जाते. शिक्के फक्त तुमच्या फोनवर राहतात; कोणतेही खाते किंवा सर्व्हर नाही. शिक्का मारायला मोबाइल नेटवर्क लागत नाही.',
   dataTitle: 'माहितीचे स्रोत',
   dataBody:
     'गडांची यादी आणि सीमा: © OpenStreetMap योगदानकर्ते (ODbL 1.0) आणि Wikidata (CC0). उंची: SRTM (NASA) OpenTopoData मार्फत. विकिपीडिया लेखांचे दुवे CC BY-SA.',
@@ -90,6 +104,24 @@ const mr = {
   resetConfirm: 'खात्री आहे? सर्व शिक्के कायमचे जातील.',
   cancel: 'रद्द',
   yes: 'हो',
+  // Install (website)
+  installTitle: 'ॲप म्हणून इन्स्टॉल करा',
+  installBody: 'होम स्क्रीनवर जोडल्यावर गड पासपोर्ट ॲपसारखे उघडते आणि गडावर नेटवर्क नसतानाही चालते.',
+  installButton: 'इन्स्टॉल करा',
+  installIos: 'Safari मध्ये Share बटण दाबा, मग "Add to Home Screen" निवडा.',
+  installOther: 'ब्राउझरच्या मेनूमध्ये (⋮) "Install app" किंवा "Add to Home screen" निवडा.',
+  later: 'नंतर',
+  // Backup
+  backupTitle: 'शिक्क्यांचा बॅकअप',
+  backupBody:
+    'शिक्के फक्त या फोनवर (वेबसाइटवर असाल तर या ब्राउझरमध्ये) राहतात. ब्राउझरचा डेटा पुसला किंवा फोन बदलला तर ते जातात. बॅकअप कोड कॉपी करून स्वतःला WhatsApp वर किंवा नोट्समध्ये ठेवा, आणि गरज पडल्यास इथे पेस्ट करा.',
+  backupCopy: 'बॅकअप कोड कॉपी करा',
+  backupShare: 'बॅकअप पाठवा',
+  backupCopied: 'कोड कॉपी झाला.',
+  restorePlaceholder: 'बॅकअप कोड इथे पेस्ट करा',
+  restoreButton: 'परत आणा',
+  restoreDone: (n: number) => (n > 0 ? `${n} गडांचे शिक्के परत आले.` : 'सर्व शिक्के आधीच इथे आहेत.'),
+  restoreBad: 'हा बॅकअप कोड वाचता आला नाही.',
 };
 
 export type Strings = typeof mr;
@@ -140,8 +172,22 @@ const en: Strings = {
   metres: (n) => `${n} m`,
   stampedOn: (d) => `Stamped on ${d}`,
   notYet: 'Not stamped yet',
-  openMap: 'Open map',
+  openMap: 'Open in Google Maps',
   wikipedia: 'Wikipedia',
+  history: 'History and info',
+  historyNone: 'Wikipedia has no article on this fort yet.',
+  historyOtherLang: 'No English article, showing the Marathi one.',
+  readMore: 'Read more',
+  showLess: 'Show less',
+  wikiCredit: (title) => `Wikipedia: "${title}" · CC BY-SA 4.0 · open the article`,
+  views360: '360° views',
+  panoNone: 'Wikimedia Commons has no free 360° photo of this fort yet.',
+  panoView: (n) => `360° photo ${n}`,
+  streetView: 'See 360° in Google Street View',
+  panoNeedsNet: '360° photos and Street View need internet. The history reads offline.',
+  panoLoading: 'Loading…',
+  panoFailed: "Couldn't open this photo. Check your internet.",
+  panoCredit: (artist, license) => `Photo: ${artist} · ${license} · Wikimedia Commons (open the photo's page)`,
   yourName: 'Your name',
   namePlaceholder: 'Name your friends will see',
   yourCode: 'Your passport code',
@@ -169,7 +215,7 @@ const en: Strings = {
   saveImage: 'Save image',
   aboutTitle: 'About Gad Passport',
   aboutBody:
-    "A passport for Maharashtra's forts. You get a stamp only when GPS puts you inside the fort's outline (or near its point) with accuracy of 50 m or better. Mock locations are detected on Android. Stamps stay on your phone; there is no account and no server.",
+    "A passport for Maharashtra's forts. You get a stamp only when GPS puts you inside the fort's outline (or near its point) with accuracy of 50 m or better. Mock locations are detected on Android. Stamps stay on your phone; there is no account and no server. Stamping needs no mobile network.",
   dataTitle: 'Data sources',
   dataBody:
     'Fort list and outlines: © OpenStreetMap contributors (ODbL 1.0) and Wikidata (CC0). Heights: SRTM (NASA) via OpenTopoData. Wikipedia article links are CC BY-SA.',
@@ -179,6 +225,22 @@ const en: Strings = {
   resetConfirm: 'Sure? All stamps will be gone for good.',
   cancel: 'Cancel',
   yes: 'Yes',
+  installTitle: 'Install as an app',
+  installBody: 'On your home screen, Gad Passport opens like an app and works on the fort with no network.',
+  installButton: 'Install',
+  installIos: 'In Safari, tap the Share button, then "Add to Home Screen".',
+  installOther: 'In the browser menu (⋮), choose "Install app" or "Add to Home screen".',
+  later: 'Later',
+  backupTitle: 'Back up your stamps',
+  backupBody:
+    "Stamps live only on this phone (on the website, in this browser). Clearing the browser's data or changing phones loses them. Copy the backup code, keep it in a WhatsApp chat with yourself or your notes, and paste it here when you need it.",
+  backupCopy: 'Copy backup code',
+  backupShare: 'Send backup',
+  backupCopied: 'Code copied.',
+  restorePlaceholder: 'Paste a backup code here',
+  restoreButton: 'Restore',
+  restoreDone: (n) => (n > 0 ? `Stamps for ${n} ${n === 1 ? 'fort' : 'forts'} restored.` : 'All those stamps are already here.'),
+  restoreBad: "Couldn't read that backup code.",
 };
 
 export const STRINGS: Record<Lang, Strings> = { mr, en };

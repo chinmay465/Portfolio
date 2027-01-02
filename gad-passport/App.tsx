@@ -9,6 +9,8 @@ import { AboutScreen } from './src/ui/AboutScreen';
 import { DetailScreen } from './src/ui/DetailScreen';
 import { FriendsScreen } from './src/ui/FriendsScreen';
 import { STRINGS } from './src/ui/i18n';
+import type { Pano } from './src/ui/panoHtml';
+import { PanoScreen } from './src/ui/PanoScreen';
 import { PassportScreen } from './src/ui/PassportScreen';
 import { ShareCard } from './src/ui/ShareCard';
 import { StampScreen } from './src/ui/StampScreen';
@@ -16,7 +18,12 @@ import { colors, radius } from './src/ui/theme';
 import { useGad } from './src/ui/useGad';
 
 type Tab = 'passport' | 'stamp' | 'friends';
-type Overlay = { kind: 'fort'; fort: Fort } | { kind: 'share' } | { kind: 'about' } | null;
+type Overlay =
+  | { kind: 'fort'; fort: Fort }
+  | { kind: 'pano'; fort: Fort; pano: Pano }
+  | { kind: 'share' }
+  | { kind: 'about' }
+  | null;
 const TABS: Tab[] = ['passport', 'stamp', 'friends'];
 const ICONS: Record<Tab, string> = { passport: '🏰', stamp: '📍', friends: '👥' };
 
@@ -30,7 +37,7 @@ export default function App() {
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!overlay) return false;
-      setOverlay(null);
+      setOverlay(overlay.kind === 'pano' ? { kind: 'fort', fort: overlay.fort } : null);
       return true;
     });
     return () => sub.remove();
@@ -65,7 +72,22 @@ export default function App() {
   const label: Record<Tab, string> = { passport: s.passport, stamp: s.checkIn, friends: s.friends };
 
   let body;
-  if (overlay?.kind === 'fort') body = <DetailScreen app={app} s={s} fort={overlay.fort} onClose={() => setOverlay(null)} />;
+  if (overlay?.kind === 'fort') {
+    const fort = overlay.fort;
+    body = (
+      <DetailScreen
+        key={fort.id}
+        app={app}
+        s={s}
+        fort={fort}
+        onClose={() => setOverlay(null)}
+        onPano={(pano) => setOverlay({ kind: 'pano', fort, pano })}
+      />
+    );
+  } else if (overlay?.kind === 'pano') {
+    const fort = overlay.fort;
+    body = <PanoScreen app={app} s={s} fort={fort} pano={overlay.pano} onClose={() => setOverlay({ kind: 'fort', fort })} />;
+  }
   else if (overlay?.kind === 'share') body = <ShareCard app={app} s={s} onClose={() => setOverlay(null)} />;
   else if (overlay?.kind === 'about') body = <AboutScreen app={app} s={s} onClose={() => setOverlay(null)} />;
   else if (tab === 'passport')
