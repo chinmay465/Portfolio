@@ -1226,6 +1226,203 @@ kbd {
   color: var(--accent);
 }
 
+/* Rakshak */
+.vis-rakshak {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: linear-gradient(160deg, #082a20, #04120d 70%);
+}
+.rk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rk-bar span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(61, 220, 151, 0.3);
+  color: var(--ink-2);
+  font-size: 13px;
+  transition:
+    background 0.3s,
+    color 0.3s;
+}
+.rk-bar span.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #04120d;
+  font-weight: 600;
+}
+.rk-stage {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  gap: 16px;
+  align-items: center;
+}
+.rk-chat {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.rk-from {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.rk-from strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rk-from em {
+  font-style: normal;
+}
+.rk-bubble {
+  margin: 0;
+  max-width: 92%;
+  padding: 9px 12px;
+  border-radius: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  animation: rk-in 0.5s var(--ease) both;
+}
+.rk-out {
+  justify-self: end;
+  border-bottom-right-radius: 4px;
+  background: var(--accent);
+  color: #04120d;
+  font: 600 13px/1.35 var(--body);
+  letter-spacing: 0.02em;
+}
+.rk-in {
+  justify-self: start;
+  border-bottom-left-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(61, 220, 151, 0.25);
+  color: var(--ink);
+  animation-delay: 0.7s;
+}
+@keyframes rk-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+.rk-phone {
+  width: 100%;
+  height: auto;
+}
+.rk-body {
+  fill: #0d241b;
+  stroke: rgba(61, 220, 151, 0.5);
+  stroke-width: 2;
+}
+.rk-screen {
+  fill: #04120d;
+}
+.rk-phone g {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rk-map path:first-child {
+  stroke: rgba(61, 220, 151, 0.25);
+  stroke-width: 2;
+}
+.rk-pin {
+  fill: var(--accent);
+  stroke: none;
+}
+.rk-pin-dot {
+  fill: #04120d;
+  stroke: none;
+}
+.rk-pulse {
+  stroke-width: 2;
+  transform-origin: 60px 96px;
+  animation: rk-pulse 1.6s var(--ease) infinite;
+}
+@keyframes rk-pulse {
+  from {
+    transform: scale(0.3);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.rk-ring {
+  transform-origin: 60px 110px;
+  animation: rk-shake 0.35s linear infinite;
+}
+.rk-wave {
+  animation: rk-fade 1s ease-in-out infinite alternate;
+}
+.rk-wave-2 {
+  animation-delay: 0.5s;
+}
+@keyframes rk-shake {
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes rk-fade {
+  from {
+    opacity: 0.2;
+  }
+}
+.rk-shackle {
+  animation: rk-close 0.8s var(--ease) 0.6s both;
+}
+@keyframes rk-close {
+  from {
+    transform: translateY(-8px);
+  }
+}
+.rk-sim {
+  stroke: var(--rose) !important;
+  animation: rk-in 0.6s var(--ease) both;
+}
+.vis-rakshak:not([data-active='true']) * {
+  animation-play-state: paused;
+}
+
+/* How it works (private apps) */
+.how {
+  max-width: 760px;
+}
+.how h2 {
+  font: 700 clamp(26px, 3.4vw, 38px) / 1.1 var(--display);
+  margin: 0 0 12px;
+}
+.how p {
+  color: var(--ink-2);
+  margin: 0 0 16px;
+}
+.how ol {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding-left: 1.4em;
+}
+.how li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+.how small {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
 /* Gad Passport */
 .vis-gad {
   position: relative;

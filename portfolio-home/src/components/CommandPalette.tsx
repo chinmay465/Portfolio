@@ -24,7 +24,9 @@ const items: Item[] = [
       ? { id: `${p.id}-live`, title: `Open ${p.name}`, hint: p.live.replace('https://', ''), href: p.live, external: true, accent: p.accent }
       : p.download
         ? { id: `${p.id}-apk`, title: `Get the ${p.name} APK`, hint: 'GitHub Actions', href: p.download, external: true, accent: p.accent }
-        : { id: `${p.id}-demo`, title: `Try the ${p.name} demo`, hint: 'Interactive', href: `/projects/${p.id}#demo`, external: false, accent: p.accent },
+        : p.demo
+          ? { id: `${p.id}-demo`, title: `Try the ${p.name} demo`, hint: 'Interactive', href: `/projects/${p.id}#demo`, external: false, accent: p.accent }
+          : { id: `${p.id}-how`, title: `How ${p.name} works`, hint: 'Explainer', href: `/projects/${p.id}#how`, external: false, accent: p.accent },
     ...(p.live && p.download
       ? [{ id: `${p.id}-apk`, title: `Get the ${p.name} APK`, hint: 'GitHub Actions', href: p.download, external: true, accent: p.accent }]
       : []),
